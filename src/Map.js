@@ -1214,6 +1214,7 @@ class Map extends Component {
       } catch (err) {}
 
       const layer = self.props.layers.find((l) => l.id === e.features[0].layer.id.split('--')[0]);
+      // MapPopups reads the clicked feature's source; extra sourceId arg is ignored.
       self.popups.showCyclewayPopup(e, layer);
       if (IS_MOBILE && e.features && e.features[0]) {
         const bb = turfBbox(e.features[0]); // [minX, minY, maxX, maxY]
@@ -1222,6 +1223,7 @@ class Map extends Component {
           padding: { top: 150, bottom: 300, left: 100, right: 100 },
         });
       }
+      e.originalEvent.preventDefault();
     });
 
     // Since these structures are contiguous we need to use mousemove instead of mouseenter/mouseleave
