@@ -2330,7 +2330,7 @@ export class App extends Component {
 
   onDirectionsPanelToggle(isOpen) {
     this._isDirectionsPanelOpen = isOpen;
-    if (isOpen) {
+    if (isOpen && this.needsCityGeoJsonContext()) {
       this.syncAreaWithViewportThenLoadCityData();
     }
     // Directions open state is kept off React state (avoids App-wide re-renders), so
@@ -2338,19 +2338,19 @@ export class App extends Component {
     this.mapComponent?.initBoundaryLayer?.();
   }
 
-  // Shared gate for anything that needs per-city GeoJSON: Analytics sidebar,
-  // About modal stats, and the routing panel. Idle map browsing stays on
-  // PMTiles only; city/area itself is only changed via the picker / URL.
+  // Shared gate for anything that needs per-city GeoJSON: Analytics sidebar
+  // and About modal stats. Idle map browsing stays on PMTiles only.
+  // BRouter scores from WayTags, so the routing panel alone does not load a city dump.
   needsCityGeoJsonContext() {
     // isSidebarOpen is persisted, but the Analytics sidebar isn't rendered on mobile.
-    return this.shouldShowCityBoundary() || this.state.aboutModal;
+    return (!IS_MOBILE && this.state.isSidebarOpen) || this.state.aboutModal;
   }
 
-  // The boundary mask is a map overlay for the sidebar and the route panel.
+  // The boundary mask is a map overlay for the analytics sidebar only.
   // The About modal needs the same city file for its stats, but it should not
-  // dim the map.
+  // dim the map. Hide while routing: metro ODs aren't tied to one municipality.
   shouldShowCityBoundary() {
-    return (!IS_MOBILE && this.state.isSidebarOpen) || this._isDirectionsPanelOpen;
+    return !IS_MOBILE && this.state.isSidebarOpen && !this._isDirectionsPanelOpen;
   }
 
   toggleDirectionsPanel() {
