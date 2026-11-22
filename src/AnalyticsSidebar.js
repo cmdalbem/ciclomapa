@@ -1,7 +1,7 @@
 import React, { Component, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import PropTypes from 'prop-types';
-import { Popover, Button, Select, Checkbox, Dropdown, Modal, Tabs, Tooltip } from 'antd';
+import { Popover, Button, Select, Checkbox, Dropdown, Modal, Switch, Tabs, Tooltip } from 'antd';
 import './AnalyticsSidebar.css';
 
 import {
@@ -51,6 +51,7 @@ import {
   getPredefinedCityStaticLocation,
 } from './config/citySlugCatalog.js';
 import { BRAZIL_CAPITAL_CITY_SLUGS } from './config/topCitiesCatalog.js';
+import { PARALLEL_DEDUPE_ENGINES } from './utils/parallelDedupeEngines/engineTypes.js';
 import {
   CityInfraMiniRing,
   CityInfraMiniRingPlaceholder,
@@ -672,6 +673,12 @@ class AnalyticsSidebar extends Component {
         />
       </div>
     );
+    const translateParallelDedupeEngine = {
+      hybrid_tag_geometry: 'Híbrido',
+      geometry_first: 'Geometria-first',
+      topology_first: 'Topologia-first',
+      corridor_merge: 'Corredor',
+    };
 
     const rankingTabs = this.rankingTabs();
     const activeRanking =
@@ -759,7 +766,44 @@ class AnalyticsSidebar extends Component {
             }
             disclaimer={<OpenStreetMapDisclaimer />}
           >
-            {this.props.debugMode && strategiesDropdown}
+            {(this.props.debugMode || this.props.mapperMode) && (
+              <div className="cm-mapper-box mb-4" data-mapper-box>
+                <div className="cm-mapper-box__label">Modo mapeador</div>
+                <div className="flex flex-col gap-2">
+                  {this.props.onFollowViewportCityChange && (
+                    <div className="flex items-center gap-2">
+                      <Switch
+                        size="small"
+                        checked={!!this.props.followViewportCity}
+                        onChange={this.props.onFollowViewportCityChange}
+                        title="Troca as métricas quando o mapa vai para outro município"
+                        aria-label="Mudar de cidade automaticamente com o mapa"
+                      />
+                      <span
+                        className="text-xs font-normal opacity-60 leading-snug cursor-pointer"
+                        onClick={() =>
+                          this.props.onFollowViewportCityChange(!this.props.followViewportCity)
+                        }
+                      >
+                        Mudar cidade automaticamente
+                      </span>
+                    </div>
+                  )}
+                  {strategiesDropdown}
+                  <Select
+                    size="small"
+                    className="w-full max-w-[200px]"
+                    value={this.props.parallelDedupeEngine}
+                    onChange={this.props.onChangeParallelDedupeEngine}
+                    options={PARALLEL_DEDUPE_ENGINES.map((engineId) => ({
+                      value: engineId,
+                      label: translateParallelDedupeEngine[engineId] || engineId,
+                    }))}
+                    aria-label="Motor de detecção de vias paralelas"
+                  />
+                </div>
+              </div>
+            )}
 
             <div className={`relative${showLengthsSkeleton ? ' animate-pulse-2x' : ''}`}>
               <PieChart width={PIE_CHART_WIDTH_PX} height={PIE_CHART_WIDTH_PX}>
@@ -1099,8 +1143,13 @@ AnalyticsSidebar.propTypes = {
   layers: PropTypes.arrayOf(layerShape),
   isDarkMode: PropTypes.bool,
   debugMode: PropTypes.bool,
+  mapperMode: PropTypes.bool,
   onChangeStrategy: PropTypes.func,
   lengthCalculationStrategy: PropTypes.string,
+  parallelDedupeEngine: PropTypes.string,
+  onChangeParallelDedupeEngine: PropTypes.func,
+  followViewportCity: PropTypes.bool,
+  onFollowViewportCityChange: PropTypes.func,
   downloadData: PropTypes.func,
   lastUpdate: PropTypes.oneOfType([PropTypes.instanceOf(Date), PropTypes.string]),
   loading: PropTypes.bool,

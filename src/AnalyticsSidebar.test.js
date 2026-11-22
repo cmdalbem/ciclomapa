@@ -98,6 +98,8 @@ const handlers = {
   cancelDataLoad: jest.fn(),
   openCityPicker: jest.fn(),
   onChangeStrategy: jest.fn(),
+  onChangeParallelDedupeEngine: jest.fn(),
+  onFollowViewportCityChange: jest.fn(),
 };
 
 async function openMetricInfo(name) {
@@ -116,6 +118,9 @@ function renderSidebar(props = {}) {
         cancelDataLoad={handlers.cancelDataLoad}
         openCityPicker={handlers.openCityPicker}
         onChangeStrategy={handlers.onChangeStrategy}
+        onChangeParallelDedupeEngine={handlers.onChangeParallelDedupeEngine}
+        onFollowViewportCityChange={handlers.onFollowViewportCityChange}
+        parallelDedupeEngine="geometry_first"
         location="Porto Alegre, Rio Grande do Sul, Brasil"
         layers={[...infra, poi]}
         lengths={lengths}
@@ -135,6 +140,25 @@ describe('AnalyticsSidebar', () => {
   it('renders nothing without layers', () => {
     const { container } = render(<AnalyticsSidebar toggle={() => {}} layers={null} open />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('toggles cidade-segue-o-mapa from the mapper box', () => {
+    renderSidebar({ followViewportCity: false, mapperMode: true });
+    const followSwitch = screen.getByRole('switch', {
+      name: 'Mudar de cidade automaticamente com o mapa',
+    });
+    expect(
+      screen.getByLabelText('Estratégia de cálculo de extensão').closest('[data-mapper-box]')
+    ).toContainElement(followSwitch);
+    fireEvent.click(followSwitch);
+    expect(handlers.onFollowViewportCityChange.mock.calls[0][0]).toBe(true);
+  });
+
+  it('hides cidade-segue-o-mapa outside mapper mode', () => {
+    renderSidebar({ followViewportCity: false });
+    expect(
+      screen.queryByRole('switch', { name: 'Mudar de cidade automaticamente com o mapa' })
+    ).not.toBeInTheDocument();
   });
 
   it('closes, switches city and downloads GeoJSON', async () => {
