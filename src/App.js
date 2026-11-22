@@ -22,6 +22,7 @@ import {
   mapperLayerNeedsCityGeoJson,
   resolveLayersVersion,
 } from './config/layersCatalog.js';
+import { hallGroupIsAvailable, isHallMapperGroup } from './config/hallOverlays.js';
 import { DEFAULT_PARALLEL_DEDUPE_ENGINE } from './utils/parallelDedupeEngines/engineTypes.js';
 import {
   getCanonicalCitySlug,
@@ -85,6 +86,16 @@ const RECENT_CITIES_STORAGE_KEY = 'ciclomapa_recent_cities_v1';
 // Below this, "cidade segue o mapa" stays quiet: the viewport is too wide for
 // a useful city guess (globe / state scale).
 const MIN_FOLLOW_VIEWPORT_ZOOM = 10;
+// URL `lat`/`lng` farther than this from the slug city's catalog center is treated
+// as leftover from a previous city (picker switched the slug but not the camera).
+const CITY_SLUG_VIEWPORT_MAX_KM = 80;
+
+function approxDistanceKm(lat1, lng1, lat2, lng2) {
+  const midLatRad = ((lat1 + lat2) / 2) * (Math.PI / 180);
+  const dLat = lat1 - lat2;
+  const dLng = (lng1 - lng2) * Math.cos(midLatRad);
+  return Math.hypot(dLat, dLng) * 111.32;
+}
 
 // URL `lat`/`lng` farther than this from the slug city's catalog center is treated
 // as leftover from a previous city (picker switched the slug but not the camera).
@@ -376,7 +387,8 @@ export class App extends Component {
         isDebugMode,
         layersVersion,
         mapperMode,
-        isSidebarOpen
+        isSidebarOpen,
+        initialArea
       ),
       layersVersion,
       lengths: {},
@@ -639,6 +651,7 @@ export class App extends Component {
           this.debouncedFollowViewportCity?.cancel?.();
           return;
         }
+        if (this.shouldLoadCityGeoJson()) this.ensureCityDataLoaded();
         if (!IS_MOBILE && !this.state.isSidebarOpen) {
           this.toggleSidebar(true);
         }
@@ -675,7 +688,6 @@ export class App extends Component {
     );
 
     let savedActive = prevLayersStates;
-    const restoringFromLiveLayers = Array.isArray(prevLayersStates);
     if (Array.isArray(prevLayersStates)) {
       savedActive = {};
       prevLayersStates.forEach((l) => {
@@ -683,12 +695,9 @@ export class App extends Component {
       });
     }
 
-    // Merge with locally saved state. Mapper overlays always boot from JSON
-    // defaults; session toggles still stick when we re-init from live layers.
     if (savedActive && Object.keys(savedActive).length > 0) {
       layers.forEach((l) => {
         if (savedActive[l.id] === undefined) return;
-        if (l.onlyDebug && !restoringFromLiveLayers) return;
         l.isActive = savedActive[l.id];
       });
     }
@@ -700,11 +709,7 @@ export class App extends Component {
     const availableNames = this.pmtilesAvailableLayerNames;
     layers.forEach((l) => {
       if (l.onlyDebug) {
-        if (mapperLayerNeedsCityGeoJson(l)) {
-          l.isAvailable = pairingLive;
-        } else {
-          l.isAvailable = true;
-        }
+        l.isAvailable = mapperLayerNeedsCityGeoJson(l) ? pairingLive : true;
         return;
       }
       if (!l.filters) return; // e.g. comments: not sourced from the tiles at all
@@ -740,7 +745,9 @@ export class App extends Component {
         if (mapperLayerNeedsCityGeoJson(l)) {
           return { ...l, isAvailable: this.mapperGeoJsonLayersAreLive() };
         }
-        if (l.onlyDebug) return { ...l, isAvailable: true };
+        if (l.onlyDebug) {
+          return { ...l, isAvailable: true };
+        }
         if (!l.filters) return l;
         const isAvailable = this.pmtilesAvailableLayerNames.has(l.name);
         return { ...l, isAvailable, isActive: isAvailable && l.isActive };
@@ -1956,9 +1963,10 @@ export class App extends Component {
   }
 
   // Map rendering is PMTiles by default. Per-city GeoJSON is for routing coverage,
-  // analytics/km stats, the city boundary outline, GeoJSON export, and painting the
-  // map from that extract while the analytics sidebar is open. Call this right
-  // before any of those features are used instead of loading eagerly on every city change.
+  // analytics/km stats, the city boundary outline, GeoJSON export, mapper overlays
+  // that tag that extract, and painting the map from it while Analytics is open.
+  // Call this right before any of those features are used instead of loading
+  // eagerly on every city change.
   ensureCityDataLoaded() {
     const area = this.state.area;
     if (!area || this._geoJsonLoadedArea === area || this._geoJsonLoadingArea === area) {
@@ -2074,7 +2082,9 @@ export class App extends Component {
       newLayers[layerIndex] = { ...newLayers[layerIndex], isActive: newVal };
     }
 
-    this.setState({ layers: newLayers });
+    this.setState({ layers: newLayers }, () => {
+      if (this.shouldLoadCityGeoJson()) this.ensureCityDataLoaded();
+    });
   }
 
   onLayersVersionChange(version) {
@@ -2179,8 +2189,13 @@ export class App extends Component {
       this.abortCurrentOSMRequest();
       this._geoJsonLoadedArea = null;
       this._geoJsonLoadingArea = null;
-      this.setState({ geoJson: null, lengths: {}, dataUpdatedAt: null, loading: false });
-      if (this.needsCityGeoJsonContext()) {
+      this.setState({
+        geoJson: null,
+        lengths: {},
+        dataUpdatedAt: null,
+        loading: false,
+      });
+      if (this.shouldLoadCityGeoJson()) {
         this.ensureCityDataLoaded();
       }
 
@@ -2421,7 +2436,7 @@ export class App extends Component {
 
     // Sidebar/routes open state can be restored from localStorage before any toggle
     // fires — kick off deferred GeoJSON (boundary, metrics, freshness) in that case.
-    if (this.needsCityGeoJsonContext()) {
+    if (this.shouldLoadCityGeoJson()) {
       this.ensureCityDataLoaded();
     }
 
@@ -2556,6 +2571,23 @@ export class App extends Component {
   // dim the map.
   shouldShowCityBoundary() {
     return (!IS_MOBILE && this.state.isSidebarOpen) || this._isDirectionsPanelOpen;
+  }
+
+  // OSM hall overlays paint from the city extract and tag names themselves, so they
+  // should fetch GeoJSON even with Analytics closed. Boundary/stats still use
+  // needsCityGeoJsonContext so closing the sidebar does not keep the city mask on.
+  shouldLoadCityGeoJson() {
+    if (this.needsCityGeoJsonContext()) return true;
+    if (IS_MOBILE || this.state.embedMode) return false;
+    if (!(this.state.mapperMode || this.state.debugMode)) return false;
+    return Boolean(
+      this.state.layers?.some(
+        (l) =>
+          l.isActive &&
+          isHallMapperGroup(l.mapperGroup) &&
+          hallGroupIsAvailable(l.mapperGroup, this.state.area)
+      )
+    );
   }
 
   toggleDirectionsPanel() {
