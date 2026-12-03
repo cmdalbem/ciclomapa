@@ -20,7 +20,7 @@
  *   --help, -h          Show this help message
  */
 
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 const path = require('path');
 const fs = require('fs').promises;
 
@@ -213,6 +213,9 @@ async function generateGeoJSONForArea(area, outputPath, options = {}) {
     if (options.includePoi) {
       args.push('--include-poi');
     }
+    // Country outlines have thousands of name=* tags and tippecanoe's size limits will
+    // drop the actual cycle data; per-city boundaries come from GeoJSON elsewhere.
+    args.push('--skip-boundary');
 
     console.log(`\n📥 Generating GeoJSON for: ${area}`);
 
@@ -338,6 +341,9 @@ async function generatePMtiles(geojsonFiles, outputPath, includedLayerNames, opt
         '--generate-ids',
         '-l',
         'default',
+        // Drop admin country polygons that can dominate tile size and starve cycle features.
+        '-j',
+        '{"*":["any",["has","highway"],["has","cycleway"],["has","amenity"],["has","shop"],["has","bicycle"]]}',
         // Stored in the archive's JSON metadata `description`; the app parses it.
         '--description',
         JSON.stringify({ ciclomapa: { layers: includedLayerNames } }),
@@ -387,6 +393,63 @@ async function countGeoJSONFeatures(filePath) {
   const raw = await fs.readFile(filePath, 'utf8');
   const geoJson = JSON.parse(raw);
   return Array.isArray(geoJson.features) ? geoJson.features.length : 0;
+}
+
+const OSM_TAG_MARKERS = [/"highway"\s*:/g, /"amenity"\s*:/g, /"shop"\s*:/g];
+const TAG_MARKER_OVERLAP = 32;
+
+function countOsmTagMarkers(filePath) {
+  return new Promise((resolve, reject) => {
+    const counts = OSM_TAG_MARKERS.map(() => 0);
+    let tail = '';
+    const stream = require('fs').createReadStream(filePath, { encoding: 'utf8' });
+    stream.on('data', (chunk) => {
+      const combined = tail + chunk;
+      OSM_TAG_MARKERS.forEach((re, idx) => {
+        for (const match of combined.matchAll(re)) {
+          if (match.index + match[0].length > tail.length) counts[idx] += 1;
+        }
+      });
+      tail = combined.slice(-TAG_MARKER_OVERLAP);
+    });
+    stream.on('end', () => resolve(counts.reduce((sum, n) => sum + n, 0)));
+    stream.on('error', reject);
+  });
+}
+
+async function assertGeoJSONHasOsmCycleData(geojsonFiles, minTagged = 500) {
+  for (const file of geojsonFiles) {
+    const tagged = await countOsmTagMarkers(file);
+    const label = path.basename(file);
+    if (tagged < minTagged) {
+      throw new Error(
+        `${label} has only ${tagged} OSM highway/amenity/shop tags (need >= ${minTagged}). ` +
+          'The Overpass result may be empty or boundary-only; re-run without --skip-geojson.'
+      );
+    }
+    console.log(`   ✓ ${label}: ${tagged.toLocaleString()} highway/amenity/shop tags`);
+  }
+}
+
+function qualityRegionForAreas(areas) {
+  const joined = areas.join(' ').toLowerCase();
+  if (/\bspain\b|\bespaña\b|\bes_pt\b/.test(joined)) return 'spain';
+  return 'brazil';
+}
+
+function assertPmtilesQuality(outputPath, areas) {
+  const region = qualityRegionForAreas(areas);
+  const result = spawnSync(
+    process.execPath,
+    ['scripts/pmtiles-quality-check.mjs', outputPath, region],
+    {
+      cwd: path.join(__dirname, '..'),
+      stdio: 'inherit',
+    }
+  );
+  if (result.status !== 0) {
+    throw new Error('PMTiles quality check failed (archive would render empty on the map).');
+  }
 }
 
 function layerNamesKey(names) {
@@ -537,11 +600,15 @@ async function main() {
 
     const includedLayerNames = await resolveIncludedLayerNames(config);
     await assertGeoJSONLayerStampMatches(existingFiles, includedLayerNames);
+    await assertGeoJSONHasOsmCycleData(existingFiles);
 
     // Generate PMtiles
     await generatePMtiles(geojsonFiles, config.output, includedLayerNames, {
       maximumZoom: config.maximumZoom,
     });
+
+    console.log('\n🔎 Verifying PMTiles archive samples cycle infrastructure…');
+    await assertPmtilesQuality(config.output, config.areas);
 
     // Cleanup GeoJSON files if requested
     if (config.cleanup) {

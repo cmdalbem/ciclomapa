@@ -66,6 +66,7 @@ function parseArgs() {
     endpoint: DEFAULT_OVERPASS_ENDPOINT,
     userAgent: process.env.CICLOMAPA_USER_AGENT || process.env.USER_AGENT || DEFAULT_USER_AGENT,
     from: process.env.CICLOMAPA_FROM || process.env.FROM || undefined,
+    skipBoundary: false,
   };
 
   for (let i = 0; i < args.length; i++) {
@@ -89,6 +90,8 @@ function parseArgs() {
         .filter((s) => s);
     } else if (arg === '--include-poi') {
       config.includePoi = true;
+    } else if (arg === '--skip-boundary') {
+      config.skipBoundary = true;
     } else if (arg === '--user-agent' && i + 1 < args.length) {
       config.userAgent = args[++i];
     } else if (arg === '--from' && i + 1 < args.length) {
@@ -111,6 +114,7 @@ Optional Options:
   --include-layers    Comma-separated list of layer names to include
   --exclude-layers    Comma-separated list of layer names to exclude
   --include-poi        Include POI (Point of Interest) layers in the query
+  --skip-boundary     Omit the admin-area outline from Overpass (PMTiles builds use this)
   --user-agent <ua>   Override User-Agent header for HTTP requests
   --from <email>      Add From header (recommended by Overpass etiquette)
   --help, -h          Show this help message
@@ -162,7 +166,8 @@ async function generateQuery(config) {
       null, // bbox
       config.includeLayers,
       config.excludeLayers,
-      config.includePoi
+      config.includePoi,
+      config.skipBoundary
     );
     return result;
   } catch (error) {
@@ -287,7 +292,8 @@ function generateQueryFromLayers(
   bbox = null,
   includeLayers = null,
   excludeLayers = null,
-  includePoi = false
+  includePoi = false,
+  skipBoundary = false
 ) {
   const layersPath = path.join(__dirname, '..', 'src', 'config', 'layers.json');
   const layers = JSON.parse(fs.readFileSync(layersPath, 'utf8'));
@@ -411,13 +417,14 @@ function generateQueryFromLayers(
     )
     .join('');
 
-  const boundaryQuery = !bbox
-    ? `
+  const boundaryQuery =
+    !bbox && !skipBoundary
+      ? `
             nwr(pivot.a)->.citybnd;
             (.citybnd;>;);
             out geom;
         `
-    : '';
+      : '';
 
   const query = `
         [out:json][timeout:500];

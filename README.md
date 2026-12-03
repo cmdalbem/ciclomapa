@@ -70,6 +70,8 @@ yarn generate-pmtiles -- --areas "Latin America,es_pt" --output la_es_pt.pmtiles
 
 For S3 upload from CI, set AWS secrets and run `.github/workflows/pmtiles.yml`. See `.env.example` for `AWS_*` and optional `CICLOMAPA_FROM`. Each sync run prints a before/after report (S3 vs new build) and saves JSON under `.pmtiles-work/reports/`.
 
+PMTiles builds for the map skip the admin-area outline in Overpass (`--skip-boundary`) and run `scripts/pmtiles-quality-check.mjs` before upload so a bad archive cannot replace production again.
+
 To clone the repository and install everything:
 
 ```

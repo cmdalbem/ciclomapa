@@ -34,7 +34,7 @@
 const fs = require('fs');
 const fsp = require('fs').promises;
 const path = require('path');
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 
 const { HeadObjectCommand, S3Client } = require('@aws-sdk/client-s3');
 const { Upload } = require('@aws-sdk/lib-storage');
@@ -563,6 +563,25 @@ async function buildOne(build, options) {
 
   if (!after.exists) {
     throw new Error(`Expected output not found: ${localOutputPath}`);
+  }
+
+  const qcRegion = (() => {
+    const joined = expandAreaAliases(build.areas).join(' ').toLowerCase();
+    if (/\bspain\b|\bespaña\b/.test(joined)) return 'spain';
+    return 'brazil';
+  })();
+
+  console.log(`   Running PMTiles quality check before upload (region: ${qcRegion})…`);
+  const qc = spawnSync(
+    process.execPath,
+    ['scripts/pmtiles-quality-check.mjs', localOutputPath, qcRegion],
+    {
+      cwd: ROOT,
+      stdio: 'inherit',
+    }
+  );
+  if (qc.status !== 0) {
+    throw new Error(`Refusing to upload ${build.output}: quality check failed.`);
   }
 
   return uploadToS3(localOutputPath, build.output, { dryRun: false });
