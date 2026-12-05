@@ -545,9 +545,22 @@ async function buildOne(build, options) {
     ? await inspectLocalBuild(localOutputPath).catch(() => ({ exists: false }))
     : await inspectLocalBuild(localOutputPath);
 
-  const geojsonStats = options.dryRun
-    ? null
-    : await countGeoJsonFeaturesForBuild(build).catch(() => null);
+  const geojsonStats =
+    options.dryRun || options.uploadOnly ? null : await countGeoJsonFeaturesForBuild(build);
+
+  // The count is stored next to the archive it came from, so an upload-only retry
+  // uses the count for that archive instead of whatever GeoJSON is in the work dir now.
+  const featuresSidecar = `${localOutputPath}.features.json`;
+  let features = null;
+  if (geojsonStats?.files?.length) {
+    features = geojsonStats.totalFeatures;
+    await fsp.writeFile(featuresSidecar, JSON.stringify({ features }));
+  } else if (options.uploadOnly) {
+    features = await fsp
+      .readFile(featuresSidecar, 'utf8')
+      .then((text) => JSON.parse(text).features)
+      .catch(() => null);
+  }
 
   if (!options.dryRun) {
     printChangeReport(build, before, after, geojsonStats);
@@ -567,7 +580,6 @@ async function buildOne(build, options) {
       throw new Error(`Expected output not found: ${localOutputPath}`);
     }
 
-    const features = geojsonStats?.files?.length ? geojsonStats.totalFeatures : null;
     if (
       !options.allowShrink &&
       before.features &&
