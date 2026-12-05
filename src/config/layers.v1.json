@@ -91,8 +91,8 @@
     "style": {
       "lineColor": "#0E7490",
       "lineColorDark": "#22D3EE",
-      "lineWidth": 6,
-      "lineStyle": "dashed"
+      "lineWidth": 8,
+      "lineStyle": "solid"
     }
   },
   {
@@ -123,9 +123,9 @@
     "description": "Temporário. Geometria oficial da CET-Rio, tipo Ciclovia, só trechos implantados e contabilizados.",
     "filters": [["tipo_infra", "Ciclovia"]],
     "style": {
-      "lineColor": "#16A34A",
-      "lineColorDark": "#4ADE80",
-      "lineWidth": 8,
+      "lineColor": "#4338CA",
+      "lineColorDark": "#818CF8",
+      "lineWidth": 10,
       "lineStyle": "solid"
     }
   },
@@ -140,9 +140,9 @@
     "description": "Temporário. Geometria oficial da CET-Rio, tipo Ciclofaixa.",
     "filters": [["tipo_infra", "Ciclofaixa"]],
     "style": {
-      "lineColor": "#A7C957",
-      "lineColorDark": "#C4E070",
-      "lineWidth": 8,
+      "lineColor": "#EA580C",
+      "lineColorDark": "#FB923C",
+      "lineWidth": 10,
       "lineStyle": "solid"
     }
   },
@@ -157,9 +157,9 @@
     "description": "Temporário. Geometria oficial da CET-Rio, faixa compartilhada na calçada. No OSM isso costuma aparecer como ciclovia.",
     "filters": [["tipo_infra", "Faixa compartilhada na calçada"]],
     "style": {
-      "lineColor": "#0284C7",
-      "lineColorDark": "#38BDF8",
-      "lineWidth": 6,
+      "lineColor": "#DB2777",
+      "lineColorDark": "#F472B6",
+      "lineWidth": 8,
       "lineStyle": "dashed"
     }
   },
@@ -174,9 +174,9 @@
     "description": "Temporário. Geometria oficial da CET-Rio, faixa compartilhada na pista.",
     "filters": [["tipo_infra", "Faixa compartilhada na pista"]],
     "style": {
-      "lineColor": "#7C3AED",
-      "lineColorDark": "#A78BFA",
-      "lineWidth": 6,
+      "lineColor": "#1E293B",
+      "lineColorDark": "#E2E8F0",
+      "lineWidth": 8,
       "lineStyle": "dashed"
     }
   },
