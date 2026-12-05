@@ -484,7 +484,6 @@ async function uploadToS3(localPath, outputFilename, { dryRun, features }) {
 async function runGeneratePMtiles(build, localOutputPath, options) {
   const args = ['--output', localOutputPath, '--areas', build.areas.join(',')];
   if (options.skipGeoJSON) args.push('--skip-geojson');
-  if (options.cleanup) args.push('--cleanup');
   // The map renders POIs from the tiles only (no GeoJSON fallback), so POIs are on
   // by default. A build can opt out with `"includePoi": false`.
   if (build.includePoi !== false) args.push('--include-poi');
@@ -557,34 +556,45 @@ async function buildOne(build, options) {
     printChangeReport(build, before, after, geojsonStats);
   }
 
+  let result;
   if (options.skipUpload) {
     console.log('   Skipping upload (--skip-upload)');
-    return { build: build.id, before, after, geojsonStats };
+    result = { build: build.id, before, after, geojsonStats };
+  } else if (options.dryRun) {
+    result = await uploadToS3(localOutputPath, build.output, { dryRun: true });
+  } else {
+    if (!after.exists) {
+      throw new Error(`Expected output not found: ${localOutputPath}`);
+    }
+
+    const features = geojsonStats?.files?.length ? geojsonStats.totalFeatures : null;
+    if (
+      !options.allowShrink &&
+      before.features &&
+      features != null &&
+      features < before.features / 2
+    ) {
+      throw new Error(
+        `Refusing to upload ${build.output}: ${features.toLocaleString()} features, ` +
+          `but the last upload had ${before.features.toLocaleString()}. ` +
+          'Overpass probably returned a partial result. Pass --allow-shrink if the drop is expected.'
+      );
+    }
+
+    result = await uploadToS3(localOutputPath, build.output, { dryRun: false, features });
   }
 
-  if (options.dryRun) {
-    return uploadToS3(localOutputPath, build.output, { dryRun: true });
+  // Only clean up after the upload (or skip) went through, so a refused upload keeps its GeoJSON.
+  if (options.cleanup && !options.uploadOnly && geojsonStats?.files?.length) {
+    console.log('\n🧹 Cleaning up GeoJSON files...');
+    for (const { file } of geojsonStats.files) {
+      await fsp
+        .unlink(path.join(workDirForBuild(build), file))
+        .catch((error) => console.warn(`   ⚠️  Failed to remove ${file}: ${error.message}`));
+    }
   }
 
-  if (!after.exists) {
-    throw new Error(`Expected output not found: ${localOutputPath}`);
-  }
-
-  const features = geojsonStats?.files?.length ? geojsonStats.totalFeatures : null;
-  if (
-    !options.allowShrink &&
-    before.features &&
-    features != null &&
-    features < before.features / 2
-  ) {
-    throw new Error(
-      `Refusing to upload ${build.output}: ${features.toLocaleString()} features, ` +
-        `but the last upload had ${before.features.toLocaleString()}. ` +
-        'Overpass probably returned a partial result. Pass --allow-shrink if the drop is expected.'
-    );
-  }
-
-  return uploadToS3(localOutputPath, build.output, { dryRun: false, features });
+  return result;
 }
 
 async function main() {
