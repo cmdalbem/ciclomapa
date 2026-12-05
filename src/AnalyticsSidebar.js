@@ -1,8 +1,6 @@
 import React, { Component, useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Popover, Button, Select, Checkbox, Dropdown, Switch, Modal, Tooltip } from 'antd';
-import { Link } from 'react-router-dom';
-
 import './AnalyticsSidebar.css';
 import './components/MapperBox.css';
 
@@ -53,11 +51,7 @@ import {
   getPredefinedCitySlugDefinition,
   getPredefinedCityStaticLocation,
 } from './config/citySlugCatalog.js';
-import {
-  CityInfraMiniRing,
-  CityInfraMiniRingPlaceholder,
-  miniChartSliceTotalKm,
-} from './components/CityInfraMiniRing';
+import { miniChartSliceTotalKm } from './components/CityInfraMiniRing';
 
 const SOFT_HYPHEN = '\u00AD';
 
@@ -101,7 +95,7 @@ function rankingCityCopy(slug, cityName) {
   };
 }
 
-/** Same localStorage key as CitySwitcherModal. Ranking peeks cached OSM lengths for the mini ring. */
+/** Same localStorage key as CitySwitcherModal. Ranking peeks cached OSM lengths for the OSM column. */
 const CITY_SWITCHER_STATS_KM_CACHE_KEY = 'ciclomapa_city_switcher_stats_km_v3';
 
 function peekCachedLengthsKmByLayer(slug) {
@@ -219,11 +213,15 @@ const OpenStreetMapDisclaimer = () => (
   </p>
 );
 
-const OfficialDisclaimer = () => (
-  <p className="italic opacity-50">
-    Estes números são dados da prefeitura mas podem não refletir a realidade com precisão.
-  </p>
-);
+const OFFICIAL_KM_TITLE = 'Dado oficial da Prefeitura';
+const OFFICIAL_KM_DESCRIPTION =
+  'Total de ciclovias e ciclofaixas divulgada como dado oficial da Prefeitura com base no levantamento anual da Aliança Bike. Última atualização: outubro de 2026.';
+const [OFFICIAL_KM_DESCRIPTION_BEFORE_TYPES, OFFICIAL_KM_DESCRIPTION_AFTER_TYPES] =
+  OFFICIAL_KM_DESCRIPTION.split('ciclovias e ciclofaixas');
+const OFFICIAL_KM_DISCLAIMER =
+  'Estes números são dados da prefeitura mas podem não refletir a realidade com precisão.';
+
+const OfficialDisclaimer = () => <p className="m-0 italic opacity-50">{OFFICIAL_KM_DISCLAIMER}</p>;
 
 function comparableAliancaKm(lengths) {
   return CITY_SWITCHER_MINI_CHART_LAYER_IDS.reduce(
@@ -231,28 +229,6 @@ function comparableAliancaKm(lengths) {
     0
   );
 }
-
-/** OSM ciclovia+ciclofaixa vs Aliança. Green / yellow / red, no in-between hues. */
-const OFFICIAL_KM_CLOSE = 0.8;
-const OFFICIAL_KM_MID = 0.5;
-
-export function officialKmMatch(oursKm, officialKm) {
-  const ours = Number(oursKm);
-  const official = Number(officialKm);
-  if (!Number.isFinite(ours) || !Number.isFinite(official) || official <= 0 || ours < 0) {
-    return null;
-  }
-  const closeness = Math.min(ours, official) / Math.max(ours, official);
-  const grade =
-    closeness >= OFFICIAL_KM_CLOSE ? 'close' : closeness >= OFFICIAL_KM_MID ? 'mid' : 'far';
-  return { ours, official, grade };
-}
-
-const OFFICIAL_KM_GRADE_TEXT = {
-  close: { dark: 'text-green-400', light: 'text-green-800' },
-  mid: { dark: 'text-amber-400', light: 'text-amber-700' },
-  far: { dark: 'text-red-400', light: 'text-red-700' },
-};
 
 const RANKING_ROW_CLASS = 'flex items-center gap-3 box-border w-full px-3.5';
 const RANKING_VALUE_CLASS =
@@ -431,6 +407,11 @@ class AnalyticsSidebar extends Component {
 
   render() {
     const { lengths, layers, isDarkMode, cityMetadataRecords } = this.props;
+    // The official km is ciclovia + ciclofaixa only, so it only compares fairly when those are the only types in the total.
+    const officialComparable = INFRA_LAYER_IDS.every(
+      (id) =>
+        Boolean(this.state.lengthsInclude[id]) === CITY_SWITCHER_MINI_CHART_LAYER_IDS.includes(id)
+    );
     const pnbCities = listCitiesWithMetric(cityMetadataRecords, 'pnb_total', {
       yearPrefix: 'pnb_',
     });
@@ -945,19 +926,19 @@ class AnalyticsSidebar extends Component {
                       this.props.cityMetadata.alianca_2026 !== undefined &&
                       this.props.cityMetadata.alianca_2026 !== null && (
                         <OfficialKmInfo
+                          comparable={officialComparable}
                           kmLabel={appendKmUnit(
                             Number(this.props.cityMetadata.alianca_2026).toFixed(1)
                           )}
-                          isDarkMode={this.props.isDarkMode}
-                          match={officialKmMatch(
-                            comparableAliancaKm(lengths),
-                            this.props.cityMetadata.alianca_2026
-                          )}
+                          osmKm={comparableAliancaKm(lengths)}
+                          officialKm={this.props.cityMetadata.alianca_2026}
                           onCompare={
                             officialCities.length >= 2
                               ? () =>
                                   this.openCitiesRanking({
-                                    title: 'Dado oficial da Prefeitura',
+                                    title: OFFICIAL_KM_TITLE,
+                                    description: OFFICIAL_KM_DESCRIPTION,
+                                    disclaimer: OFFICIAL_KM_DISCLAIMER,
                                     valueLabel: 'km',
                                     valueKind: 'km',
                                     rows: officialCities,
@@ -1025,8 +1006,6 @@ class AnalyticsSidebar extends Component {
           spec={this.state.citiesRanking}
           currentSlug={currentCitySlug}
           currentLengths={lengths}
-          infraLayers={this.getInfraLayersSorted()}
-          isDarkMode={this.props.isDarkMode}
           onClose={() => this.closeCitiesRanking()}
         />
 
@@ -1213,13 +1192,15 @@ const ViaDataRow = ({ layer, length, rawTotal, effectiveTotal, included, onToggl
           className="select-none m-0 font-normal"
           aria-label={`Incluir ${layer.displayName || layer.name} no total de vias`}
         >
-          Incluir no total e no gráfico
+          Somar no total
         </Checkbox>
       </div>
     </div>
   );
 
-  const barPercent = included && effectiveTotal > 0 ? Math.floor((km * 100) / effectiveTotal) : 0;
+  // Excluded rows keep their bar, measured against the full mapped total instead of the shown total.
+  const barBase = included ? effectiveTotal : rawTotal;
+  const barPercent = barBase > 0 ? Math.floor((km * 100) / barBase) : 0;
   const handleRowToggle = () => onToggleInclude();
   const handleRowKeyDown = (event) => {
     if (event.key === 'Enter' || event.key === ' ') {
@@ -1253,7 +1234,6 @@ const ViaDataRow = ({ layer, length, rawTotal, effectiveTotal, included, onToggl
             lineStyle={layer.style.lineStyle}
             lineColor={layer.style.lineColor}
             unit="km"
-            hideBar={!included}
           />
         </div>
       </Popover>
@@ -1272,7 +1252,7 @@ ViaDataRow.propTypes = {
 
 const DataLine = (props) => (
   <div className="flex items-center justify-between px-0 py-0 text-xs font-semibold leading-5">
-    <span>{props.name}</span>
+    <span className="flex items-center gap-1">{props.name}</span>
 
     <div className="flex items-center gap-2">
       {/* <span className="opacity-50">{props.percent !== undefined && props.percent + '%'}</span> */}
@@ -1323,12 +1303,14 @@ MetricInfoActions.propTypes = {
   link: PropTypes.string,
 };
 
-const OfficialKmInfo = ({ kmLabel, onCompare, match, isDarkMode }) => {
+const OfficialKmInfo = ({ kmLabel, onCompare, osmKm, officialKm, comparable }) => {
   const [infoOpen, setInfoOpen] = React.useState(false);
+  const ours = Number(osmKm);
+  const official = Number(officialKm);
   const osmSharePct =
-    match && match.official > 0 ? Math.round((match.ours / match.official) * 100) : null;
-  const gradeClass =
-    OFFICIAL_KM_GRADE_TEXT[match?.grade]?.[isDarkMode ? 'dark' : 'light'] || 'text-inherit';
+    Number.isFinite(ours) && Number.isFinite(official) && official > 0 && ours >= 0
+      ? Math.round((ours / official) * 100)
+      : null;
   return (
     <Popover
       placement="left"
@@ -1341,13 +1323,15 @@ const OfficialKmInfo = ({ kmLabel, onCompare, match, isDarkMode }) => {
       content={
         <div className="flex flex-col gap-3 w-80 leading-normal">
           <h3 className="text-lg flex items-center gap-1">
-            <IconOfficial className="inline-block text-xl opacity-70" /> Dado Oficial da Prefeitura
+            <IconOfficial className="inline-block text-xl opacity-70" /> {OFFICIAL_KM_TITLE}
           </h3>
           <p className="m-0">
-            Quilometragem total de ciclovias e ciclofaixas divulgada como dado oficial da Prefeitura
-            com base no levantamento anual da Aliança Bike. Última atualização: outubro de 2026.
+            {OFFICIAL_KM_DESCRIPTION_BEFORE_TYPES}
+            <strong className={comparable ? undefined : 'text-red-500'}>
+              ciclovias e ciclofaixas
+            </strong>
+            {OFFICIAL_KM_DESCRIPTION_AFTER_TYPES}
           </p>
-          <OfficialDisclaimer />
           <MetricInfoActions
             compareLabel="Comparar dado oficial entre cidades"
             onCompare={
@@ -1360,13 +1344,13 @@ const OfficialKmInfo = ({ kmLabel, onCompare, match, isDarkMode }) => {
             }
             link="https://aliancabike.org.br/dados-do-setor/ciclovias-e-ciclofaixas/"
           />
+          <OfficialDisclaimer />
         </div>
       }
     >
       <button
         type="button"
-        data-km-grade={match?.grade || undefined}
-        className={`flex items-center gap-0.5 m-0 p-0 border-0 bg-transparent cursor-pointer tracking-tight font-inherit ${gradeClass}`}
+        className={`flex items-center gap-0.5 m-0 p-0 border-0 bg-transparent cursor-pointer tracking-tight font-inherit text-inherit${comparable ? '' : ' opacity-50'}`}
         aria-label={
           osmSharePct === null
             ? 'Informações: Dado oficial da Prefeitura'
@@ -1383,12 +1367,9 @@ const OfficialKmInfo = ({ kmLabel, onCompare, match, isDarkMode }) => {
 OfficialKmInfo.propTypes = {
   kmLabel: PropTypes.string.isRequired,
   onCompare: PropTypes.func,
-  isDarkMode: PropTypes.bool,
-  match: PropTypes.shape({
-    ours: PropTypes.number.isRequired,
-    official: PropTypes.number.isRequired,
-    grade: PropTypes.oneOf(['close', 'mid', 'far']).isRequired,
-  }),
+  osmKm: nullableNumber,
+  officialKm: nullableNumber,
+  comparable: PropTypes.bool,
 };
 
 const Section = (props) => {
@@ -1468,29 +1449,23 @@ Section.propTypes = {
   onCompare: PropTypes.func,
 };
 
-const CitiesRankingModal = ({
-  spec,
-  currentSlug,
-  currentLengths,
-  infraLayers,
-  isDarkMode,
-  onClose,
-}) => {
+const CitiesRankingModal = ({ spec, currentSlug, currentLengths, onClose }) => {
   const open = Boolean(spec);
   const rows = spec?.rows || [];
   const title = spec?.title || '';
+  const description = spec?.description || '';
+  const disclaimer = spec?.disclaimer || '';
   const years = Array.isArray(spec?.years) ? spec.years : [];
   const showHistory = years.length >= 2;
   const latestYear = showHistory ? years[years.length - 1] : null;
-  const yearCols = showHistory
-    ? [...years, spec?.valueLabel || title]
-    : [spec?.valueLabel || title];
   const showOsmKm = spec?.valueKind === 'km';
-  const valueCols = showOsmKm ? [...yearCols, 'OSM'] : yearCols;
+  // History years alone (no trailing duplicate of the latest value under "km"/"PNB").
+  const metricCols = showHistory ? years : [spec?.valueLabel || title];
+  const valueCols = showOsmKm ? [...metricCols, 'OSM'] : metricCols;
   const [lengthsBySlug, setLengthsBySlug] = useState({});
 
   useEffect(() => {
-    if (!open) {
+    if (!open || !showOsmKm) {
       setLengthsBySlug({});
       return undefined;
     }
@@ -1511,34 +1486,55 @@ const CitiesRankingModal = ({
     return () => {
       cancelled = true;
     };
-  }, [open, spec]);
+  }, [open, spec, showOsmKm]);
 
   return (
     <Modal
-      title={title}
+      title={
+        description || disclaimer ? (
+          <div className="pr-6 text-inherit">
+            <div>{title}</div>
+            <div className="mt-2 flex flex-col gap-2 text-sm font-normal leading-snug">
+              {description ? <p className="m-0 opacity-70">{description}</p> : null}
+              {disclaimer ? <p className="m-0 italic opacity-50">{disclaimer}</p> : null}
+            </div>
+          </div>
+        ) : (
+          title
+        )
+      }
       open={open}
       onCancel={onClose}
       footer={null}
       centered
       destroyOnHidden
       width={showHistory || showOsmKm ? Math.min(880, 280 + valueCols.length * 76) : 440}
+      styles={{
+        content: {
+          maxHeight: '94vh',
+          display: 'flex',
+          flexDirection: 'column',
+        },
+        body: {
+          flex: 1,
+          minHeight: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
+        },
+      }}
     >
       {open && (
-        <div className="overflow-auto -mx-2 flex flex-col gap-2" style={{ maxHeight: '60vh' }}>
+        <div className="overflow-auto -mx-2 flex min-h-0 flex-1 flex-col gap-2">
           <div
-            className={`${RANKING_ROW_CLASS} pt-0 pb-0.5 sticky top-0 z-10 text-xs leading-tight text-current text-opacity-50`}
-            style={{ background: 'var(--ant-color-bg-container)' }}
+            className={`${RANKING_ROW_CLASS} pt-0 pb-0.5 sticky top-0 z-10 text-xs leading-tight opacity-50`}
+            style={{ background: 'var(--ant-color-bg-elevated)' }}
           >
             <span className="min-w-0 flex-1">Cidade</span>
             <div className="flex items-center justify-end">
-              {valueCols.map((year) => (
-                <span
-                  key={year}
-                  className={`${RANKING_VALUE_CLASS}${
-                    year === latestYear ? ' text-current opacity-100' : ''
-                  }`}
-                >
-                  {year}
+              {valueCols.map((col) => (
+                <span key={col} className={RANKING_VALUE_CLASS}>
+                  {col}
                 </span>
               ))}
             </div>
@@ -1552,93 +1548,69 @@ const CitiesRankingModal = ({
                   ? currentLengths
                   : lengthsBySlug[row.slug] ||
                     lengthsKmByLayerFromStatsDoc(peekCachedLengthsKmByLayer(row.slug));
-              const hasRingData = miniChartSliceTotalKm(lengthsKmByLayer) > 0;
-              const osmKm = miniChartSliceTotalKm(lengthsKmByLayer);
-              const values = [
-                ...(showHistory
-                  ? years.map((year) => ({
+              const osmKm = showOsmKm ? miniChartSliceTotalKm(lengthsKmByLayer) : 0;
+              const values = showHistory
+                ? years.map((year) => {
+                    const fromHistory = row.history?.[year];
+                    const raw =
+                      fromHistory != null ? fromHistory : year === latestYear ? row.value : null;
+                    return {
                       key: year,
-                      text:
-                        row.history?.[year] == null
-                          ? ''
-                          : formatCitiesMetricValue(row.history[year], spec.valueKind),
-                      latest: false,
-                    }))
-                  : []),
-                {
-                  key: 'value',
-                  text: formatCitiesMetricValue(row.value, spec.valueKind),
-                  latest: true,
-                },
-              ];
+                      text: raw == null ? '' : formatCitiesMetricValue(raw, spec.valueKind),
+                      latest: year === latestYear,
+                    };
+                  })
+                : [
+                    {
+                      key: 'value',
+                      text: formatCitiesMetricValue(row.value, spec.valueKind),
+                      latest: true,
+                    },
+                  ];
               if (showOsmKm) {
-                const match = officialKmMatch(osmKm, row.value);
                 values.push({
                   key: 'osm',
                   text: osmKm > 0 ? formatCitiesMetricValue(osmKm, 'km') : '',
-                  latest: false,
-                  grade: match?.grade,
+                  osm: true,
                 });
               }
 
               return (
-                <li key={row.slug}>
-                  <Link
-                    className={[
-                      RANKING_ROW_CLASS,
-                      'rounded-2xl no-underline cursor-pointer text-inherit py-3.5',
-                      'bg-white bg-opacity-5 hover:bg-opacity-10 hover:text-inherit hover:no-underline',
-                      'motion-safe:transition motion-safe:hover:-translate-y-px',
-                      isCurrent ? 'bg-opacity-10' : '',
-                    ].join(' ')}
-                    to={`/${encodeURIComponent(row.slug)}`}
-                    aria-label={meta ? `${name}, ${meta}` : name}
-                    aria-current={isCurrent ? 'page' : undefined}
-                    onClick={onClose}
-                  >
-                    <div className="min-w-0 flex-1 flex items-center gap-3">
-                      {hasRingData ? (
-                        <CityInfraMiniRing
-                          lengthsKmByLayer={lengthsKmByLayer}
-                          infraLayers={infraLayers || []}
-                        />
-                      ) : (
-                        <CityInfraMiniRingPlaceholder />
-                      )}
-                      <div className="flex-1 min-w-0 flex flex-col items-stretch justify-center gap-1">
-                        <div className="text-xs leading-tight min-w-0 overflow-hidden overflow-ellipsis whitespace-nowrap">
-                          {name}
-                        </div>
-                        {meta ? (
-                          <div className="text-xs leading-tight opacity-50 min-w-0 overflow-hidden overflow-ellipsis whitespace-nowrap">
-                            {meta}
-                          </div>
-                        ) : null}
+                <li
+                  key={row.slug}
+                  className={[
+                    RANKING_ROW_CLASS,
+                    'rounded-2xl py-3.5 bg-white bg-opacity-5',
+                    isCurrent ? 'bg-opacity-10' : '',
+                  ].join(' ')}
+                  aria-current={isCurrent ? 'true' : undefined}
+                >
+                  <div className="min-w-0 flex-1 flex flex-col items-stretch justify-center gap-1">
+                    <div className="text-xs leading-tight min-w-0 overflow-hidden overflow-ellipsis whitespace-nowrap">
+                      {name}
+                    </div>
+                    {meta ? (
+                      <div className="text-xs leading-tight opacity-50 min-w-0 overflow-hidden overflow-ellipsis whitespace-nowrap">
+                        {meta}
                       </div>
-                    </div>
-                    <div className="flex items-center justify-end">
-                      {values.map((cell) => {
-                        const gradeClass = cell.grade
-                          ? OFFICIAL_KM_GRADE_TEXT[cell.grade]?.[isDarkMode ? 'dark' : 'light']
-                          : '';
-                        return (
-                          <span
-                            key={cell.key}
-                            data-km-grade={cell.grade || undefined}
-                            className={[
-                              RANKING_VALUE_CLASS,
-                              cell.latest || cell.grade ? 'opacity-100 font-medium' : 'opacity-50',
-                              gradeClass || (cell.latest ? 'text-current' : ''),
-                            ]
-                              .filter(Boolean)
-                              .join(' ')}
-                          >
-                            {cell.text}
-                          </span>
-                        );
-                      })}
-                    </div>
-                  </Link>
+                    ) : null}
+                  </div>
+                  <div className="flex items-center justify-end">
+                    {values.map((cell) => {
+                      const emphasize = cell.latest || cell.osm;
+                      return (
+                        <span
+                          key={cell.key}
+                          className={[
+                            RANKING_VALUE_CLASS,
+                            emphasize ? 'opacity-100 font-medium text-inherit' : 'opacity-50',
+                          ].join(' ')}
+                        >
+                          {cell.text}
+                        </span>
+                      );
+                    })}
+                  </div>
                 </li>
               );
             })}
@@ -1652,6 +1624,8 @@ const CitiesRankingModal = ({
 CitiesRankingModal.propTypes = {
   spec: PropTypes.shape({
     title: PropTypes.string.isRequired,
+    description: PropTypes.string,
+    disclaimer: PropTypes.string,
     valueLabel: PropTypes.string,
     valueKind: PropTypes.oneOf(['percent', 'index', 'km']).isRequired,
     years: PropTypes.arrayOf(PropTypes.number),
@@ -1666,8 +1640,6 @@ CitiesRankingModal.propTypes = {
   }),
   currentSlug: PropTypes.string,
   currentLengths: PropTypes.object,
-  infraLayers: PropTypes.array,
-  isDarkMode: PropTypes.bool,
   onClose: PropTypes.func.isRequired,
 };
 

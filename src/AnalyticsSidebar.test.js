@@ -2,7 +2,7 @@ import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 
-import AnalyticsSidebar, { officialKmMatch } from './AnalyticsSidebar.js';
+import AnalyticsSidebar from './AnalyticsSidebar.js';
 import { appModal } from './antdModal.js';
 
 jest.mock('./antdModal.js', () => ({
@@ -194,7 +194,7 @@ describe('AnalyticsSidebar', () => {
     expect(screen.queryByTestId('analytics-skel-lg')).toBeNull();
   });
 
-  it('opens a cities ranking modal from PNB with links to each city', async () => {
+  it('opens a cities ranking modal from PNB', async () => {
     renderSidebar({
       cityMetadata: { pnb_total: 22, pnb_year: 2024 },
       cityMetadataRecords: [
@@ -209,22 +209,12 @@ describe('AnalyticsSidebar', () => {
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('PNB');
     expect(dialog).not.toHaveTextContent('OSM');
-    const portoAlegre = screen.getByRole('link', { name: /Porto Alegre/ });
-    expect(portoAlegre).toHaveAttribute('href', '/porto-alegre');
-    expect(portoAlegre).toHaveAttribute('aria-current', 'page');
-    expect(portoAlegre).toHaveTextContent('Rio Grande do Sul');
-    expect(portoAlegre.querySelector('[data-testid="city-infra-mini-ring"]')).not.toBeNull();
-    expect(screen.getByRole('link', { name: /São Paulo/ })).toHaveAttribute('href', '/sao-paulo');
-    await waitFor(() => {
-      expect(
-        screen
-          .getByRole('link', { name: /Curitiba/ })
-          .querySelector('[data-testid="city-infra-mini-ring"]')
-      ).not.toBeNull();
-    });
-
-    fireEvent.click(screen.getByRole('link', { name: /Curitiba/ }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(dialog).toHaveTextContent('Porto Alegre');
+    expect(dialog).toHaveTextContent('Rio Grande do Sul');
+    expect(dialog).toHaveTextContent('São Paulo');
+    expect(dialog).toHaveTextContent('Curitiba');
+    expect(dialog.querySelector('[aria-current="true"]')).toHaveTextContent('Porto Alegre');
+    expect(screen.queryByRole('link', { name: /Porto Alegre/ })).not.toBeInTheDocument();
   });
 
   it('adds historic year columns when cities have them', async () => {
@@ -261,10 +251,9 @@ describe('AnalyticsSidebar', () => {
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('2022');
     expect(dialog).toHaveTextContent('2024');
-    expect(dialog).toHaveTextContent('PNB');
     expect(dialog).toHaveTextContent('14%');
     expect(dialog).toHaveTextContent('8%');
-    expect(screen.getByRole('link', { name: /Curitiba/ })).toHaveTextContent('18%');
+    expect(dialog).toHaveTextContent('18%');
   });
 
   it('hides the ranking button when fewer than two cities have that metric', async () => {
@@ -286,17 +275,32 @@ describe('AnalyticsSidebar', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('colors official km green / yellow / red by how close OSM ciclovia+ciclofaixa is', async () => {
-    expect(officialKmMatch(15, 15).grade).toBe('close');
-    expect(officialKmMatch(15, 22).grade).toBe('mid');
-    expect(officialKmMatch(15, 120).grade).toBe('far');
-
+  it('keeps official km uncolored and mentions OSM share in the accessible name', async () => {
     renderSidebar({ cityMetadata: { alianca_2026: 15 } });
     const closeBtn = screen.getByRole('button', {
       name: /Informações: Dado oficial da Prefeitura/,
     });
-    expect(closeBtn).toHaveAttribute('data-km-grade', 'close');
+    expect(closeBtn).not.toHaveAttribute('data-km-grade');
     expect(closeBtn).toHaveAccessibleName(/OSM em 100% desse valor/);
+  });
+
+  it('dims the official km unless the total only has ciclovia and ciclofaixa', async () => {
+    renderSidebar({ cityMetadata: { alianca_2026: 15 } });
+    expect(
+      screen.getByRole('button', { name: /Informações: Dado oficial da Prefeitura/ })
+    ).toHaveClass('opacity-50');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Alternar inclusão de Ciclorrota no total de vias' })
+    );
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Alternar inclusão de Calçada compartilhada no total de vias',
+      })
+    );
+    expect(
+      screen.getByRole('button', { name: /Informações: Dado oficial da Prefeitura/ })
+    ).not.toHaveClass('opacity-50');
   });
 
   it('keeps the current city OSM lengths even when ciclovia+ciclofaixa is zero', async () => {
@@ -319,9 +323,9 @@ describe('AnalyticsSidebar', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: 'Comparar dado oficial entre cidades' })
     );
-    const portoAlegre = screen.getByRole('link', { name: /Porto Alegre/ });
-    expect(portoAlegre).toHaveTextContent('120');
-    expect(portoAlegre).not.toHaveTextContent('15.0');
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('120');
+    expect(dialog).not.toHaveTextContent('15.0');
   });
 
   it('opens official km ranking from the pie', async () => {
@@ -339,13 +343,14 @@ describe('AnalyticsSidebar', () => {
     );
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('Dado oficial da Prefeitura');
+    expect(dialog).toHaveTextContent('Aliança Bike');
+    expect(dialog).toHaveTextContent('podem não refletir a realidade');
     expect(dialog).toHaveTextContent('OSM');
-    const portoAlegre = screen.getByRole('link', { name: /Porto Alegre/ });
-    expect(portoAlegre).toHaveTextContent('15.0');
-    expect(portoAlegre).toHaveTextContent('120');
-    expect(portoAlegre.querySelector('[data-km-grade="far"]')).not.toBeNull();
-    expect(screen.getByRole('link', { name: /Palmas/ })).toHaveAttribute('href', '/palmas');
-    expect(screen.getByRole('link', { name: /Palmas/ })).toHaveTextContent('Tocantins');
+    expect(dialog).toHaveTextContent('15.0');
+    expect(dialog).toHaveTextContent('120');
+    expect(dialog.querySelector('[data-km-grade]')).toBeNull();
+    expect(dialog).toHaveTextContent('Palmas');
+    expect(dialog).toHaveTextContent('Tocantins');
   });
 
   it('PNB, IDECiclo and debug strategy select show when the data is there', async () => {
@@ -483,7 +488,7 @@ describe('AnalyticsSidebar', () => {
     fireEvent.mouseEnter(
       screen.getByRole('button', { name: 'Alternar inclusão de Ciclovia no total de vias' })
     );
-    expect(await screen.findByText('Incluir no total e no gráfico')).toBeInTheDocument();
+    expect(await screen.findByText('Somar no total')).toBeInTheDocument();
     expect(screen.getByText('Pct. do mapeamento completo')).toBeInTheDocument();
   });
 
