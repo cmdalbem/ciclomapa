@@ -315,8 +315,6 @@ function writeStoredOpen(open) {
 }
 
 const SAMPLES_STORAGE_KEY = 'ciclomapa-debug-viewport-samples';
-const OVERLAP_XRAY_STORAGE_KEY = 'ciclomapa-debug-overlap-xray';
-const OVERLAP_XRAY_EVENT = 'ciclomapa:overlap-xray';
 
 function readStoredFlag(key) {
   try {
@@ -340,14 +338,9 @@ export default function ApiDebugOverlay({ initiallyOpen = false, map = null }) {
   const [showViewportSamples, setShowViewportSamples] = useState(() =>
     readStoredFlag(SAMPLES_STORAGE_KEY)
   );
-  const [overlapXray, setOverlapXray] = useState(() => readStoredFlag(OVERLAP_XRAY_STORAGE_KEY));
   useEffect(() => {
     writeStoredFlag(SAMPLES_STORAGE_KEY, showViewportSamples);
   }, [showViewportSamples]);
-  useEffect(() => {
-    writeStoredFlag(OVERLAP_XRAY_STORAGE_KEY, overlapXray);
-    window.dispatchEvent(new CustomEvent(OVERLAP_XRAY_EVENT, { detail: { enabled: overlapXray } }));
-  }, [overlapXray]);
   const [collapsed, setCollapsed] = useState(IS_MOBILE);
   const [snapshot, setSnapshot] = useState({ entries: [], counts: {} });
   const [dataSnapshot, setDataSnapshot] = useState({ sources: {} });
@@ -427,23 +420,6 @@ export default function ApiDebugOverlay({ initiallyOpen = false, map = null }) {
           />
           <button
             type="button"
-            className={`m-0 flex h-[18px] shrink-0 cursor-pointer items-center justify-center rounded-[3px] border-0 px-1 py-0 font-medium ${
-              overlapXray
-                ? 'bg-emerald-800 text-emerald-200'
-                : 'bg-transparent text-gray-500 hover:bg-gray-800 hover:text-gray-100'
-            }`}
-            onClick={(e) => {
-              e.stopPropagation();
-              setOverlapXray((v) => !v);
-            }}
-            title="Wide glow under cycle lanes so stacked ways look brighter"
-            aria-pressed={overlapXray}
-            aria-label="Overlap halo"
-          >
-            Halo
-          </button>
-          <button
-            type="button"
             className="m-0 flex h-[18px] w-[18px] shrink-0 cursor-pointer items-center justify-center rounded-[3px] border-0 bg-transparent p-0 text-gray-500 hover:bg-gray-800 hover:text-gray-100"
             onClick={(e) => {
               e.stopPropagation();
@@ -490,18 +466,6 @@ export default function ApiDebugOverlay({ initiallyOpen = false, map = null }) {
                     onChange={(e) => setShowViewportSamples(e.target.checked)}
                   />
                   <span className="flex-1 text-gray-200">Viewport city samples</span>
-                </label>
-                <label
-                  className="flex cursor-pointer items-center gap-2 px-2.5 py-[5px]"
-                  title="Wide translucent glow under cycle lanes. Two ways on top of each other look brighter. Turn off to go back to normal strokes."
-                >
-                  <input
-                    type="checkbox"
-                    className="m-0 h-3 w-3 cursor-pointer accent-emerald-400"
-                    checked={overlapXray}
-                    onChange={(e) => setOverlapXray(e.target.checked)}
-                  />
-                  <span className="flex-1 text-gray-200">Overlap halo</span>
                 </label>
               </section>
 
