@@ -168,6 +168,18 @@ export function hallGroupIsAvailable(groupId, location) {
   return foldHallLocation(location).includes(needle);
 }
 
+/** Km of official GIS per layer id, keyed by hall group id. Filled by Map when the GIS loads. */
+export const HALL_GIS_KM_EVENT = 'ciclomapa:hall-gis-km';
+const hallGisKmByGroup = new Map();
+
+export function hallGisKmForGroup(groupId) {
+  return hallGisKmByGroup.get(groupId) || null;
+}
+
+export function setHallGisKmForGroup(groupId, kmByLayerId) {
+  hallGisKmByGroup.set(groupId, kmByLayerId);
+}
+
 function hallDiffCity(location) {
   const folded = foldHallLocation(location);
   if (folded.includes('rio de janeiro')) return 'rio';
