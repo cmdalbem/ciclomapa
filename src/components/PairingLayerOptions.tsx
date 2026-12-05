@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Checkbox, Switch, Typography } from 'antd';
 
 import {
@@ -6,6 +6,7 @@ import {
   pairingGroupIsActive,
   pairingGroupToggleChanges,
 } from '../config/layersCatalog.js';
+import { HALL_GIS_KM_EVENT, hallGisKmForGroup } from '../config/hallOverlays.js';
 
 import './PairingLayerOptions.css';
 
@@ -55,20 +56,35 @@ export default function PairingLayerOptions({
 }: PairingLayerOptionsProps) {
   const anyOn = pairingGroupIsActive(layers);
   const sections = group.sections || [];
+  const [, setKmTick] = useState(0);
+  useEffect(() => {
+    const onKm = (e: Event) => {
+      if ((e as CustomEvent).detail?.groupId === group.id) setKmTick((t) => t + 1);
+    };
+    window.addEventListener(HALL_GIS_KM_EVENT, onKm);
+    return () => window.removeEventListener(HALL_GIS_KM_EVENT, onKm);
+  }, [group.id]);
+  const kmByLayerId: Record<string, number> | null = hallGisKmForGroup(group.id);
 
-  const renderOption = (layer: PairingLayer) => (
-    <Checkbox
-      key={layer.id}
-      className="cm-pairing-popover__option"
-      checked={layer.isActive}
-      onChange={() => onLayersChange(layer.id, !layer.isActive)}
-    >
-      <span className="cm-pairing-popover__option-body">
-        <span className="cm-pairing-popover__swatch" style={waySwatchStyle(layer.style)} />
-        <span className="cm-pairing-popover__name">{layer.name}</span>
-      </span>
-    </Checkbox>
-  );
+  const renderOption = (layer: PairingLayer) => {
+    const km: number | undefined = kmByLayerId?.[layer.id];
+    return (
+      <Checkbox
+        key={layer.id}
+        className="cm-pairing-popover__option"
+        checked={layer.isActive}
+        onChange={() => onLayersChange(layer.id, !layer.isActive)}
+      >
+        <span className="cm-pairing-popover__option-body">
+          <span className="cm-pairing-popover__swatch" style={waySwatchStyle(layer.style)} />
+          <span className="cm-pairing-popover__name">{layer.name}</span>
+          {km !== undefined && (
+            <span className="ml-auto pl-3 text-xs tabular-nums opacity-60">{km.toFixed(1)} km</span>
+          )}
+        </span>
+      </Checkbox>
+    );
+  };
 
   return (
     <div
@@ -87,7 +103,7 @@ export default function PairingLayerOptions({
           size="small"
           checked={anyOn}
           aria-label={`Mostrar ${group.label} no mapa`}
-          onChange={() => onLayersChange(pairingGroupToggleChanges(layers))}
+          onChange={() => onLayersChange(pairingGroupToggleChanges(layers, group.id))}
         />
       </div>
 

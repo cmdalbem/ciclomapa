@@ -166,11 +166,34 @@ export function pairingGroupIsActive(layers) {
   return layers.some((l) => l.isActive);
 }
 
-export function pairingGroupToggleChanges(layers) {
+const GROUP_MEMORY_PREFIX = 'ciclomapa-mapper-group-state:';
+
+/**
+ * Master toggle for a mapper group. Turning it off remembers each layer's state
+ * (per groupId in localStorage); turning it back on restores that state.
+ */
+export function pairingGroupToggleChanges(layers, groupId) {
   const turnOff = pairingGroupIsActive(layers);
+  const memoryKey = groupId ? GROUP_MEMORY_PREFIX + groupId : null;
+  if (memoryKey && turnOff) {
+    const snapshot = Object.fromEntries(layers.map((l) => [l.id, Boolean(l.isActive)]));
+    window.localStorage.setItem(memoryKey, JSON.stringify(snapshot));
+  }
+  let memory = null;
+  if (memoryKey && !turnOff) {
+    try {
+      memory = JSON.parse(window.localStorage.getItem(memoryKey) || 'null');
+    } catch {
+      memory = null;
+    }
+  }
   return layers.map((l) => ({
     id: l.id,
-    isActive: turnOff ? false : Boolean(l.mapperGroupDefault),
+    isActive: turnOff
+      ? false
+      : memory && Object.prototype.hasOwnProperty.call(memory, l.id)
+        ? Boolean(memory[l.id])
+        : Boolean(l.mapperGroupDefault),
   }));
 }
 
