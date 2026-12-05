@@ -4,17 +4,23 @@ import { useDirections } from './contexts/DirectionsContext';
 import mapboxgl from 'mapbox-gl';
 import turfBbox from '@turf/bbox';
 import turfCircle from '@turf/circle';
+import turfLength from '@turf/length';
 import 'mapbox-gl/dist/mapbox-gl.css';
 
 import { layerMatchExpression } from './config/layersCatalog.js';
 import {
+  HALL_CITY_NEEDLE,
   HALL_GIS_DEBUG_SOURCE,
+  HALL_GIS_KM_EVENT,
   HALL_GIS_SOURCE_ID,
   hallGisQueryUrl,
+  hallGroupIsAvailable,
   hallOverlayPaintsAtLocation,
+  setHallGisKmForGroup,
   tagHallGisDiff,
 } from './config/hallOverlays.js';
 import { tagHallInventories } from './utils/geojsonUtils.js';
+import OpticalOverlap from './components/OpticalOverlap.js';
 import { startDataLoad, finishDataLoad } from './dev/dataLoadTracker.js';
 import {
   MAPBOX_ACCESS_TOKEN,
@@ -330,7 +336,10 @@ class Map extends Component {
     this._onSearchResultPopupClosed = this._onSearchResultPopupClosed.bind(this);
     document.addEventListener('newComment', this.newComment);
     document.addEventListener('ciclomapa-comment-at', this.openCommentAtCoordinates);
-    this._onOverlapXray = (e) => applyOverlapXray(this.map, !!e.detail?.enabled);
+    this._onOverlapXray = (e) => {
+      applyOverlapXray(this.map, !!e.detail?.enabled);
+      this.setOpticalOverlap(!!e.detail?.enabled);
+    };
     window.addEventListener(OVERLAP_XRAY_EVENT, this._onOverlapXray);
 
     if (ENABLE_COMMENTS) {
@@ -1770,6 +1779,7 @@ class Map extends Component {
       this.loadHallGis();
       this.updateLayerVisibility();
       if (readOverlapXrayEnabled()) applyOverlapXray(map, true);
+      this.setOpticalOverlap(readOverlapXrayEnabled());
     }
 
     if (map.getLayer('mapbox-satellite')) {
@@ -2113,6 +2123,13 @@ class Map extends Component {
 
   componentDidUpdate(prevProps) {
     const map = this.map;
+
+    if (
+      this.opticalOverlap?.enabled &&
+      (prevProps.data !== this.props.data || prevProps.layers !== this.props.layers)
+    ) {
+      this.opticalOverlap.refresh();
+    }
 
     if (!map) {
       return;
@@ -2789,6 +2806,57 @@ class Map extends Component {
     source.setData(EMPTY_GEOJSON);
   }
 
+  setOpticalOverlap(enabled) {
+    if (!this.map) return;
+    if (!this.opticalOverlap) {
+      if (!enabled) return;
+      this.opticalOverlap = new OpticalOverlap(this.map, () => this.opticalOverlapLines());
+    }
+    this.opticalOverlap.setEnabled(enabled);
+  }
+
+  /** Lines of every active way layer (OSM city data) and official GIS layer, for the optical overlap. */
+  opticalOverlapLines() {
+    const active = (layer) => layer.isActive && layer.isAvailable !== false && layer.filters;
+    const osmLayers = (this.props.layers || []).filter(
+      (layer) => active(layer) && !layer.onlyDebug && layer.type !== 'poi'
+    );
+    const gisLayers = (this.props.layers || []).filter(
+      (layer) => active(layer) && layer.debugSource === HALL_GIS_DEBUG_SOURCE
+    );
+    const matches = (layer, props) =>
+      layer.filters.some((pair) =>
+        typeof pair[0] === 'string'
+          ? props[pair[0]] === pair[1]
+          : pair.every(([key, value]) => props[key] === value)
+      ) && !(layer.except || []).some(([key, value]) => props[key] === value);
+
+    const lines = [];
+    const addLine = (coords) => {
+      const bbox = [Infinity, Infinity, -Infinity, -Infinity];
+      for (const [lng, lat] of coords) {
+        bbox[0] = Math.min(bbox[0], lng);
+        bbox[1] = Math.min(bbox[1], lat);
+        bbox[2] = Math.max(bbox[2], lng);
+        bbox[3] = Math.max(bbox[3], lat);
+      }
+      lines.push({ coords, bbox });
+    };
+    const collect = (collection, layers) => {
+      if (collection?.type !== 'FeatureCollection' || !layers.length) return;
+      for (const feature of collection.features) {
+        const props = feature.properties || {};
+        if (!layers.some((layer) => matches(layer, props))) continue;
+        const geometry = feature.geometry;
+        if (geometry?.type === 'LineString') addLine(geometry.coordinates);
+        else if (geometry?.type === 'MultiLineString') geometry.coordinates.forEach(addLine);
+      }
+    };
+    collect(this.props.data, osmLayers);
+    collect(this._hallGisData, gisLayers);
+    return lines;
+  }
+
   applyHallGisDiff(osmGeoJson = this.props.data, gisGeoJson = this._hallGisData) {
     if (!this.map || !this.showsMapperLayers()) return;
     const osm = osmGeoJson?.type === 'FeatureCollection' ? osmGeoJson : EMPTY_GEOJSON;
@@ -2807,6 +2875,29 @@ class Map extends Component {
     ) {
       osmSource.setData(osm);
     }
+    this.opticalOverlap?.refresh();
+  }
+
+  /** Km of each official layer in the GIS we just loaded. The popover shows these next to the layer. */
+  publishHallGisKm(gis) {
+    const groupId = Object.keys(HALL_CITY_NEEDLE).find((id) =>
+      hallGroupIsAvailable(id, this.props.location)
+    );
+    if (!groupId) return;
+    const kmByLayerId = {};
+    this.props.layers
+      .filter(
+        (layer) => layer.mapperGroup === groupId && layer.debugSource === HALL_GIS_DEBUG_SOURCE
+      )
+      .forEach((layer) => {
+        kmByLayerId[layer.id] = (gis.features || []).reduce((sum, feature) => {
+          const props = feature.properties || {};
+          const matches = layer.filters.some((pair) => props[pair[0]] === pair[1]);
+          return matches ? sum + turfLength(feature) : sum;
+        }, 0);
+      });
+    setHallGisKmForGroup(groupId, kmByLayerId);
+    window.dispatchEvent(new CustomEvent(HALL_GIS_KM_EVENT, { detail: { groupId } }));
   }
 
   async loadHallGis() {
@@ -2827,6 +2918,7 @@ class Map extends Component {
       if (seq !== this._hallGisSeq) return;
       const gis = data?.type === 'FeatureCollection' ? data : EMPTY_GEOJSON;
       this._hallGisData = gis;
+      this.publishHallGisKm(gis);
       this.applyHallGisDiff(this.props.data, gis);
       if (!this.map.getSource(HALL_GIS_SOURCE_ID)) return;
       source.setData(gis);
@@ -2834,6 +2926,7 @@ class Map extends Component {
       if (seq !== this._hallGisSeq) return;
       console.debug('Hall GIS overlay failed', err);
       this._hallGisData = EMPTY_GEOJSON;
+      this.publishHallGisKm(EMPTY_GEOJSON);
       source.setData(EMPTY_GEOJSON);
       this.applyHallGisDiff(this.props.data, EMPTY_GEOJSON);
     }
@@ -3474,6 +3567,7 @@ class Map extends Component {
   }
 
   componentWillUnmount() {
+    this.opticalOverlap?.setEnabled(false);
     if (this.resizeObserver) {
       try {
         this.resizeObserver.disconnect();
