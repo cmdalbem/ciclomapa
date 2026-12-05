@@ -566,6 +566,13 @@ function executeOverpassQuery(query, endpoint, requestHeaders = {}, spinner = nu
             return;
           }
 
+          // Overpass can answer 200 with a partial result when the query dies mid-run
+          // (timeout, out of memory). Treat it as a failed server so we try the next one.
+          if ('remark' in json) {
+            reject(new Error(`Overpass returned a partial result: ${json.remark}`));
+            return;
+          }
+
           resolve(json);
         } catch (e) {
           reject(new Error(`Failed to parse JSON response: ${e.message}`));

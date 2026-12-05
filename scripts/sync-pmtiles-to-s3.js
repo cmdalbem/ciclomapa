@@ -17,6 +17,7 @@
  *   --skip-upload       Generate locally but do not upload to S3
  *   --upload-only       Skip generation; upload existing local .pmtiles files
  *   --cleanup           Remove per-area GeoJSON files after each build
+ *   --allow-shrink      Upload even if the feature count dropped by more than half
  *   --dry-run           Print actions without generating or uploading
  *   --help, -h          Show help
  *
@@ -97,6 +98,7 @@ function parseArgs() {
     uploadOnly: false,
     cleanup: false,
     dryRun: false,
+    allowShrink: false,
   };
 
   for (let i = 0; i < args.length; i++) {
@@ -116,6 +118,8 @@ function parseArgs() {
       config.uploadOnly = true;
     } else if (arg === '--cleanup') {
       config.cleanup = true;
+    } else if (arg === '--allow-shrink') {
+      config.allowShrink = true;
     } else if (arg === '--dry-run') {
       config.dryRun = true;
     } else if (arg === '--help' || arg === '-h') {
@@ -243,6 +247,7 @@ async function inspectRemoteBuild(outputFilename) {
       size: head.ContentLength,
       lastModified: head.LastModified?.toISOString() ?? null,
       etag: head.ETag,
+      features: head.Metadata?.features ? Number(head.Metadata.features) : null,
       header,
     };
   } catch (error) {
@@ -434,7 +439,7 @@ async function writeChangeReport(build, before, after, geojsonStats) {
   return reportPath;
 }
 
-async function uploadToS3(localPath, outputFilename, { dryRun }) {
+async function uploadToS3(localPath, outputFilename, { dryRun, features }) {
   const { bucket, prefix } = getS3Config();
   const key = s3KeyForOutput(outputFilename, prefix);
   const exists = await fsp
@@ -466,6 +471,7 @@ async function uploadToS3(localPath, outputFilename, { dryRun }) {
       Body: fs.createReadStream(localPath),
       ContentType: 'application/vnd.pmtiles',
       CacheControl: 'public, max-age=3600',
+      Metadata: features != null ? { features: String(features) } : undefined,
     },
   });
   await upload.done();
@@ -478,7 +484,6 @@ async function uploadToS3(localPath, outputFilename, { dryRun }) {
 async function runGeneratePMtiles(build, localOutputPath, options) {
   const args = ['--output', localOutputPath, '--areas', build.areas.join(',')];
   if (options.skipGeoJSON) args.push('--skip-geojson');
-  if (options.cleanup) args.push('--cleanup');
   // The map renders POIs from the tiles only (no GeoJSON fallback), so POIs are on
   // by default. A build can opt out with `"includePoi": false`.
   if (build.includePoi !== false) args.push('--include-poi');
@@ -541,9 +546,21 @@ async function buildOne(build, options) {
     : await inspectLocalBuild(localOutputPath);
 
   const geojsonStats =
-    options.dryRun || options.uploadOnly
-      ? null
-      : await countGeoJsonFeaturesForBuild(build).catch(() => null);
+    options.dryRun || options.uploadOnly ? null : await countGeoJsonFeaturesForBuild(build);
+
+  // The count is stored next to the archive it came from, so an upload-only retry
+  // uses the count for that archive instead of whatever GeoJSON is in the work dir now.
+  const featuresSidecar = `${localOutputPath}.features.json`;
+  let features = null;
+  if (geojsonStats?.files?.length) {
+    features = geojsonStats.totalFeatures;
+    await fsp.writeFile(featuresSidecar, JSON.stringify({ features }));
+  } else if (options.uploadOnly) {
+    features = await fsp
+      .readFile(featuresSidecar, 'utf8')
+      .then((text) => JSON.parse(text).features)
+      .catch(() => null);
+  }
 
   if (!options.dryRun) {
     printChangeReport(build, before, after, geojsonStats);
@@ -552,20 +569,44 @@ async function buildOne(build, options) {
     printChangeReport(build, before, after, geojsonStats);
   }
 
+  let result;
   if (options.skipUpload) {
     console.log('   Skipping upload (--skip-upload)');
-    return { build: build.id, before, after, geojsonStats };
+    result = { build: build.id, before, after, geojsonStats };
+  } else if (options.dryRun) {
+    result = await uploadToS3(localOutputPath, build.output, { dryRun: true });
+  } else {
+    if (!after.exists) {
+      throw new Error(`Expected output not found: ${localOutputPath}`);
+    }
+
+    if (
+      !options.allowShrink &&
+      before.features &&
+      features != null &&
+      features < before.features / 2
+    ) {
+      throw new Error(
+        `Refusing to upload ${build.output}: ${features.toLocaleString()} features, ` +
+          `but the last upload had ${before.features.toLocaleString()}. ` +
+          'Overpass probably returned a partial result. Pass --allow-shrink if the drop is expected.'
+      );
+    }
+
+    result = await uploadToS3(localOutputPath, build.output, { dryRun: false, features });
   }
 
-  if (options.dryRun) {
-    return uploadToS3(localOutputPath, build.output, { dryRun: true });
+  // Only clean up after the upload (or skip) went through, so a refused upload keeps its GeoJSON.
+  if (options.cleanup && !options.uploadOnly && geojsonStats?.files?.length) {
+    console.log('\n🧹 Cleaning up GeoJSON files...');
+    for (const { file } of geojsonStats.files) {
+      await fsp
+        .unlink(path.join(workDirForBuild(build), file))
+        .catch((error) => console.warn(`   ⚠️  Failed to remove ${file}: ${error.message}`));
+    }
   }
 
-  if (!after.exists) {
-    throw new Error(`Expected output not found: ${localOutputPath}`);
-  }
-
-  return uploadToS3(localOutputPath, build.output, { dryRun: false });
+  return result;
 }
 
 async function main() {
