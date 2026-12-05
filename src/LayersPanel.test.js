@@ -77,6 +77,33 @@ describe('LayersPanel (desktop)', () => {
     expect(onLayersVersionChange).toHaveBeenCalledWith('v1');
   });
 
+  it('puts the overlap halo toggle in the mapper box and persists it', () => {
+    window.localStorage.clear();
+    const onXray = jest.fn();
+    window.addEventListener('ciclomapa:overlap-xray', onXray);
+    renderPanel({
+      showLayersVersionSwitch: true,
+      layersVersion: 'v2',
+      onLayersVersionChange: jest.fn(),
+    });
+
+    const box = screen.getByText('Modo mapeador').closest('[data-mapper-box]');
+    const halo = screen.getByRole('checkbox', { name: 'Sobreposições' });
+    expect(box).toContainElement(halo);
+    expect(halo).not.toBeChecked();
+
+    fireEvent.click(halo);
+    expect(window.localStorage.getItem('ciclomapa-debug-overlap-xray')).toBe('1');
+    expect(onXray.mock.calls[0][0].detail).toEqual({ enabled: true });
+    expect(screen.getByRole('checkbox', { name: 'Sobreposições' })).toBeChecked();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Sobreposições' }));
+    expect(window.localStorage.getItem('ciclomapa-debug-overlap-xray')).toBe('0');
+    expect(onXray.mock.calls[1][0].detail).toEqual({ enabled: false });
+
+    window.removeEventListener('ciclomapa:overlap-xray', onXray);
+  });
+
   it('clicking a row toggles it', () => {
     const { onLayersChange } = renderPanel();
     fireEvent.click(screen.getByText('Ciclovia'));

@@ -20,6 +20,7 @@ import './LayersPanel.css';
 import './components/MapperBox.css';
 
 import { IS_MOBILE, OUTRAS_VIAS_LAYER_NAMES } from './config/constants.js';
+import { OVERLAP_XRAY_EVENT, OVERLAP_XRAY_STORAGE_KEY } from './Map.js';
 
 import commentIcon from './img/icons/poi-comment-flat.png';
 import bikeparkingIcon from './img/icons/poi-bikeparking@2x.png';
@@ -72,11 +73,18 @@ class LayersPanel extends Component {
     this.state = {
       hover: false,
       collapsed: IS_MOBILE,
+      overlapHalo: window.localStorage.getItem(OVERLAP_XRAY_STORAGE_KEY) === '1',
     };
   }
 
   onChange(id, newVal) {
     this.props.onLayersChange(id, newVal);
+  }
+
+  setOverlapHalo(on) {
+    this.setState({ overlapHalo: on });
+    window.localStorage.setItem(OVERLAP_XRAY_STORAGE_KEY, on ? '1' : '0');
+    window.dispatchEvent(new CustomEvent(OVERLAP_XRAY_EVENT, { detail: { enabled: on } }));
   }
 
   toggleMobileCollapse() {
@@ -185,7 +193,7 @@ class LayersPanel extends Component {
         <button
           type="button"
           className="flex w-full rounded-md items-center justify-between px-2 py-1 hover:bg-black hover:bg-opacity-70 text-left"
-          onClick={() => this.props.onLayersChange(pairingGroupToggleChanges(layers))}
+          onClick={() => this.props.onLayersChange(pairingGroupToggleChanges(layers, group.id))}
           style={{ opacity: isActive ? 1 : 0.5 }}
           aria-pressed={isActive}
           aria-label={group.label}
@@ -326,6 +334,20 @@ class LayersPanel extends Component {
                 <div className="px-2 py-1 mb-1">
                   <LayersVersionSwitch value={layersVersion} onChange={onLayersVersionChange} />
                 </div>
+              )}
+              {showLayersVersionSwitch && (
+                <label
+                  className="flex cursor-pointer items-center gap-2 px-2 py-1 mb-1 text-xs"
+                  title="Magenta wherever two lines land on the same pixels, whatever their type."
+                >
+                  <input
+                    type="checkbox"
+                    className="m-0 h-3 w-3 cursor-pointer accent-emerald-400"
+                    checked={this.state.overlapHalo}
+                    onChange={(e) => this.setOverlapHalo(e.target.checked)}
+                  />
+                  <span className="flex-1">Sobreposições</span>
+                </label>
               )}
               {this.renderMapperLayers(mapperLayers)}
             </div>
