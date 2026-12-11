@@ -173,7 +173,6 @@
       ["cycleway:right", "sidepath"],
       ["cycleway:both", "sidepath"]
     ],
-    "except": [["segregated", "yes"]],
     "style": {
       "lineColor": "#386641",
       "lineColorDark": "#B9FAB7",
