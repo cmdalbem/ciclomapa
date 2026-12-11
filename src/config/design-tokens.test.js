@@ -72,6 +72,10 @@ describe('design tokens', () => {
       expect(FAVORITE_COLORS.ACCENT_DARK).toBe(colors.favoriteAccentDark);
       expect(props['--color-favorite-accent']).toBe(colors.favoriteAccent);
       expect(props['--color-favorite-accent-dark']).toBe(colors.favoriteAccentDark);
+      expect(props['--color-mapper-accent']).toBe(colors.mapperAccent);
+      expect(props['--color-mapper-accent-dark']).toBe(colors.mapperAccentDark);
+      expect(props['--color-mapper-tape']).toBe(colors.mapperTape);
+      expect(props['--color-popup-debug-surface']).toBe(colors.popupDebugSurface);
       expect(FAVORITE_COLORS.ACCENT).toMatch(/^#[0-9a-fA-F]{6}$/);
       expect(FAVORITE_COLORS.ACCENT_DARK).toMatch(/^#[0-9a-fA-F]{6}$/);
     });

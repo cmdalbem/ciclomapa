@@ -6,7 +6,7 @@
 .cm-mapper-box {
   --cm-mapper-stroke: var(--color-mapper-accent);
   --cm-mapper-tape-a: var(--color-mapper-accent);
-  --cm-mapper-tape-b: #fff7ed;
+  --cm-mapper-tape-b: var(--color-mapper-tape);
   --cm-mapper-tape-width: 4px;
   position: relative;
   box-sizing: border-box;
@@ -36,7 +36,7 @@
 .theme-dark .cm-mapper-box {
   --cm-mapper-stroke: var(--color-mapper-accent-dark);
   --cm-mapper-tape-a: var(--color-mapper-accent-dark);
-  --cm-mapper-tape-b: #fff7ed;
+  --cm-mapper-tape-b: var(--color-mapper-tape);
 }
 
 .cm-mapper-box__label {

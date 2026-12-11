@@ -30,6 +30,15 @@ export const colors = {
   favoriteAccent: '#F63737',
   /** Favorites on dark surfaces (`theme-dark`); slightly lighter for contrast — align `poi-favorite.png` if needed. */
   favoriteAccentDark: '#FF6B6B',
+  /** Mapper mode accent: box outline, label and action borders. */
+  mapperAccent: '#C2410C',
+  mapperAccentDark: '#FB923C',
+  /** Mapper box tape stripe (the light half). */
+  mapperTape: '#FFF7ED',
+  /** Debug/mapper popups: tag tooltip surface and text, plus the label above tag lists. */
+  popupDebugSurface: '#111827',
+  popupDebugText: '#FFFFFF',
+  popupDebugLabel: '#F87171',
 };
 
 /** Map-specific colors for Mapbox paint (Map.js). Theme-based stroke, halo, route padding line, fallback. */
@@ -185,6 +194,12 @@ export function getCssCustomProperties() {
     '--color-logo-light': colors.logoLight,
     '--color-favorite-accent': colors.favoriteAccent,
     '--color-favorite-accent-dark': colors.favoriteAccentDark,
+    '--color-mapper-accent': colors.mapperAccent,
+    '--color-mapper-accent-dark': colors.mapperAccentDark,
+    '--color-mapper-tape': colors.mapperTape,
+    '--color-popup-debug-surface': colors.popupDebugSurface,
+    '--color-popup-debug-text': colors.popupDebugText,
+    '--color-popup-debug-label': colors.popupDebugLabel,
     /* Legacy names used by loader keyframes */
     '--color1': colors.loader1,
     '--color2': colors.loader2,

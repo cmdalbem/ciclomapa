@@ -138,7 +138,7 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
   opacity: 0.45;
-  color: #f87171;
+  color: var(--color-popup-debug-label);
 }
 
 .popup-big .popup-debug-tags__more {
@@ -193,8 +193,8 @@
   max-width: min(18rem, 70vw);
   padding: 0.6rem 0.75rem;
   border-radius: 0.5rem;
-  background: #111827;
-  color: #fff;
+  background: var(--color-popup-debug-surface);
+  color: var(--color-popup-debug-text);
   font-size: 0.75rem;
   font-weight: 400;
   line-height: 1.35;
@@ -203,7 +203,7 @@
 }
 
 .popup-big .popup-debug-tag-tooltip__summary {
-  color: #fff;
+  color: var(--color-popup-debug-text);
 }
 
 .popup-big .popup-debug-tag-tooltip__values {
@@ -239,7 +239,7 @@
   height: 0;
   border-left: 4px solid transparent;
   border-right: 4px solid transparent;
-  border-top: 4px solid #111827;
+  border-top: 4px solid var(--color-popup-debug-surface);
 }
 
 /* Footer: bleed past .mapboxgl-popup-content horizontal padding (16px) so the bar reaches panel edges. */
