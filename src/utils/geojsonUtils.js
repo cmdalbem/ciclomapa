@@ -48,6 +48,11 @@ export function cleanUpInternalTags(data) {
   });
 }
 
+function layerHitsExcept(properties, except) {
+  if (!except || except.length === 0) return false;
+  return except.some((pair) => properties[pair[0]] === pair[1]);
+}
+
 export function computeTypologies(data, layers) {
   const DEBUG = false;
 
@@ -100,21 +105,25 @@ export function computeTypologies(data, layers) {
               }
             });
 
-            if (
-              (typeof filter[0] === 'object' && partsToMatch[0] && partsToMatch[1]) ||
-              partsToMatch[0]
-            ) {
+            // Two-part filters (e.g. highway + segregated) need both parts to match.
+            const isCompound = typeof filter[0] === 'object';
+            if (isCompound ? partsToMatch[0] && partsToMatch[1] : partsToMatch[0]) {
               match = true;
-
-              // "Proibido" layer should have priority over the rest
-              if (!feature.properties.type || feature.properties.type !== 'Proibido') {
-                feature.properties.type = layer.name;
-              }
-              // console.debug(`.  .  → ${feature.properties.name} (${feature.properties.id}) = ${layer.name}`);
             }
 
             // console.debug(`.  .  ${filter} ${match ? '✓' : ''}`);
           });
+
+          if (match && layerHitsExcept(feature.properties, layer.except)) {
+            match = false;
+          }
+
+          if (match) {
+            // "Proibido" layer should have priority over the rest
+            if (!feature.properties.type || feature.properties.type !== 'Proibido') {
+              feature.properties.type = layer.name;
+            }
+          }
 
           if (DEBUG && match) {
             console.debug(`.  ${layer.name}`);
