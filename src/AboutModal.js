@@ -509,19 +509,19 @@ function AboutModal({
             <div className="flex flex-wrap items-center gap-4 w-full">
               <div className="flex flex-wrap items-center gap-6 min-w-0">
                 <Tooltip
-                  title="Prêmio Bicicleta Brasil"
+                  title="União de Ciclistas do Brasil"
                   placement="top"
                   zIndex={ABOUT_MODAL_FOOTER_TOOLTIP_Z_INDEX}
                 >
                   <a
-                    href="https://www.gov.br/cidades/pt-br/acesso-a-informacao/acoes-e-programas/mobilidade-urbana/programa-bicicleta-brasil/premio-bicicleta-brasil/"
+                    href="https://www.uniaodeciclistas.org.br/"
                     target="_blank"
                     rel="noopener noreferrer"
                     className={footerPartnerLinkClass}
                   >
                     <img
-                      src={isDarkMode ? premiobicicletabrasil : premiobicicletabrasilLight}
-                      alt="Prêmio Bicicleta Brasil"
+                      src={isDarkMode ? ucb : ucbLight}
+                      alt="União de Ciclistas do Brasil"
                       className="h-full w-auto max-h-8 object-contain"
                     />
                   </a>
@@ -545,19 +545,19 @@ function AboutModal({
                   </a>
                 </Tooltip>
                 <Tooltip
-                  title="União de Ciclistas do Brasil"
+                  title="Prêmio Bicicleta Brasil"
                   placement="top"
                   zIndex={ABOUT_MODAL_FOOTER_TOOLTIP_Z_INDEX}
                 >
                   <a
-                    href="https://www.uniaodeciclistas.org.br/"
+                    href="https://www.gov.br/cidades/pt-br/acesso-a-informacao/acoes-e-programas/mobilidade-urbana/programa-bicicleta-brasil/premio-bicicleta-brasil/"
                     target="_blank"
                     rel="noopener noreferrer"
                     className={footerPartnerLinkClass}
                   >
                     <img
-                      src={isDarkMode ? ucb : ucbLight}
-                      alt="União de Ciclistas do Brasil"
+                      src={isDarkMode ? premiobicicletabrasil : premiobicicletabrasilLight}
+                      alt="Prêmio Bicicleta Brasil"
                       className="h-full w-auto max-h-8 object-contain"
                     />
                   </a>
@@ -613,13 +613,6 @@ function AboutModal({
               </nav>
             </div>
             <div className="mt-4 flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1">
-              <button
-                type="button"
-                onClick={() => dismissAndThen(openPrivacyPolicyModal)}
-                className="text-xs text-current opacity-50 hover:opacity-100 focus-visible:opacity-100 underline decoration-dotted outline-none transition-opacity duration-200"
-              >
-                Aviso de Privacidade
-              </button>
               <span className="text-xs opacity-50">
                 Design e desenvolvimento:{' '}
                 <a
@@ -631,6 +624,13 @@ function AboutModal({
                   Cristiano Dalbem
                 </a>
               </span>
+              <button
+                type="button"
+                onClick={() => dismissAndThen(openPrivacyPolicyModal)}
+                className="text-xs text-current opacity-50 hover:opacity-100 focus-visible:opacity-100 underline decoration-dotted outline-none transition-opacity duration-200"
+              >
+                Aviso de Privacidade
+              </button>
             </div>
           </footer>
         </div>
