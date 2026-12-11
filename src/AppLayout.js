@@ -125,6 +125,9 @@ export default function AppLayout({
                   open={state.isSidebarOpen}
                   location={state.area}
                   cityMetadata={state.airtableCityFields}
+                  cityMetadataRecords={state.airtableMetadataRecords}
+                  rankingKey={state.rankingKey}
+                  onRankingKeyChange={handlers.setRankingKey}
                   lengthCalculationStrategy={state.lengthCalculationStrategy}
                   debugMode={state.debugMode}
                   isDarkMode={state.isDarkMode}

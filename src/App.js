@@ -87,6 +87,9 @@ function approxDistanceKm(lat1, lng1, lat2, lng2) {
   return Math.hypot(dLat, dLng) * 111.32;
 }
 
+/** Comparison dialogs that can be opened from the URL (`?comparativo=`). */
+const RANKING_URL_KEYS = ['pnb', 'prefeitura', 'osm'];
+
 export class App extends Component {
   geoJson;
   _storage = null;
@@ -278,6 +281,12 @@ export class App extends Component {
     const isPrivacyPolicyRoute =
       typeof window !== 'undefined' && isPrivacyPolicyLocation(window.location.pathname);
 
+    const isSidebarOpen = urlParams.metricas
+      ? urlParams.metricas === 'aberto'
+      : prev.isSidebarOpen !== undefined
+        ? prev.isSidebarOpen
+        : DEFAULT_SIDEBAR_OPEN;
+
     return {
       area: initialArea,
       showSatellite: ENABLE_SATELLITE_TOGGLE
@@ -308,7 +317,8 @@ export class App extends Component {
       lengths: {},
       isTrackingUserLocation: IS_MOBILE && prev.isTrackingUserLocation === true ? true : false,
       embedMode,
-      isSidebarOpen: prev.isSidebarOpen !== undefined ? prev.isSidebarOpen : DEFAULT_SIDEBAR_OPEN,
+      isSidebarOpen,
+      rankingKey: RANKING_URL_KEYS.includes(urlParams.comparativo) ? urlParams.comparativo : null,
       hideUI: shouldAutoOpenWelcomeModal || isPrivacyPolicyRoute,
       hideUIFromUrl: urlFlagEnabled(urlParams.hideui),
       aboutModal: shouldAutoOpenWelcomeModal && !isPrivacyPolicyRoute,
@@ -404,6 +414,10 @@ export class App extends Component {
       // Boundary visibility follows the same Analytics/Routing gate as GeoJSON loading.
       this.mapComponent?.initBoundaryLayer?.();
     });
+  }
+
+  setRankingKey(key) {
+    this.setState({ rankingKey: key || null });
   }
 
   openAboutModal() {
@@ -588,6 +602,8 @@ export class App extends Component {
       'to',
       'clean',
       'hideui',
+      'metricas',
+      'comparativo',
       'dark',
       'flyto',
     ];
@@ -1135,6 +1151,18 @@ export class App extends Component {
       currentParams.set('hideui', 'true');
     } else {
       currentParams.delete('hideui');
+    }
+
+    if (this.state.isSidebarOpen !== DEFAULT_SIDEBAR_OPEN) {
+      currentParams.set('metricas', this.state.isSidebarOpen ? 'aberto' : 'fechado');
+    } else {
+      currentParams.delete('metricas');
+    }
+
+    if (this.state.rankingKey) {
+      currentParams.set('comparativo', this.state.rankingKey);
+    } else {
+      currentParams.delete('comparativo');
     }
 
     if (this.state.fromPoint && this.state.toPoint) {
@@ -1895,6 +1923,13 @@ export class App extends Component {
       });
     }
 
+    if (
+      this.state.isSidebarOpen !== prevState.isSidebarOpen ||
+      this.state.rankingKey !== prevState.rankingKey
+    ) {
+      this.debouncedUpdateURL();
+    }
+
     // Persist UI state as soon as user-visible filters/preferences change.
     if (
       this.state.area !== prevState.area ||
@@ -2248,6 +2283,7 @@ export class App extends Component {
       onMapShowSatelliteChanged: this.onMapShowSatelliteChanged,
       onLayersChange: this.onLayersChange,
       onChangeStrategy: this.onChangeStrategy,
+      setRankingKey: this.setRankingKey.bind(this),
       setDirectionsPanelRef: this.setDirectionsPanelRef,
       setFromPoint: this.setFromPoint,
       setToPoint: this.setToPoint,

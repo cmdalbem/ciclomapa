@@ -1,7 +1,6 @@
-import React, { Component } from 'react';
+import React, { Component, useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
-import { Popover, Button, Select, Checkbox, Dropdown } from 'antd';
-
+import { Popover, Button, Select, Checkbox, Dropdown, Switch, Modal, Tooltip } from 'antd';
 import './AnalyticsSidebar.css';
 
 import {
@@ -24,19 +23,34 @@ import {
   HiDownload as IconDownload,
   HiDotsVertical as IconMore,
   HiOutlineDatabase as IconDatabase,
+  HiTable as IconCitiesCompare,
 } from 'react-icons/hi';
 
-import { HiMiniCheckBadge as IconVerified } from 'react-icons/hi2';
+import { MdAccountBalance as IconPrefeitura } from 'react-icons/md';
 
 import {
+  CITY_SWITCHER_MINI_CHART_LAYER_IDS,
   ENABLE_OFFICIAL_CITY_HALL_METRICS_COMPARISON,
   LENGTH_CALCULATE_STRATEGIES,
   LENGTH_COUNTED_LAYER_IDS,
 } from './config/constants.js';
 import { THIN_SPACE, appendKmUnit } from './utils/routeUtils.js';
-import { timeSince } from './utils/utils.js';
+import { slugify, timeSince } from './utils/utils.js';
+import Storage from './Storage.js';
 import { hyphenateSync } from 'hyphen/pt';
 import { appModal } from './antdModal.js';
+import {
+  listCitiesWithMetric,
+  citySlugFromLocationLabel,
+  metricHistoryYears,
+} from './AirtableDatabase.js';
+import {
+  getCanonicalCitySlug,
+  getPredefinedCitySlugDefinition,
+  getPredefinedCityStaticLocation,
+} from './config/citySlugCatalog.js';
+import { BRAZIL_CAPITAL_CITY_SLUGS } from './config/topCitiesCatalog.js';
+import { miniChartSliceTotalKm } from './components/CityInfraMiniRing';
 
 const SOFT_HYPHEN = '\u00AD';
 
@@ -53,6 +67,116 @@ const DEFAULT_LENGTHS_INCLUDE = () =>
 
 const STORAGE_KEY_LENGTHS_INCLUDE = 'analyticsViasLengthsInclude';
 
+function formatCitiesMetricValue(value, kind) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return '';
+  if (kind === 'percent') {
+    return `${n.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
+  }
+  if (kind === 'index') {
+    return n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  if (kind === 'km') {
+    return appendKmUnit(n.toFixed(1));
+  }
+  return String(n);
+}
+
+function rankingCityCopy(slug, cityName) {
+  const areaLabel = getPredefinedCityStaticLocation(slug)?.areaLabel;
+  const parts = String(areaLabel || cityName)
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return {
+    name: parts[0] || cityName,
+    meta: parts[1] || '',
+  };
+}
+
+/** Same localStorage key as CitySwitcherModal. Ranking peeks cached OSM lengths for the OSM column. */
+const CITY_SWITCHER_STATS_KM_CACHE_KEY = 'ciclomapa_city_switcher_stats_km_v3';
+
+function peekCachedLengthsKmByLayer(slug) {
+  if (!slug || typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(CITY_SWITCHER_STATS_KM_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    const row = parsed && typeof parsed === 'object' ? parsed[slug] : null;
+    const lengths = row?.lengthsKmByLayer;
+    return lengths && typeof lengths === 'object' ? lengths : null;
+  } catch {
+    return null;
+  }
+}
+
+function lengthsKmByLayerFromStatsDoc(lengths) {
+  if (!lengths || typeof lengths !== 'object') return null;
+  const out = {};
+  for (const id of LENGTH_COUNTED_LAYER_IDS) {
+    const v = Number(lengths[id]);
+    if (Number.isFinite(v) && v >= 0) out[id] = v;
+  }
+  return miniChartSliceTotalKm(out) > 0 ? out : null;
+}
+
+function statsDocIdsForRankingSlug(slug) {
+  const ids = [];
+  const seen = new Set();
+  const push = (value) => {
+    const id = slugify(String(value || ''));
+    if (!id || seen.has(id)) return;
+    seen.add(id);
+    ids.push(id);
+  };
+  const canonical = getCanonicalCitySlug(slug) || slug;
+  const def = getPredefinedCitySlugDefinition(canonical);
+  push(canonical);
+  push(slug);
+  push(def?.staticLocation?.areaLabel);
+  push(getPredefinedCityStaticLocation(slug)?.areaLabel);
+  push(def?.query);
+  return ids;
+}
+
+async function fetchRankingLengthsBySlug(slugs) {
+  const unique = [...new Set((slugs || []).filter(Boolean))];
+  if (unique.length === 0) return {};
+  const storage = new Storage();
+  const out = {};
+  let nextIndex = 0;
+  const concurrency = Math.min(10, unique.length);
+
+  async function worker() {
+    for (;;) {
+      const i = nextIndex++;
+      if (i >= unique.length) return;
+      const slug = unique[i];
+      const cached = lengthsKmByLayerFromStatsDoc(peekCachedLengthsKmByLayer(slug));
+      if (cached) {
+        out[slug] = cached;
+        continue;
+      }
+      for (const docId of statsDocIdsForRankingSlug(slug)) {
+        try {
+          const doc = await storage.getCityStatsDoc(docId);
+          const lengths = lengthsKmByLayerFromStatsDoc(doc?.lengths);
+          if (lengths) {
+            out[slug] = lengths;
+            break;
+          }
+        } catch {
+          // Keep trying the other doc ids for this city.
+        }
+      }
+    }
+  }
+
+  await Promise.all(Array.from({ length: concurrency }, () => worker()));
+  return out;
+}
+
 function readLengthsIncludeFromStorage() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_LENGTHS_INCLUDE);
@@ -68,6 +192,60 @@ function readLengthsIncludeFromStorage() {
     return null;
   }
 }
+
+const layerShape = PropTypes.shape({
+  id: PropTypes.string.isRequired,
+  name: PropTypes.string.isRequired,
+  shortName: PropTypes.string,
+  displayName: PropTypes.string,
+  type: PropTypes.string,
+  style: PropTypes.shape({
+    lineStyle: PropTypes.string,
+    lineColor: PropTypes.string,
+  }),
+});
+
+const OpenStreetMapDisclaimer = () => (
+  <p className="italic opacity-50">
+    Estes números se baseiam no estado atual do mapeamento colaborativo no OpenStreetMap e podem não
+    refletir a realidade com precisão.
+  </p>
+);
+
+const PNB_DESCRIPTION =
+  'O People Near Bike (pessoas próximas a bicicleta) é apurado anualmente pelo ITDP Brasil para avaliar as políticas de ciclomobilidade com maior efetividade e indica o percentual de pessoas que moram a até 300 metros de ciclovias e ciclofaixas.';
+const PREFEITURA_KM_TITLE = 'Dados da Prefeitura';
+const PREFEITURA_KM_DESCRIPTION =
+  'Total de ciclovias e ciclofaixas divulgada como dados da Prefeitura com base no levantamento anual da Aliança Bike. Última atualização: outubro de 2026.';
+const [PREFEITURA_KM_DESCRIPTION_BEFORE_TYPES, PREFEITURA_KM_DESCRIPTION_AFTER_TYPES] =
+  PREFEITURA_KM_DESCRIPTION.split('ciclovias e ciclofaixas');
+const PREFEITURA_KM_DISCLAIMER =
+  'Estes números são dados da prefeitura mas podem não refletir a realidade com precisão.';
+const OSM_CAPITALS_TITLE = 'OpenStreetMap nas capitais';
+const OSM_CAPITALS_DESCRIPTION =
+  'Extensão de ciclovias e ciclofaixas mapeadas no OpenStreetMap nas capitais brasileiras.';
+const OSM_CAPITALS_DISCLAIMER =
+  'Estes números se baseiam no estado atual do mapeamento colaborativo no OpenStreetMap e podem não refletir a realidade com precisão.';
+
+const PrefeituraDisclaimer = () => (
+  <p className="m-0 italic opacity-50">{PREFEITURA_KM_DISCLAIMER}</p>
+);
+
+function comparableAliancaKm(lengths) {
+  return CITY_SWITCHER_MINI_CHART_LAYER_IDS.reduce(
+    (sum, id) => sum + (lengths && lengths[id] ? Number(lengths[id]) || 0 : 0),
+    0
+  );
+}
+
+const RANKING_VALUE_CLASS = 'text-right text-xs leading-tight whitespace-nowrap tabular-nums';
+
+const LENGTH_STRATEGY_OPTION_HINTS = {
+  pessimistic: 'Usa sempre o lado mais curto',
+  optimistic: 'Usa sempre o lado mais longo',
+  average: 'Ignora os lados e divide o comprimento bruto por dois',
+  random: 'Pega um lado ao acaso',
+};
 
 const ANALYTICS_SKEL_SIZE = {
   lg: 'w-[5.5rem] h-7 mt-1',
@@ -90,38 +268,85 @@ AnalyticsSkeleton.propTypes = {
   variant: PropTypes.oneOf(['lg', 'md', 'bar']),
 };
 
-const layerShape = PropTypes.shape({
-  id: PropTypes.string.isRequired,
-  name: PropTypes.string.isRequired,
-  shortName: PropTypes.string,
-  displayName: PropTypes.string,
-  type: PropTypes.string,
-  style: PropTypes.shape({
-    lineStyle: PropTypes.string,
-    lineColor: PropTypes.string,
-  }),
-});
-
-const OpenStreetMapDisclaimer = () => (
-  <p className="italic opacity-50">
-    Estes números se baseiam no estado atual do mapeamento colaborativo no OpenStreetMap e não são
-    dados oficiais, podendo não refletir a realidade com precisão.
-  </p>
-);
-
-const OfficialDisclaimer = () => (
-  <p className="italic opacity-50">
-    Estes números são dados oficiais da prefeitura mas podem não refletir a realidade com precisão.
-  </p>
-);
-
 class AnalyticsSidebar extends Component {
   constructor(props) {
     super(props);
 
     this.state = {
       lengthsInclude: readLengthsIncludeFromStorage() || DEFAULT_LENGTHS_INCLUDE(),
+      citiesRankingKey: props.rankingKey || null,
     };
+  }
+
+  componentDidUpdate(prevProps) {
+    if (
+      this.props.rankingKey !== prevProps.rankingKey &&
+      (this.props.rankingKey || null) !== this.state.citiesRankingKey
+    ) {
+      this.setState({ citiesRankingKey: this.props.rankingKey || null });
+    }
+  }
+
+  openCitiesRanking(key) {
+    this.setState({ citiesRankingKey: key });
+    this.props.onRankingKeyChange?.(key);
+  }
+
+  closeCitiesRanking() {
+    this.setState({ citiesRankingKey: null });
+    this.props.onRankingKeyChange?.(null);
+  }
+
+  /** Spec for the comparison dialog of one metric, or null when there aren't enough cities to compare. */
+  rankingSpecFor(key) {
+    const records = this.props.cityMetadataRecords;
+    if (key === 'pnb') {
+      const rows = listCitiesWithMetric(records, 'pnb_total', { yearPrefix: 'pnb_' });
+      if (rows.length < 2) return null;
+      return {
+        title: 'PNB',
+        description: PNB_DESCRIPTION,
+        valueLabel: 'PNB',
+        valueKind: 'percent',
+        rows,
+        years: metricHistoryYears(rows),
+      };
+    }
+    if (key === 'prefeitura') {
+      const rows = listCitiesWithMetric(records, 'alianca_2026', {
+        yearPrefix: 'alianca_',
+      });
+      if (rows.length < 2) return null;
+      return {
+        title: PREFEITURA_KM_TITLE,
+        description: PREFEITURA_KM_DESCRIPTION,
+        disclaimer: PREFEITURA_KM_DISCLAIMER,
+        valueLabel: 'km',
+        valueKind: 'km',
+        rows,
+        years: metricHistoryYears(rows),
+      };
+    }
+    if (key === 'osm') {
+      if (BRAZIL_CAPITAL_CITY_SLUGS.length < 2) return null;
+      const rows = BRAZIL_CAPITAL_CITY_SLUGS.map((slug) => {
+        const areaLabel = getPredefinedCityStaticLocation(slug)?.areaLabel;
+        const cityName = String(areaLabel || slug)
+          .split(',')[0]
+          .trim();
+        return { slug, cityName, value: 0 };
+      });
+      return {
+        title: OSM_CAPITALS_TITLE,
+        description: OSM_CAPITALS_DESCRIPTION,
+        disclaimer: OSM_CAPITALS_DISCLAIMER,
+        valueLabel: 'km',
+        valueKind: 'km',
+        valueSource: 'osm',
+        rows,
+      };
+    }
+    return null;
   }
 
   generatePatterns(layers) {
@@ -215,7 +440,19 @@ class AnalyticsSidebar extends Component {
   }
 
   render() {
-    const { lengths, layers, isDarkMode } = this.props;
+    const { lengths, layers, isDarkMode, cityMetadataRecords } = this.props;
+    // The prefeitura km is ciclovia + ciclofaixa only, so it only compares fairly when those are the only types in the total.
+    const prefeituraComparable = INFRA_LAYER_IDS.every(
+      (id) =>
+        Boolean(this.state.lengthsInclude[id]) === CITY_SWITCHER_MINI_CHART_LAYER_IDS.includes(id)
+    );
+    const pnbCities = listCitiesWithMetric(cityMetadataRecords, 'pnb_total', {
+      yearPrefix: 'pnb_',
+    });
+    const prefeituraCities = listCitiesWithMetric(cityMetadataRecords, 'alianca_2026', {
+      yearPrefix: 'alianca_',
+    });
+    const currentCitySlug = citySlugFromLocationLabel(this.props.location);
     const pnbEvolutionData = [2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025]
       .map((year) => {
         const value = this.props.cityMetadata && this.props.cityMetadata[`pnb_${year}`];
@@ -224,9 +461,6 @@ class AnalyticsSidebar extends Component {
           : null;
       })
       .filter((item) => item !== null && !Number.isNaN(item.value));
-    const latestPnb = pnbEvolutionData.length
-      ? pnbEvolutionData[pnbEvolutionData.length - 1]
-      : null;
 
     /** Recharts Tooltip defaults are light-themed only; no native dark mode. */
     const pnbLineChartTooltipProps = isDarkMode
@@ -377,23 +611,15 @@ class AnalyticsSidebar extends Component {
             </button>
           )}
 
-          {latestPnb && (
+          {this.props.cityMetadata && this.props.cityMetadata.pnb_total !== undefined && (
             <Section
               title="PNB"
               link={'https://itdpbrasil.org/pnb/'}
-              year={latestPnb.year}
-              description={
-                <>
-                  <p>
-                    O People Near Bike (pessoas próximas a bicicleta) é apurado anualmente pelo ITDP
-                    Brasil para avaliar as políticas de ciclomobilidade com maior efetividade e
-                    indica o percentual de pessoas que moram a até 300 metros de ciclovias e
-                    ciclofaixas.
-                  </p>
-                </>
-              }
+              year={this.props.cityMetadata.pnb_year}
+              onCompare={pnbCities.length >= 2 ? () => this.openCitiesRanking('pnb') : undefined}
+              description={<p>{PNB_DESCRIPTION}</p>}
             >
-              <BigNum>{latestPnb.value + '%'}</BigNum>
+              <BigNum>{this.props.cityMetadata.pnb_total + '%'}</BigNum>
 
               {this.props.cityMetadata.pnb_black_women !== undefined && (
                 <DataLine
@@ -481,7 +707,7 @@ class AnalyticsSidebar extends Component {
                         <XAxis
                           dataKey="year"
                           tick={{ fill: 'currentColor', opacity: 0.5, fontSize: 10 }}
-                          ticks={['2018', '2021', '2023', '2025']}
+                          ticks={['2018', '2020', '2022', '2025']}
                           interval={'preserveStartEnd'}
                           margin={{ left: 8, right: 8 }}
                           axisLine={false}
@@ -489,8 +715,8 @@ class AnalyticsSidebar extends Component {
                         />
                         <YAxis
                           // domain={['dataMin', 'dataMax']}
-                          domain={[0, 60]}
-                          ticks={[20, 40, 60]}
+                          domain={[0, 50]}
+                          ticks={[10, 30, 50]}
                           interval={'preserveEnd'}
                           tick={{ fill: 'currentColor', opacity: 0.5, fontSize: 10 }}
                           axisLine={false}
@@ -518,44 +744,19 @@ class AnalyticsSidebar extends Component {
             </Section>
           )}
 
-          {this.props.cityMetadata && this.props.cityMetadata.ideciclo !== undefined && (
-            <Section
-              title="IDECiclo"
-              link="https://www.ideciclo.org/"
-              year={this.props.cityMetadata.ideciclo_year}
-              description={
-                <>
-                  <p>
-                    O Índice de Desenvolvimento Cicloviário (IDECICLO) tem como objetivo avaliar
-                    qualitativamente a infraestrutura cicloviária da cidade de forma objetiva e
-                    replicável de modo que haja acompanhamento da evolução dos parâmetros para uma
-                    comparação entre infraestruturas e entre cidades, de maneira a construir uma
-                    séria histórica.
-                  </p>
-                  <p>
-                    O IDECICLO faz uma avaliação local de cada estrutura e pondera esta sob a malha
-                    total da cidade e com as velocidades máximas das vias que estão sendo inseridas,
-                    podendo ser um índice comparativo entre cidades e entre estruturas.
-                  </p>
-                  <p>Escala: de 0 a 1.</p>
-                </>
-              }
-            >
-              <BigNum>{this.props.cityMetadata.ideciclo}</BigNum>
-            </Section>
-          )}
-
           <Section
             title="Vias"
+            compareLabel="Comparar capitais no OpenStreetMap"
+            onCompare={
+              BRAZIL_CAPITAL_CITY_SLUGS.length >= 2
+                ? () => this.openCitiesRanking('osm')
+                : undefined
+            }
             description={
               <>
                 <p>
                   As extensões totais das vias são calculadas automaticamente com base nos dados do
                   OpenStreetMap.
-                </p>
-                <p>
-                  Para vias que tem estrutura dos dois lados nós desenvolvemos um método que
-                  automaticamente detecta estes casos e remove esta contagem dupla do total.
                 </p>
                 <OpenStreetMapDisclaimer />
               </>
@@ -588,7 +789,7 @@ class AnalyticsSidebar extends Component {
                 {showLengthsSkeleton ? (
                   <span className="inline-flex flex-col items-center" aria-hidden>
                     <span className="tracking-wides text-xs opacity-40">TOTAL</span>
-                    <AnalyticsSkeleton variant="lg" />
+                    <AnalyticsSkeleton variant="lg" isDarkMode={this.props.isDarkMode} />
                   </span>
                 ) : hasLengthTotals ? (
                   <>
@@ -603,50 +804,21 @@ class AnalyticsSidebar extends Component {
                     </span>
                     {ENABLE_OFFICIAL_CITY_HALL_METRICS_COMPARISON &&
                       this.props.cityMetadata &&
-                      this.props.cityMetadata.alianca_2025 !== undefined &&
-                      this.props.cityMetadata.alianca_2025 !== null && (
-                        <>
-                          {/* <span className="tracking-widest mt-2">OFICIAL</span> */}
-                          <Popover
-                            placement="left"
-                            arrow={{ pointAtCenter: true }}
-                            content={
-                              <div
-                                className="flex flex-col gap-3 leading-normal"
-                                style={{ width: 320 }}
-                              >
-                                <h3 className="text-lg flex items-center gap-1">
-                                  <IconVerified className="inline-block text-green-300 text-xl" />{' '}
-                                  Dado Oficial da Prefeitura
-                                </h3>
-                                <p>
-                                  Quilometragem total de ciclovias e ciclofaixas divulgada como dado
-                                  oficial da Prefeitura com base no levantamento anual da Aliança
-                                  Bike. Última atualização: julho de 2025.
-                                </p>
-                                <OfficialDisclaimer />
-                                <Button
-                                  type="primary"
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  href="https://aliancabike.org.br/dados-do-setor/ciclovias-e-ciclofaixas/"
-                                >
-                                  Saiba mais
-                                </Button>
-                              </div>
-                            }
-                          >
-                            <span className="flex items-center decoration-dotted tracking-tight gap-0.5">
-                              <IconVerified className="inline-block opacity-50" />
-                              <div className="flex items-center items-baseline opacity-70">
-                                {appendKmUnit(
-                                  Number(this.props.cityMetadata.alianca_2025).toFixed(1)
-                                )}
-                              </div>
-                              {/* <IconInfo /> */}
-                            </span>
-                          </Popover>
-                        </>
+                      this.props.cityMetadata.alianca_2026 !== undefined &&
+                      this.props.cityMetadata.alianca_2026 !== null && (
+                        <PrefeituraKmInfo
+                          comparable={prefeituraComparable}
+                          kmLabel={appendKmUnit(
+                            Number(this.props.cityMetadata.alianca_2026).toFixed(1)
+                          )}
+                          osmKm={comparableAliancaKm(lengths)}
+                          prefeituraKm={this.props.cityMetadata.alianca_2026}
+                          onCompare={
+                            prefeituraCities.length >= 2
+                              ? () => this.openCitiesRanking('prefeitura')
+                              : undefined
+                          }
+                        />
                       )}
                   </>
                 ) : (
@@ -661,9 +833,9 @@ class AnalyticsSidebar extends Component {
                     <div key={l.id} className="mb-2" aria-hidden>
                       <div className="flex items-center justify-between px-0 py-0 text-xs font-semibold leading-5">
                         <span>{l.shortName || l.displayName || l.name}</span>
-                        <AnalyticsSkeleton variant="md" />
+                        <AnalyticsSkeleton variant="md" isDarkMode={this.props.isDarkMode} />
                       </div>
-                      <AnalyticsSkeleton variant="bar" />
+                      <AnalyticsSkeleton variant="bar" isDarkMode={this.props.isDarkMode} />
                     </div>
                   ))
                 : vias.infraLayers.map((l) => (
@@ -689,7 +861,7 @@ class AnalyticsSidebar extends Component {
                     aria-hidden
                   >
                     <span>{l.name}</span>
-                    <AnalyticsSkeleton variant="md" />
+                    <AnalyticsSkeleton variant="md" isDarkMode={this.props.isDarkMode} />
                   </div>
                 ))
               : poiLayers.map(
@@ -701,6 +873,13 @@ class AnalyticsSidebar extends Component {
                 )}
           </Section>
         </div>
+
+        <CitiesRankingModal
+          spec={this.rankingSpecFor(this.state.citiesRankingKey)}
+          currentSlug={currentCitySlug}
+          currentLengths={lengths}
+          onClose={() => this.closeCitiesRanking()}
+        />
 
         {(this.props.loading || this.props.lastUpdate || this.props.downloadData) && (
           <div className="mt-auto">
@@ -762,10 +941,13 @@ class AnalyticsSidebar extends Component {
 }
 
 AnalyticsSidebar.propTypes = {
+  rankingKey: PropTypes.string,
+  onRankingKeyChange: PropTypes.func,
   open: PropTypes.bool,
   toggle: PropTypes.func.isRequired,
   location: PropTypes.string,
   cityMetadata: PropTypes.object,
+  cityMetadataRecords: PropTypes.array,
   lengths: PropTypes.objectOf(nullableNumber),
   layers: PropTypes.arrayOf(layerShape),
   isDarkMode: PropTypes.bool,
@@ -879,13 +1061,15 @@ const ViaDataRow = ({ layer, length, rawTotal, effectiveTotal, included, onToggl
           className="select-none m-0 font-normal"
           aria-label={`Incluir ${layer.displayName || layer.name} no total de vias`}
         >
-          Incluir no total e no gráfico
+          Somar no total
         </Checkbox>
       </div>
     </div>
   );
 
-  const barPercent = included && effectiveTotal > 0 ? Math.floor((km * 100) / effectiveTotal) : 0;
+  // Excluded rows keep their bar, measured against the full mapped total instead of the shown total.
+  const barBase = included ? effectiveTotal : rawTotal;
+  const barPercent = barBase > 0 ? Math.floor((km * 100) / barBase) : 0;
   const handleRowToggle = () => onToggleInclude();
   const handleRowKeyDown = (event) => {
     if (event.key === 'Enter' || event.key === ' ') {
@@ -919,7 +1103,6 @@ const ViaDataRow = ({ layer, length, rawTotal, effectiveTotal, included, onToggl
             lineStyle={layer.style.lineStyle}
             lineColor={layer.style.lineColor}
             unit="km"
-            hideBar={!included}
           />
         </div>
       </Popover>
@@ -938,7 +1121,7 @@ ViaDataRow.propTypes = {
 
 const DataLine = (props) => (
   <div className="flex items-center justify-between px-0 py-0 text-xs font-semibold leading-5">
-    <span>{props.name}</span>
+    <span className="flex items-center gap-1">{props.name}</span>
 
     <div className="flex items-center gap-2">
       {/* <span className="opacity-50">{props.percent !== undefined && props.percent + '%'}</span> */}
@@ -959,59 +1142,171 @@ DataLine.propTypes = {
   unit: PropTypes.string,
 };
 
-const Section = (props) => (
-  <div className="mt-7">
-    <div className="flex w-full justify-between items-center">
-      <h3 className="font-regular m-0 opacity-50">
-        {props.title}
-
-        {props.beta && (
-          <span
-            className="bg-white opacity-75 ml-2 px-1 py-0 rounded-full text-black text-xs"
-            style={{ fontSize: 10 }}
-          >
-            BETA
-          </span>
-        )}
-      </h3>
-
-      <div className="flex items-center">
-        {props.year && <span className="opacity-50 text-xs">{props.year}</span>}
-
-        {props.description && (
-          <Popover
-            placement="left"
-            arrow={{ pointAtCenter: true }}
-            key={props.title}
-            content={
-              <div className="flex flex-col gap-3 leading-normal" style={{ width: 320 }}>
-                <h3 className="text-lg">{props.title}</h3>
-
-                {props.description}
-
-                {props.link && (
-                  <Button type="primary" target="_blank" href={props.link}>
-                    Saiba mais
-                  </Button>
-                )}
-              </div>
-            }
-          >
-            <Button
-              type="text"
-              shape="circle"
-              className="opacity-50 hover:opacity-100 -mr-2 text-inherit"
-              icon={<IconInfo />}
-              aria-label={`Informações: ${props.title}`}
-            />
-          </Popover>
-        )}
-      </div>
+const MetricInfoActions = ({ compareLabel, onCompare, link }) => {
+  if (!onCompare && !link) return null;
+  return (
+    <div className="flex flex-col gap-2">
+      {onCompare && (
+        <Button
+          type="primary"
+          block
+          icon={<IconCitiesCompare />}
+          onClick={onCompare}
+          aria-label={compareLabel}
+        >
+          Comparar cidades
+        </Button>
+      )}
+      {link && (
+        <Button target="_blank" rel="noopener noreferrer" href={link} block>
+          Saiba mais
+        </Button>
+      )}
     </div>
+  );
+};
 
-    <div className="mt-2">{props.children}</div>
-  </div>
-);
+MetricInfoActions.propTypes = {
+  compareLabel: PropTypes.string,
+  onCompare: PropTypes.func,
+  link: PropTypes.string,
+};
+
+const PrefeituraKmInfo = ({ kmLabel, onCompare, osmKm, prefeituraKm, comparable }) => {
+  const [infoOpen, setInfoOpen] = React.useState(false);
+  const ours = Number(osmKm);
+  const prefeitura = Number(prefeituraKm);
+  const osmSharePct =
+    Number.isFinite(ours) && Number.isFinite(prefeitura) && prefeitura > 0 && ours >= 0
+      ? Math.round((ours / prefeitura) * 100)
+      : null;
+  return (
+    <Popover
+      placement="left"
+      arrow={{ pointAtCenter: true }}
+      trigger={['hover', 'click']}
+      mouseEnterDelay={0.1}
+      mouseLeaveDelay={0.3}
+      open={infoOpen}
+      onOpenChange={setInfoOpen}
+      content={
+        <div className="flex flex-col gap-3 w-80 leading-normal">
+          <h3 className="text-lg flex items-center gap-1">
+            <IconPrefeitura className="inline-block text-xl opacity-70" /> {PREFEITURA_KM_TITLE}
+          </h3>
+          <p className="m-0">
+            {PREFEITURA_KM_DESCRIPTION_BEFORE_TYPES}
+            <strong className={comparable ? undefined : 'text-red-500'}>
+              ciclovias e ciclofaixas
+            </strong>
+            {PREFEITURA_KM_DESCRIPTION_AFTER_TYPES}
+          </p>
+          <MetricInfoActions
+            compareLabel="Comparar dados da Prefeitura entre cidades"
+            onCompare={
+              onCompare
+                ? () => {
+                    setInfoOpen(false);
+                    onCompare();
+                  }
+                : undefined
+            }
+            link="https://aliancabike.org.br/dados-do-setor/ciclovias-e-ciclofaixas/"
+          />
+          <PrefeituraDisclaimer />
+        </div>
+      }
+    >
+      <button
+        type="button"
+        className={`flex items-center gap-0.5 m-0 p-0 border-0 bg-transparent cursor-pointer tracking-tight font-inherit text-inherit${comparable ? '' : ' opacity-50'}`}
+        aria-label={
+          osmSharePct === null
+            ? 'Informações: Dados da Prefeitura'
+            : `Informações: Dados da Prefeitura. OSM em ${osmSharePct}% desse valor`
+        }
+      >
+        <IconPrefeitura className="flex-shrink-0 opacity-90" />
+        <span className="flex items-baseline">{kmLabel}</span>
+      </button>
+    </Popover>
+  );
+};
+
+PrefeituraKmInfo.propTypes = {
+  kmLabel: PropTypes.string.isRequired,
+  onCompare: PropTypes.func,
+  osmKm: nullableNumber,
+  prefeituraKm: nullableNumber,
+  comparable: PropTypes.bool,
+};
+
+const Section = (props) => {
+  const [infoOpen, setInfoOpen] = React.useState(false);
+  return (
+    <div className="mt-7">
+      <div className="flex w-full justify-between items-center">
+        <h3 className="font-regular m-0 opacity-50">
+          {props.title}
+
+          {props.beta && (
+            <span
+              className="bg-white opacity-75 ml-2 px-1 py-0 rounded-full text-black text-xs"
+              style={{ fontSize: 10 }}
+            >
+              BETA
+            </span>
+          )}
+        </h3>
+
+        <div className="flex items-center -mr-2">
+          {props.year && <span className="text-xs leading-none opacity-50">{props.year}</span>}
+
+          {props.description && (
+            <Popover
+              placement="left"
+              arrow={{ pointAtCenter: true }}
+              trigger={['hover', 'click']}
+              mouseEnterDelay={0.1}
+              mouseLeaveDelay={0.3}
+              open={infoOpen}
+              onOpenChange={setInfoOpen}
+              key={props.title}
+              content={
+                <div className="flex flex-col gap-3 w-80 leading-normal">
+                  <h3 className="text-lg">{props.title}</h3>
+                  {props.description}
+                  <MetricInfoActions
+                    compareLabel={props.compareLabel || `Comparar ${props.title} entre cidades`}
+                    onCompare={
+                      props.onCompare
+                        ? () => {
+                            setInfoOpen(false);
+                            props.onCompare();
+                          }
+                        : undefined
+                    }
+                    link={props.link}
+                  />
+                </div>
+              }
+            >
+              <Button
+                type="text"
+                shape="circle"
+                className="!text-inherit opacity-50 hover:opacity-100"
+                icon={<IconInfo />}
+                aria-label={`Informações: ${props.title}`}
+              />
+            </Popover>
+          )}
+        </div>
+      </div>
+
+      <div className="mt-2">{props.children}</div>
+    </div>
+  );
+};
 
 Section.propTypes = {
   title: PropTypes.string.isRequired,
@@ -1020,6 +1315,197 @@ Section.propTypes = {
   link: PropTypes.string,
   year: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
   beta: PropTypes.bool,
+  onCompare: PropTypes.func,
+  compareLabel: PropTypes.string,
+};
+
+const CitiesRankingModal = ({ spec, currentSlug, currentLengths, onClose }) => {
+  const open = Boolean(spec);
+  const baseRows = spec?.rows || [];
+  const title = spec?.title || '';
+  const description = spec?.description || '';
+  const disclaimer = spec?.disclaimer || '';
+  const years = Array.isArray(spec?.years) ? spec.years : [];
+  const showHistory = years.length >= 2;
+  const latestYear = showHistory ? years[years.length - 1] : null;
+  const osmAsValue = spec?.valueSource === 'osm';
+  // History years alone (no trailing duplicate of the latest value under "km"/"PNB").
+  const valueCols = showHistory ? years : [spec?.valueLabel || title];
+  const [lengthsBySlug, setLengthsBySlug] = useState({});
+  const gridStyle = { gridTemplateColumns: `minmax(0, 1fr) repeat(${valueCols.length}, 4.5rem)` };
+
+  useEffect(() => {
+    if (!open || !osmAsValue) {
+      setLengthsBySlug({});
+      return undefined;
+    }
+    const seed = {};
+    for (const row of baseRows) {
+      const cached = lengthsKmByLayerFromStatsDoc(peekCachedLengthsKmByLayer(row.slug));
+      if (cached) seed[row.slug] = cached;
+    }
+    setLengthsBySlug(seed);
+    const missing = baseRows.map((row) => row.slug).filter((slug) => slug && !seed[slug]);
+    if (missing.length === 0) return undefined;
+    let cancelled = false;
+    void fetchRankingLengthsBySlug(missing)
+      .then((map) => {
+        if (!cancelled) setLengthsBySlug((prev) => ({ ...prev, ...map }));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // baseRows comes from the open ranking spec; refetch when that dialog changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- depend on spec identity, not the rows array copy
+  }, [open, spec, osmAsValue]);
+
+  const osmKmForSlug = (slug, isCurrent) => {
+    const lengthsKmByLayer =
+      isCurrent && currentLengths && typeof currentLengths === 'object'
+        ? currentLengths
+        : lengthsBySlug[slug] || lengthsKmByLayerFromStatsDoc(peekCachedLengthsKmByLayer(slug));
+    return miniChartSliceTotalKm(lengthsKmByLayer);
+  };
+
+  const rows = osmAsValue
+    ? [...baseRows].sort((a, b) => {
+        const aKm = osmKmForSlug(a.slug, Boolean(currentSlug && a.slug === currentSlug));
+        const bKm = osmKmForSlug(b.slug, Boolean(currentSlug && b.slug === currentSlug));
+        const aKnown = aKm > 0 ? 1 : 0;
+        const bKnown = bKm > 0 ? 1 : 0;
+        if (aKnown !== bKnown) return bKnown - aKnown;
+        return bKm - aKm;
+      })
+    : baseRows;
+
+  return (
+    <Modal
+      title={
+        description || disclaimer ? (
+          <div className="pr-6 text-inherit">
+            <div className="text-lg">{title}</div>
+            <div className="mt-2 flex flex-col gap-1.5 text-sm font-normal leading-snug">
+              {description ? <p className="m-0 opacity-70">{description}</p> : null}
+              {disclaimer ? <p className="m-0 italic opacity-50">{disclaimer}</p> : null}
+            </div>
+          </div>
+        ) : (
+          title
+        )
+      }
+      open={open}
+      onCancel={onClose}
+      footer={null}
+      centered
+      destroyOnHidden
+      width={showHistory ? Math.min(880, 280 + valueCols.length * 76) : 440}
+    >
+      {open && (
+        <div className="-mx-2 flex flex-col overflow-auto" style={{ maxHeight: '70vh' }}>
+          <div
+            className="sticky top-0 z-10 grid items-end gap-x-3 px-3 pb-2 text-xs leading-tight opacity-50"
+            style={{ ...gridStyle, background: 'var(--ant-color-bg-elevated)' }}
+          >
+            <span>Cidade</span>
+            {valueCols.map((col) => (
+              <span key={col} className={RANKING_VALUE_CLASS}>
+                {col}
+              </span>
+            ))}
+          </div>
+          <ul className="m-0 list-none p-0" aria-label={`${title} por cidade`}>
+            {rows.map((row) => {
+              const isCurrent = Boolean(currentSlug && row.slug === currentSlug);
+              const { name, meta } = rankingCityCopy(row.slug, row.cityName);
+              const osmKm = osmAsValue ? osmKmForSlug(row.slug, isCurrent) : 0;
+              const values = osmAsValue
+                ? [
+                    {
+                      key: 'osm',
+                      text: osmKm > 0 ? formatCitiesMetricValue(osmKm, 'km') : null,
+                      latest: true,
+                    },
+                  ]
+                : showHistory
+                  ? years.map((year) => {
+                      const fromHistory = row.history?.[year];
+                      const raw =
+                        fromHistory != null ? fromHistory : year === latestYear ? row.value : null;
+                      return {
+                        key: year,
+                        text: raw == null ? null : formatCitiesMetricValue(raw, spec.valueKind),
+                        latest: year === latestYear,
+                      };
+                    })
+                  : [
+                      {
+                        key: 'value',
+                        text: formatCitiesMetricValue(row.value, spec.valueKind),
+                        latest: true,
+                      },
+                    ];
+
+              return (
+                <li
+                  key={row.slug}
+                  className="grid items-center gap-x-3 rounded-lg px-3 py-2.5"
+                  style={{
+                    ...gridStyle,
+                    borderTop: '1px solid var(--ant-color-split)',
+                    background: isCurrent ? 'var(--ant-color-fill-tertiary)' : undefined,
+                  }}
+                  aria-current={isCurrent ? 'true' : undefined}
+                >
+                  <div className="min-w-0">
+                    <div className="truncate text-xs leading-tight">{name}</div>
+                    {meta ? (
+                      <div className="truncate text-xs leading-tight opacity-50">{meta}</div>
+                    ) : null}
+                  </div>
+                  {values.map((cell) => (
+                    <span
+                      key={cell.key}
+                      className={[
+                        RANKING_VALUE_CLASS,
+                        cell.latest ? 'font-semibold' : 'opacity-60',
+                        cell.text ? '' : 'opacity-30',
+                      ].join(' ')}
+                    >
+                      {cell.text ?? '—'}
+                    </span>
+                  ))}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+    </Modal>
+  );
+};
+
+CitiesRankingModal.propTypes = {
+  spec: PropTypes.shape({
+    title: PropTypes.string.isRequired,
+    description: PropTypes.string,
+    disclaimer: PropTypes.string,
+    valueLabel: PropTypes.string,
+    valueKind: PropTypes.oneOf(['percent', 'index', 'km']).isRequired,
+    valueSource: PropTypes.oneOf(['osm']),
+    years: PropTypes.arrayOf(PropTypes.number),
+    rows: PropTypes.arrayOf(
+      PropTypes.shape({
+        cityName: PropTypes.string.isRequired,
+        slug: PropTypes.string.isRequired,
+        value: PropTypes.number.isRequired,
+        history: PropTypes.object,
+      })
+    ).isRequired,
+  }),
+  currentSlug: PropTypes.string,
+  currentLengths: PropTypes.object,
+  onClose: PropTypes.func.isRequired,
 };
 
 export default AnalyticsSidebar;
