@@ -4,6 +4,11 @@ import {
   calculateLayersLengths,
 } from './utils/geojsonUtils.js';
 
+import {
+  DEFAULT_PARALLEL_DEDUPE_ENGINE,
+  resolveParallelDedupeEngineId,
+} from './utils/parallelDedupeEngines/engineTypes.js';
+
 jest.mock('./config/constants.js', () => ({
   ...jest.requireActual('./config/constants.js'),
   IS_MOBILE: true,
@@ -103,5 +108,12 @@ describe('calculateLayersLengths on mobile', () => {
 
     expect(lengths).toEqual({ 'bicicletarios-and-paraciclos': 1 });
     expect(geoJson.features[0].properties.type).toBe('Bicicletários & paraciclos');
+  });
+});
+
+describe('parallel dedupe engine ids', () => {
+  it('falls unknown ids back to the default engine', () => {
+    expect(resolveParallelDedupeEngineId('nope')).toBe(DEFAULT_PARALLEL_DEDUPE_ENGINE);
+    expect(resolveParallelDedupeEngineId('topology_first')).toBe('topology_first');
   });
 });
