@@ -113,10 +113,21 @@
       ["cycleway", "track"],
       ["cycleway:left", "track"],
       ["cycleway:right", "track"],
+      ["cycleway:both", "track"],
       ["cycleway", "opposite_track"],
       ["cycleway:left", "opposite_track"],
-      ["cycleway:right", "opposite_track"]
+      ["cycleway:right", "opposite_track"],
+      ["cycleway:both", "opposite_track"],
+      [
+        ["highway", "path"],
+        ["segregated", "yes"]
+      ],
+      [
+        ["highway", "footway"],
+        ["segregated", "yes"]
+      ]
     ],
+    "except": [["segregated", "no"]],
     "zoomThreshold": 15,
     "style": {
       "lineColor": "#386641",
@@ -145,10 +156,24 @@
         ["highway", "pedestrian"],
         ["bicycle", "yes"]
       ],
+      [
+        ["highway", "cycleway"],
+        ["segregated", "no"]
+      ],
+      [
+        ["highway", "path"],
+        ["segregated", "no"]
+      ],
+      [
+        ["highway", "path"],
+        ["bicycle", "designated"]
+      ],
       ["cycleway", "sidepath"],
       ["cycleway:left", "sidepath"],
-      ["cycleway:right", "sidepath"]
+      ["cycleway:right", "sidepath"],
+      ["cycleway:both", "sidepath"]
     ],
+    "except": [["segregated", "yes"]],
     "style": {
       "lineColor": "#386641",
       "lineColorDark": "#B9FAB7",
@@ -170,7 +195,12 @@
       ["cycleway:both", "lane"],
       ["cycleway", "opposite_lane"],
       ["cycleway:right", "opposite_lane"],
-      ["cycleway:left", "opposite_lane"]
+      ["cycleway:left", "opposite_lane"],
+      ["cycleway:both", "opposite_lane"],
+      ["cycleway", "buffered_lane"],
+      ["cycleway:left", "buffered_lane"],
+      ["cycleway:right", "buffered_lane"],
+      ["cycleway:both", "buffered_lane"]
     ],
     "style": {
       "lineColor": "#A7C957",
@@ -186,16 +216,18 @@
     "description": "Ruas compartilhadas com carros com sinalização especial que indica preferência das bicicletas.",
     "protectionLevel": "Baixa",
     "filters": [
-      ["cycleway", "buffered_lane"],
-      ["cycleway:left", "buffered_lane"],
-      ["cycleway:right", "buffered_lane"],
       ["cycleway", "shared_lane"],
       ["cycleway:left", "shared_lane"],
       ["cycleway:right", "shared_lane"],
+      ["cycleway:both", "shared_lane"],
       ["cycleway", "share_busway"],
       ["cycleway:left", "share_busway"],
       ["cycleway:right", "share_busway"],
-      ["cycleway", "opposite_share_busway"]
+      ["cycleway:both", "share_busway"],
+      ["cycleway", "opposite_share_busway"],
+      ["cycleway:left", "opposite_share_busway"],
+      ["cycleway:right", "opposite_share_busway"],
+      ["cycleway:both", "opposite_share_busway"]
     ],
     "style": {
       "lineColor": "#A7C957",
