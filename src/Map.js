@@ -3018,7 +3018,7 @@ class Map extends Component {
     }
 
     if (this.popups) {
-      this.popups.clearRouteTooltips();
+      this.popups.destroy();
     }
     document.removeEventListener('newComment', this.newComment);
     document.removeEventListener('ciclomapa-comment-at', this.openCommentAtCoordinates);
