@@ -14,6 +14,9 @@ import { SpeedInsights } from '@vercel/speed-insights/react';
 
 // Self-hosted fonts (non-blocking: loaded with the JS entry, not render-blocking <link> in HTML).
 import './styles/fonts.less';
+import { readDebugFontIsGeist } from './dev/debugFont.js';
+
+if (readDebugFontIsGeist()) document.documentElement.dataset.font = 'geist';
 
 // Dev-only screen: lazy so its module (and helpers under ./dev/) stay out of the initial
 // bundle; the rest of the app still loads App and friends eagerly on every visit.
