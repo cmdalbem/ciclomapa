@@ -220,7 +220,7 @@ class Map extends Component {
   }
 
   convertFilterToMapboxFilter(l) {
-    return [
+    const anyMatch = [
       'any',
       ...l.filters.map((f) =>
         typeof f[0] === 'string'
@@ -228,6 +228,8 @@ class Map extends Component {
           : ['all', ...f.map((f2) => ['==', ['get', f2[0]], f2[1]])]
       ),
     ];
+    if (!l.except?.length) return anyMatch;
+    return ['all', anyMatch, ...l.except.map((pair) => ['!=', ['get', pair[0]], pair[1]])];
   }
 
   getLayerUnderneathName(map) {

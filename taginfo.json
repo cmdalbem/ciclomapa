@@ -45,7 +45,7 @@
       "key": "highway",
       "value": "path",
       "object_types": ["way"],
-      "description": "With bicycle=designated, displayed as 'Calçada compartilhada'; with segregated=yes as 'Ciclovia'. bicycle=yes without designated is still 'Trilha'."
+      "description": "With bicycle=designated, displayed as 'Calçada compartilhada'; with segregated=yes as 'Ciclovia'; with segregated=no as 'Calçada compartilhada'. bicycle=yes without designated stays 'Trilha' unless one of those rules applies."
     },
     {
       "key": "cycleway",
