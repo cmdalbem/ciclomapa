@@ -163,22 +163,32 @@ a {
   }
 }
 
-/** About modal footer partner marks: grayscale + lower contrast until hover/focus. */
+/** About modal footer partner marks: grayscale + lower contrast until hover/focus. Focus also gets an outline, so keyboard users can see it. */
 .about-modal-partner-logo--dark {
   filter: saturate(0) contrast(0.5);
 
-  &:hover,
+  &:hover {
+    filter: saturate(1);
+  }
+
   &:focus-visible {
     filter: saturate(1);
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
   }
 }
 
 .about-modal-partner-logo--light {
   filter: saturate(0) contrast(0.5);
 
-  &:hover,
+  &:hover {
+    filter: none;
+  }
+
   &:focus-visible {
     filter: none;
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
   }
 }
 
