@@ -258,9 +258,9 @@ describe('AnalyticsSidebar', () => {
 
   it('hides the ranking button when fewer than two cities have that metric', async () => {
     renderSidebar({
-      cityMetadata: { pnb_total: 22, ideciclo: 0.4 },
+      cityMetadata: { pnb_total: 22 },
       cityMetadataRecords: [
-        { fields: { location: 'Porto Alegre', pnb_total: 22, ideciclo: 0.4 } },
+        { fields: { location: 'Porto Alegre', pnb_total: 22 } },
         { fields: { location: 'São Paulo', pnb_total: 10 } },
       ],
     });
@@ -268,27 +268,41 @@ describe('AnalyticsSidebar', () => {
     expect(
       await screen.findByRole('button', { name: 'Comparar PNB entre cidades' })
     ).toBeInTheDocument();
-    await openMetricInfo('IDECiclo');
-    expect(await screen.findByText(/Índice de Desenvolvimento Cicloviário/)).toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'Comparar IDECiclo entre cidades' })
-    ).not.toBeInTheDocument();
   });
 
-  it('keeps official km uncolored and mentions OSM share in the accessible name', async () => {
+  it('keeps prefeitura km uncolored and mentions OSM share in the accessible name', async () => {
     renderSidebar({ cityMetadata: { alianca_2026: 15 } });
     const closeBtn = screen.getByRole('button', {
-      name: /Informações: Dado oficial da Prefeitura/,
+      name: /Informações: Dados da Prefeitura/,
     });
     expect(closeBtn).not.toHaveAttribute('data-km-grade');
     expect(closeBtn).toHaveAccessibleName(/OSM em 100% desse valor/);
   });
 
-  it('dims the official km unless the total only has ciclovia and ciclofaixa', async () => {
+  it('opens the ranking named by rankingKey and reports open and close to the parent', async () => {
+    const onRankingKeyChange = jest.fn();
+    renderSidebar({
+      rankingKey: 'pnb',
+      onRankingKeyChange,
+      cityMetadata: { pnb_total: 22, pnb_year: 2024 },
+      cityMetadataRecords: [
+        { fields: { location: 'Porto Alegre', pnb_total: 22 } },
+        { fields: { location: 'Curitiba', pnb_total: 18 } },
+      ],
+    });
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('PNB');
+
+    fireEvent.click(screen.getByRole('button', { name: /close/i }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(onRankingKeyChange).toHaveBeenLastCalledWith(null);
+  });
+
+  it('dims the prefeitura km unless the total only has ciclovia and ciclofaixa', async () => {
     renderSidebar({ cityMetadata: { alianca_2026: 15 } });
-    expect(
-      screen.getByRole('button', { name: /Informações: Dado oficial da Prefeitura/ })
-    ).toHaveClass('opacity-50');
+    expect(screen.getByRole('button', { name: /Informações: Dados da Prefeitura/ })).toHaveClass(
+      'opacity-50'
+    );
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Alternar inclusão de Ciclorrota no total de vias' })
@@ -299,11 +313,11 @@ describe('AnalyticsSidebar', () => {
       })
     );
     expect(
-      screen.getByRole('button', { name: /Informações: Dado oficial da Prefeitura/ })
+      screen.getByRole('button', { name: /Informações: Dados da Prefeitura/ })
     ).not.toHaveClass('opacity-50');
   });
 
-  it('keeps the current city OSM lengths even when ciclovia+ciclofaixa is zero', async () => {
+  it('prefeitura ranking shows only city-hall km, not OSM', async () => {
     localStorage.setItem(
       'ciclomapa_city_switcher_stats_km_v3',
       JSON.stringify({
@@ -319,41 +333,46 @@ describe('AnalyticsSidebar', () => {
       ],
     });
 
-    await openMetricInfo('Dado oficial da Prefeitura');
+    await openMetricInfo('Dados da Prefeitura');
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Comparar dado oficial entre cidades' })
+      await screen.findByRole('button', { name: 'Comparar dados da Prefeitura entre cidades' })
     );
     const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent('120');
-    expect(dialog).not.toHaveTextContent('15.0');
-  });
-
-  it('opens official km ranking from the pie', async () => {
-    renderSidebar({
-      cityMetadata: { alianca_2026: 120 },
-      cityMetadataRecords: [
-        { fields: { location: 'Porto Alegre', alianca_2026: 120 } },
-        { fields: { location: 'Palmas', alianca_2026: 60 } },
-      ],
-    });
-
-    await openMetricInfo('Dado oficial da Prefeitura');
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Comparar dado oficial entre cidades' })
-    );
-    const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent('Dado oficial da Prefeitura');
+    expect(dialog).toHaveTextContent('Dados da Prefeitura');
     expect(dialog).toHaveTextContent('Aliança Bike');
     expect(dialog).toHaveTextContent('podem não refletir a realidade');
-    expect(dialog).toHaveTextContent('OSM');
-    expect(dialog).toHaveTextContent('15.0');
     expect(dialog).toHaveTextContent('120');
-    expect(dialog.querySelector('[data-km-grade]')).toBeNull();
     expect(dialog).toHaveTextContent('Palmas');
     expect(dialog).toHaveTextContent('Tocantins');
+    expect(dialog).not.toHaveTextContent('15.0');
+    expect(dialog.querySelector('[data-km-grade]')).toBeNull();
   });
 
-  it('PNB, IDECiclo and debug strategy select show when the data is there', async () => {
+  it('opens OSM capitals ranking from Vias', async () => {
+    localStorage.setItem(
+      'ciclomapa_city_switcher_stats_km_v3',
+      JSON.stringify({
+        'porto-alegre': { lengthsKmByLayer: { ciclovia: 10, ciclofaixa: 5 } },
+        curitiba: { lengthsKmByLayer: { ciclovia: 8, ciclofaixa: 4 } },
+      })
+    );
+    renderSidebar({
+      lengths: { ciclovia: 10, ciclofaixa: 5, ciclorrota: 0, 'calcada-compartilhada': 2 },
+    });
+
+    await openMetricInfo('Vias');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Comparar capitais no OpenStreetMap' })
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('OpenStreetMap nas capitais');
+    expect(dialog).toHaveTextContent('capitais brasileiras');
+    expect(dialog).toHaveTextContent('15.0');
+    expect(dialog).toHaveTextContent('Porto Alegre');
+    expect(dialog).toHaveTextContent('Curitiba');
+  });
+
+  it('PNB and debug strategy select show when the data is there', async () => {
     renderSidebar({
       debugMode: true,
       lengthCalculationStrategy: 'average',
@@ -364,15 +383,11 @@ describe('AnalyticsSidebar', () => {
         pnb_women_less_one_salary: 8,
         pnb_2022: 18,
         pnb_2024: 22,
-        ideciclo: 0.42,
-        ideciclo_year: 2023,
       },
     });
     expect(screen.getByText('PNB')).toBeInTheDocument();
     expect(screen.getByText('22%')).toBeInTheDocument();
     expect(screen.getByText('Mulheres negras')).toBeInTheDocument();
-    expect(screen.getByText('IDECiclo')).toBeInTheDocument();
-    expect(screen.getByText('0.42')).toBeInTheDocument();
     expect(screen.getByLabelText('Estratégia de cálculo de extensão')).toBeInTheDocument();
     expect(screen.getByLabelText('Motor de detecção de vias paralelas')).toBeInTheDocument();
     expect(

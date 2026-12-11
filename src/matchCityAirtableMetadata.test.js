@@ -25,7 +25,7 @@ describe('AirtableDatabase.matchCityMetadataFields', () => {
 
 describe('listCitiesWithMetric', () => {
   const records = [
-    { fields: { location: 'Curitiba', pnb_total: 20, ideciclo: 0.3 } },
+    { fields: { location: 'Curitiba', pnb_total: 20 } },
     { fields: { location: 'São Paulo', pnb_total: 10 } },
     { fields: { location: 'Salvador', pnb_total: 'nope' } },
     { fields: { location: 'Recife' } },
@@ -44,9 +44,6 @@ describe('listCitiesWithMetric', () => {
 
   it('skips missing or non-numeric values and empty input', () => {
     expect(listCitiesWithMetric(null, 'pnb_total')).toEqual([]);
-    expect(listCitiesWithMetric(records, 'ideciclo')).toEqual([
-      { cityName: 'Curitiba', slug: 'curitiba', value: 0.3 },
-    ]);
     expect(listCitiesWithMetric(records, 'alianca_2026')).toEqual([
       { cityName: 'Fortaleza', slug: 'fortaleza', value: 120 },
     ]);

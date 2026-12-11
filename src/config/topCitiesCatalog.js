@@ -24,14 +24,8 @@ function isTopCitySlugInSupportedCountries(slug) {
   return Boolean(code && SUPPORTED_COUNTRY_SET.has(code));
 }
 
-const TOP_CITY_SLUGS_CANDIDATES = [
-  // Region capitals (first-level administrative capitals) limited to what exists
-  // in our `citySlugCatalog.js`.
-  //
-  // Note: some expected capitals may be missing if we don't have a slug entry
-  // for them in `citySlugCatalog.js`.
-
-  // Brazil (state capitals + DF) in official ranking order
+/** Brazil state capitals + DF. Curated comparison set (not a supported-cities gate). */
+export const BRAZIL_CAPITAL_CITY_SLUGS = [
   'sao-paulo',
   'brasilia',
   'rio-de-janeiro',
@@ -59,6 +53,17 @@ const TOP_CITY_SLUGS_CANDIDATES = [
   'manaus',
   'porto-velho',
   'macapa',
+];
+
+const TOP_CITY_SLUGS_CANDIDATES = [
+  // Region capitals (first-level administrative capitals) limited to what exists
+  // in our `citySlugCatalog.js`.
+  //
+  // Note: some expected capitals may be missing if we don't have a slug entry
+  // for them in `citySlugCatalog.js`.
+
+  // Brazil (state capitals + DF) in official ranking order
+  ...BRAZIL_CAPITAL_CITY_SLUGS,
 
   // Argentina (province capitals present in our catalog)
   'buenos-aires',

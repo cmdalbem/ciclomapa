@@ -131,6 +131,8 @@ export default function AppLayout({
                   location={state.area}
                   cityMetadata={state.airtableCityFields}
                   cityMetadataRecords={state.airtableMetadataRecords}
+                  rankingKey={state.rankingKey}
+                  onRankingKeyChange={handlers.setRankingKey}
                   lengthCalculationStrategy={state.lengthCalculationStrategy}
                   parallelDedupeEngine={state.parallelDedupeEngine}
                   debugMode={state.debugMode}
