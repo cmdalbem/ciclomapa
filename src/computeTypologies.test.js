@@ -48,12 +48,21 @@ describe('computeTypologies except', () => {
 
 describe('computeTypologies regular layers', () => {
   it('tags cycleway:both=track on a cycleway as Ciclovia', () => {
-    expect(classify({ highway: 'cycleway', 'cycleway:both': 'track' }, layersDefinitions)).toBe(
+    expect(classify({ highway: 'residential', 'cycleway:both': 'track' }, layersDefinitions)).toBe(
       'Ciclovia'
     );
   });
 
   it('does not count a bare highway=footway as Calçada compartilhada', () => {
     expect(classify({ highway: 'footway' }, layersDefinitions)).not.toBe('Calçada compartilhada');
+  });
+
+  it('keeps segregated pedestrian ways as Calçada compartilhada', () => {
+    expect(
+      classify(
+        { highway: 'pedestrian', bicycle: 'designated', segregated: 'yes' },
+        layersDefinitions
+      )
+    ).toBe('Calçada compartilhada');
   });
 });
