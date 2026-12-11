@@ -163,13 +163,22 @@ a {
   }
 }
 
-/** About modal footer partner marks: light UI — inverted + always grayscale (no color on hover). */
-.about-modal-partner-logo--light {
-  filter: invert(1) saturate(0);
+/** About modal footer partner marks: grayscale + lower contrast until hover/focus. */
+.about-modal-partner-logo--dark {
+  filter: saturate(0) contrast(0.5);
 
   &:hover,
   &:focus-visible {
-    filter: invert(1) saturate(0);
+    filter: saturate(1);
+  }
+}
+
+.about-modal-partner-logo--light {
+  filter: saturate(0) contrast(0.5);
+
+  &:hover,
+  &:focus-visible {
+    filter: none;
   }
 }
 

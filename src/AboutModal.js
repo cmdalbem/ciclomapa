@@ -6,8 +6,11 @@ import { HiBookOpen, HiEnvelope, HiOutlineXMark } from 'react-icons/hi2';
 import { FaGithub } from 'react-icons/fa';
 
 import itdp from './img/itdp.png';
+import itdpLight from './img/itdp-light.png';
 import ucb from './img/ucb.png';
+import ucbLight from './img/ucb-light.png';
 import premiobicicletabrasil from './img/premiobicicletabrasil.png';
+import premiobicicletabrasilLight from './img/premiobicicletabrasil-light.png';
 
 import { ABOUT_MODAL_ALWAYS_AUTO_OPEN_IN_NON_PROD, IS_PROD } from './config/constants.js';
 import { getPredefinedCityStaticLocation } from './config/citySlugCatalog.js';
@@ -170,8 +173,7 @@ function AboutModal({
 
   const footerPartnerLinkClass = [
     'h-7 flex items-center rounded-sm outline-none',
-    isDarkMode ? 'b-and-w' : 'about-modal-partner-logo--light',
-    'opacity-40 hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-200',
+    isDarkMode ? 'about-modal-partner-logo--dark' : 'about-modal-partner-logo--light',
   ].join(' ');
 
   const footerIconLinkClass = [
@@ -352,7 +354,7 @@ function AboutModal({
                         ) : (
                           <>
                             <span className="tabular-nums">—</span>
-                            <span className="font-normal"> · PNB / IDECiclo</span>
+                            <span className="font-normal"> · PNB</span>
                           </>
                         )}
                       </InfrastructureBadge>
@@ -449,7 +451,7 @@ function AboutModal({
                                 : ''}
                             </a>
                           ) : (
-                            'PNB ou IDECiclo'
+                            'PNB'
                           )}
                         </p>
                         <p className={`text-xs m-0 mt-1.5 leading-snug ${subtle}`}>
@@ -506,42 +508,60 @@ function AboutModal({
           <footer className={`pt-5 border-t border-white border-opacity-10 -mb-2`}>
             <div className="flex flex-wrap items-center gap-4 w-full">
               <div className="flex flex-wrap items-center gap-6 min-w-0">
-                <a
-                  href="https://www.gov.br/cidades/pt-br/acesso-a-informacao/acoes-e-programas/mobilidade-urbana/programa-bicicleta-brasil/premio-bicicleta-brasil/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={footerPartnerLinkClass}
+                <Tooltip
+                  title="Prêmio Bicicleta Brasil"
+                  placement="top"
+                  zIndex={ABOUT_MODAL_FOOTER_TOOLTIP_Z_INDEX}
                 >
-                  <img
-                    src={premiobicicletabrasil}
-                    alt="Prêmio Bicicleta Brasil"
-                    className="h-full w-auto max-h-8 object-contain"
-                  />
-                </a>
-                <a
-                  href="https://itdpbrasil.org/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={footerPartnerLinkClass}
+                  <a
+                    href="https://www.gov.br/cidades/pt-br/acesso-a-informacao/acoes-e-programas/mobilidade-urbana/programa-bicicleta-brasil/premio-bicicleta-brasil/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={footerPartnerLinkClass}
+                  >
+                    <img
+                      src={isDarkMode ? premiobicicletabrasil : premiobicicletabrasilLight}
+                      alt="Prêmio Bicicleta Brasil"
+                      className="h-full w-auto max-h-8 object-contain"
+                    />
+                  </a>
+                </Tooltip>
+                <Tooltip
+                  title="ITDP Brasil"
+                  placement="top"
+                  zIndex={ABOUT_MODAL_FOOTER_TOOLTIP_Z_INDEX}
                 >
-                  <img
-                    src={itdp}
-                    alt="ITDP Brasil"
-                    className="h-full w-auto max-h-8 object-contain"
-                  />
-                </a>
-                <a
-                  href="https://www.uniaodeciclistas.org.br/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={footerPartnerLinkClass}
+                  <a
+                    href="https://itdpbrasil.org/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={footerPartnerLinkClass}
+                  >
+                    <img
+                      src={isDarkMode ? itdp : itdpLight}
+                      alt="ITDP Brasil"
+                      className="h-full w-auto max-h-8 object-contain"
+                    />
+                  </a>
+                </Tooltip>
+                <Tooltip
+                  title="União de Ciclistas do Brasil"
+                  placement="top"
+                  zIndex={ABOUT_MODAL_FOOTER_TOOLTIP_Z_INDEX}
                 >
-                  <img
-                    src={ucb}
-                    alt="União de Ciclistas do Brasil"
-                    className="h-full w-auto max-h-8 object-contain"
-                  />
-                </a>
+                  <a
+                    href="https://www.uniaodeciclistas.org.br/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={footerPartnerLinkClass}
+                  >
+                    <img
+                      src={isDarkMode ? ucb : ucbLight}
+                      alt="União de Ciclistas do Brasil"
+                      className="h-full w-auto max-h-8 object-contain"
+                    />
+                  </a>
+                </Tooltip>
               </div>
               <nav
                 className="flex items-center gap-2 ml-auto shrink-0 hidden sm:flex"
@@ -592,7 +612,7 @@ function AboutModal({
                 </Tooltip>
               </nav>
             </div>
-            <div className="mt-4 flex w-full">
+            <div className="mt-4 flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1">
               <button
                 type="button"
                 onClick={() => dismissAndThen(openPrivacyPolicyModal)}
@@ -600,6 +620,17 @@ function AboutModal({
               >
                 Aviso de Privacidade
               </button>
+              <span className="text-xs opacity-50">
+                Design e desenvolvimento:{' '}
+                <a
+                  href="https://cristianodalbem.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline decoration-dotted text-current hover:opacity-100"
+                >
+                  Cristiano Dalbem
+                </a>
+              </span>
             </div>
           </footer>
         </div>
