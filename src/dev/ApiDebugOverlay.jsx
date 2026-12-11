@@ -11,6 +11,7 @@ import { API_COLORS, API_GROUPS, API_LABELS, API_TYPES, subscribe } from './apiT
 import { BRAND_LOGO_URLS } from './brandLogos.js';
 import { DATA_SOURCE_STATUS, subscribeDataLoads } from './dataLoadTracker.js';
 import ViewportCitySamplesOverlay from './ViewportCitySamplesOverlay.jsx';
+import { applyDebugFont, readDebugFontIsGeist } from './debugFont.js';
 import '@fontsource/jetbrains-mono/latin-400.css';
 import '@fontsource/jetbrains-mono/latin-500.css';
 import '@fontsource/jetbrains-mono/latin-700.css';
@@ -341,6 +342,10 @@ export default function ApiDebugOverlay({ initiallyOpen = false, map = null }) {
   useEffect(() => {
     writeStoredFlag(SAMPLES_STORAGE_KEY, showViewportSamples);
   }, [showViewportSamples]);
+  const [fontIsGeist, setFontIsGeist] = useState(() => readDebugFontIsGeist());
+  useEffect(() => {
+    applyDebugFont(fontIsGeist);
+  }, [fontIsGeist]);
   const [collapsed, setCollapsed] = useState(IS_MOBILE);
   const [snapshot, setSnapshot] = useState({ entries: [], counts: {} });
   const [dataSnapshot, setDataSnapshot] = useState({ sources: {} });
@@ -466,6 +471,18 @@ export default function ApiDebugOverlay({ initiallyOpen = false, map = null }) {
                     onChange={(e) => setShowViewportSamples(e.target.checked)}
                   />
                   <span className="flex-1 text-gray-200">Viewport city samples</span>
+                </label>
+                <label
+                  className="flex cursor-pointer items-center gap-2 px-2.5 py-[5px]"
+                  title="Troca a fonte da interface entre Inter e Geist (só para testar)."
+                >
+                  <input
+                    type="checkbox"
+                    className="m-0 h-3 w-3 cursor-pointer accent-emerald-400"
+                    checked={fontIsGeist}
+                    onChange={(e) => setFontIsGeist(e.target.checked)}
+                  />
+                  <span className="flex-1 text-gray-200">Fonte Geist</span>
                 </label>
               </section>
 
