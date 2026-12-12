@@ -35,6 +35,11 @@
     left: 50%;
     transform: translateX(-50%);
   }
+
+  /* Drawer is w-64. Centering on the window puts the route button on top of the theme toggle. */
+  #ciclomapa.analyticsSidebarOpen .city-picker {
+    left: calc(50% - 8rem);
+  }
 }
 
 /* Desktop: empty search-field affordance (same copy/treatment as mobile) */
