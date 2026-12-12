@@ -225,7 +225,7 @@ it('shows Recentes when localStorage has recent city items (favoritesStore)', as
 });
 
 describe('city stats totals from Storage', () => {
-  it('sums LENGTH_COUNTED_LAYER_IDS from the stats doc into a single km label', async () => {
+  it('labels the card with ciclovia + ciclofaixa km, ignoring the other counted layers', async () => {
     (Storage.prototype.getCityStatsDoc as jest.Mock).mockImplementation((id: string) =>
       id === 'sao-paulo'
         ? Promise.resolve({
@@ -242,7 +242,7 @@ describe('city stats totals from Storage', () => {
     renderOpenPicker('/curitiba');
 
     await waitFor(() => {
-      expectCityLinkTotalKm(cityLink('sao-paulo'), '18');
+      expectCityLinkTotalKm(cityLink('sao-paulo'), '15');
     });
   });
 
@@ -260,11 +260,11 @@ describe('city stats totals from Storage', () => {
     await waitFor(() => {
       const link = cityLink('sao-paulo');
       expect(link.querySelector('[data-testid="city-switcher-mini-pie"]')).not.toBeNull();
-      expectCityLinkTotalKm(link, '18');
+      expectCityLinkTotalKm(link, '15');
     });
   });
 
-  it('shows ring placeholder (not data chart) when only ciclorrota / calçada lengths exist', async () => {
+  it('shows the ring placeholder and no km when only ciclorrota / calçada lengths exist', async () => {
     (Storage.prototype.getCityStatsDoc as jest.Mock).mockImplementation((id: string) =>
       id === 'sao-paulo'
         ? Promise.resolve({
@@ -276,9 +276,13 @@ describe('city stats totals from Storage', () => {
     renderOpenPicker('/curitiba');
 
     await waitFor(() => {
-      expectCityLinkTotalKm(cityLink('sao-paulo'), '14');
+      expect(Storage.prototype.getCityStatsDoc).toHaveBeenCalled();
     });
     const link = cityLink('sao-paulo');
+    await waitFor(() => {
+      expect(link.querySelector('.city-switcher-modal__cityTotalSkeleton')).toBeNull();
+    });
+    expect(link.querySelector('.city-switcher-modal__cityTotal')).toBeNull();
     expect(link.querySelector('[data-testid="city-switcher-mini-pie"]')).toBeNull();
     expect(link.querySelector('[data-testid="city-switcher-ring-placeholder"]')).not.toBeNull();
   });

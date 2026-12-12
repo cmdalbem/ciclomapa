@@ -25,7 +25,7 @@ export const LENGTH_COUNTED_LAYER_IDS = [
   // 'proibido',
 ];
 
-/** City switcher card mini donut: ciclovia + ciclofaixa only (aligned with common “protected lane” reading). */
+/** City switcher card km and mini donut: ciclovia + ciclofaixa only (same slice as the city hall comparison). */
 export const CITY_SWITCHER_MINI_CHART_LAYER_IDS = ['ciclovia', 'ciclofaixa'];
 
 export const OVERPASS_SERVERS = [

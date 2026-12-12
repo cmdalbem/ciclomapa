@@ -309,7 +309,7 @@ describe('AnalyticsSidebar', () => {
 
   it('prefeitura ranking shows only city-hall km, not OSM', async () => {
     localStorage.setItem(
-      'ciclomapa_city_switcher_stats_km_v3',
+      'ciclomapa_city_switcher_stats_km_v4',
       JSON.stringify({
         'porto-alegre': { lengthsKmByLayer: { ciclovia: 15, ciclofaixa: 0 } },
       })
@@ -340,7 +340,7 @@ describe('AnalyticsSidebar', () => {
 
   it('opens OSM capitals ranking from Vias', async () => {
     localStorage.setItem(
-      'ciclomapa_city_switcher_stats_km_v3',
+      'ciclomapa_city_switcher_stats_km_v4',
       JSON.stringify({
         'porto-alegre': { lengthsKmByLayer: { ciclovia: 10, ciclofaixa: 5 } },
         curitiba: { lengthsKmByLayer: { ciclovia: 8, ciclofaixa: 4 } },

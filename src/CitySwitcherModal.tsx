@@ -75,8 +75,8 @@ const CITY_SWITCHER_LOG_PREFIX = '[city-switcher]';
 
 const RECENT_CITIES_STORAGE_KEY = 'ciclomapa_recent_cities_v1';
 
-/** Persisted map: canonical city slug → summed km for that city only (layers in LENGTH_COUNTED_LAYER_IDS). */
-const CITY_SWITCHER_STATS_KM_CACHE_KEY = 'ciclomapa_city_switcher_stats_km_v3';
+/** Persisted map: canonical city slug → ciclovia + ciclofaixa km (same slice as the card ring). */
+const CITY_SWITCHER_STATS_KM_CACHE_KEY = 'ciclomapa_city_switcher_stats_km_v4';
 
 const CITY_PICKER_INPUT_SELECTOR =
   '.city-switcher-modal__geocoderMount .city-switcher-global-search input';
@@ -385,16 +385,17 @@ function getPrimaryAreaMeta(restParts: string[]): string {
   return parts[0];
 }
 
+/** Card km: ciclovia + ciclofaixa only, same slice as the ring and the city hall comparison. */
 function sumLengthsToKm(lengths: unknown): number | null {
   const obj = lengths && typeof lengths === 'object' ? (lengths as Record<string, unknown>) : {};
-  const total = LENGTH_COUNTED_LAYER_IDS.reduce((sum, layerId) => {
+  const total = CITY_SWITCHER_MINI_CHART_LAYER_IDS.reduce((sum, layerId) => {
     const value = Number(obj[layerId]);
     return Number.isFinite(value) ? sum + value : sum;
   }, 0);
   return Number.isFinite(total) && total > 0 ? total : null;
 }
 
-/** Positive per-layer km for charting (same layers as `sumLengthsToKm`). */
+/** Per-layer km kept for the ring. The ring only draws ciclovia and ciclofaixa. */
 function lengthsKmByLayerFromFirestoreLengths(lengths: unknown): Record<string, number> | null {
   const obj = lengths && typeof lengths === 'object' ? (lengths as Record<string, unknown>) : {};
   const out: Record<string, number> = {};
