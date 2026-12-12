@@ -95,7 +95,7 @@ function rankingCityCopy(slug, cityName) {
 }
 
 /** Same localStorage key as CitySwitcherModal. Ranking peeks cached OSM lengths for the OSM column. */
-const CITY_SWITCHER_STATS_KM_CACHE_KEY = 'ciclomapa_city_switcher_stats_km_v3';
+const CITY_SWITCHER_STATS_KM_CACHE_KEY = 'ciclomapa_city_switcher_stats_km_v4';
 /** Same as STATS_TOTALS_SUCCESS_TTL_MS in CitySwitcherModal (not imported, both are lazy chunks). */
 const CITY_SWITCHER_STATS_KM_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
