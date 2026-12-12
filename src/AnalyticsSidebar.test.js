@@ -175,7 +175,7 @@ describe('AnalyticsSidebar', () => {
 
   it('opens a cities ranking modal from PNB', async () => {
     renderSidebar({
-      cityMetadata: { pnb_total: 22, pnb_year: 2024 },
+      cityMetadata: { pnb_2024: 22 },
       cityMetadataRecords: [
         { fields: { location: 'Porto Alegre', pnb_total: 22 } },
         { fields: { location: 'São Paulo', pnb_total: 10 } },
@@ -198,7 +198,7 @@ describe('AnalyticsSidebar', () => {
 
   it('adds historic year columns when cities have them', async () => {
     renderSidebar({
-      cityMetadata: { pnb_total: 22, pnb_year: 2024 },
+      cityMetadata: { pnb_2024: 22 },
       cityMetadataRecords: [
         {
           fields: {
@@ -219,7 +219,14 @@ describe('AnalyticsSidebar', () => {
         {
           fields: {
             location: 'Curitiba',
-            pnb_total: 18,
+            pnb_total: 31,
+            pnb_2024: 18,
+          },
+        },
+        {
+          fields: {
+            location: 'Recife',
+            pnb_total: 12,
           },
         },
       ],
@@ -233,11 +240,15 @@ describe('AnalyticsSidebar', () => {
     expect(dialog).toHaveTextContent('14%');
     expect(dialog).toHaveTextContent('8%');
     expect(dialog).toHaveTextContent('18%');
+    expect(dialog).not.toHaveTextContent('31%');
+    // An undated total doesn't get pinned to the latest year column.
+    expect(dialog).toHaveTextContent('Recife');
+    expect(dialog).not.toHaveTextContent('12%');
   });
 
   it('hides the ranking button when fewer than two cities have that metric', async () => {
     renderSidebar({
-      cityMetadata: { pnb_total: 22 },
+      cityMetadata: { pnb_2024: 22 },
       cityMetadataRecords: [
         { fields: { location: 'Porto Alegre', pnb_total: 22 } },
         { fields: { location: 'São Paulo', pnb_total: 10 } },
@@ -263,7 +274,7 @@ describe('AnalyticsSidebar', () => {
     renderSidebar({
       rankingKey: 'pnb',
       onRankingKeyChange,
-      cityMetadata: { pnb_total: 22, pnb_year: 2024 },
+      cityMetadata: { pnb_2024: 22 },
       cityMetadataRecords: [
         { fields: { location: 'Porto Alegre', pnb_total: 22 } },
         { fields: { location: 'Curitiba', pnb_total: 18 } },

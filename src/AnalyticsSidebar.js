@@ -96,6 +96,8 @@ function rankingCityCopy(slug, cityName) {
 
 /** Same localStorage key as CitySwitcherModal. Ranking peeks cached OSM lengths for the OSM column. */
 const CITY_SWITCHER_STATS_KM_CACHE_KEY = 'ciclomapa_city_switcher_stats_km_v3';
+/** Same as STATS_TOTALS_SUCCESS_TTL_MS in CitySwitcherModal (not imported, both are lazy chunks). */
+const CITY_SWITCHER_STATS_KM_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 function peekCachedLengthsKmByLayer(slug) {
   if (!slug || typeof window === 'undefined') return null;
@@ -104,6 +106,8 @@ function peekCachedLengthsKmByLayer(slug) {
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     const row = parsed && typeof parsed === 'object' ? parsed[slug] : null;
+    const fetchedAt = typeof row?.fetchedAt === 'number' ? row.fetchedAt : 0;
+    if (Date.now() - fetchedAt > CITY_SWITCHER_STATS_KM_CACHE_TTL_MS) return null;
     const lengths = row?.lengthsKmByLayer;
     return lengths && typeof lengths === 'object' ? lengths : null;
   } catch {
@@ -294,7 +298,10 @@ class AnalyticsSidebar extends Component {
   rankingSpecFor(key) {
     const records = this.props.cityMetadataRecords;
     if (key === 'pnb') {
-      const rows = listCitiesWithMetric(records, 'pnb_total', { yearPrefix: 'pnb_' });
+      const rows = listCitiesWithMetric(records, 'pnb_total', {
+        yearPrefix: 'pnb_',
+        preferLatestYear: true,
+      });
       if (rows.length < 2) return null;
       return {
         title: 'PNB',
@@ -306,6 +313,7 @@ class AnalyticsSidebar extends Component {
       };
     }
     if (key === 'prefeitura') {
+      if (!ENABLE_OFFICIAL_CITY_HALL_METRICS_COMPARISON) return null;
       const rows = listCitiesWithMetric(records, 'alianca_2026', {
         yearPrefix: 'alianca_',
       });
@@ -441,6 +449,7 @@ class AnalyticsSidebar extends Component {
     );
     const pnbCities = listCitiesWithMetric(cityMetadataRecords, 'pnb_total', {
       yearPrefix: 'pnb_',
+      preferLatestYear: true,
     });
     const prefeituraCities = listCitiesWithMetric(cityMetadataRecords, 'alianca_2026', {
       yearPrefix: 'alianca_',
@@ -454,6 +463,9 @@ class AnalyticsSidebar extends Component {
           : null;
       })
       .filter((item) => item !== null && !Number.isNaN(item.value));
+    const latestPnb = pnbEvolutionData.length
+      ? pnbEvolutionData[pnbEvolutionData.length - 1]
+      : null;
 
     /** Recharts Tooltip defaults are light-themed only; no native dark mode. */
     const pnbLineChartTooltipProps = isDarkMode
@@ -604,15 +616,15 @@ class AnalyticsSidebar extends Component {
             </button>
           )}
 
-          {this.props.cityMetadata && this.props.cityMetadata.pnb_total !== undefined && (
+          {latestPnb && (
             <Section
               title="PNB"
               link={'https://itdpbrasil.org/pnb/'}
-              year={this.props.cityMetadata.pnb_year}
+              year={latestPnb.year}
               onCompare={pnbCities.length >= 2 ? () => this.openCitiesRanking('pnb') : undefined}
               description={<p>{PNB_DESCRIPTION}</p>}
             >
-              <BigNum>{this.props.cityMetadata.pnb_total + '%'}</BigNum>
+              <BigNum>{latestPnb.value + '%'}</BigNum>
 
               {this.props.cityMetadata.pnb_black_women !== undefined && (
                 <DataLine
@@ -1325,6 +1337,7 @@ const CitiesRankingModal = ({ spec, currentSlug, currentLengths, onClose }) => {
   // History years alone (no trailing duplicate of the latest value under "km"/"PNB").
   const valueCols = showHistory ? years : [spec?.valueLabel || title];
   const [lengthsBySlug, setLengthsBySlug] = useState({});
+  const rowSlugsKey = baseRows.map((row) => row.slug).join('|');
   const gridStyle = { gridTemplateColumns: `minmax(0, 1fr) repeat(${valueCols.length}, 4.5rem)` };
 
   useEffect(() => {
@@ -1349,13 +1362,13 @@ const CitiesRankingModal = ({ spec, currentSlug, currentLengths, onClose }) => {
     return () => {
       cancelled = true;
     };
-    // baseRows comes from the open ranking spec; refetch when that dialog changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- depend on spec identity, not the rows array copy
-  }, [open, spec, osmAsValue]);
+    // The spec object is rebuilt on every sidebar render, so key on the city list instead.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- rowSlugsKey stands in for baseRows
+  }, [open, osmAsValue, rowSlugsKey]);
 
   const osmKmForSlug = (slug, isCurrent) => {
     const lengthsKmByLayer =
-      isCurrent && currentLengths && typeof currentLengths === 'object'
+      isCurrent && currentLengths && Object.keys(currentLengths).length > 0
         ? currentLengths
         : lengthsBySlug[slug] || lengthsKmByLayerFromStatsDoc(peekCachedLengthsKmByLayer(slug));
     return miniChartSliceTotalKm(lengthsKmByLayer);
@@ -1422,9 +1435,7 @@ const CitiesRankingModal = ({ spec, currentSlug, currentLengths, onClose }) => {
                   ]
                 : showHistory
                   ? years.map((year) => {
-                      const fromHistory = row.history?.[year];
-                      const raw =
-                        fromHistory != null ? fromHistory : year === latestYear ? row.value : null;
+                      const raw = row.history?.[year] ?? null;
                       return {
                         key: year,
                         text: raw == null ? null : formatCitiesMetricValue(raw, spec.valueKind),

@@ -81,6 +81,21 @@ describe('listCitiesWithMetric', () => {
     expect(metricHistoryYears(official)).toEqual([2024, 2025, 2026]);
     expect(official.find((r) => r.slug === 'palmas').history[2024]).toBeUndefined();
   });
+
+  it('ranks on the newest year with preferLatestYear, falling back to the field', () => {
+    const records = [
+      { fields: { location: 'Palmas', pnb_total: 40, pnb_2022: 30, pnb_2024: 12 } },
+      { fields: { location: 'Recife', pnb_total: 20 } },
+    ];
+    const rows = listCitiesWithMetric(records, 'pnb_total', {
+      yearPrefix: 'pnb_',
+      preferLatestYear: true,
+    });
+    expect(rows.map((r) => [r.slug, r.value])).toEqual([
+      ['recife', 20],
+      ['palmas', 12],
+    ]);
+  });
 });
 
 describe('AirtableDatabase same-origin client', () => {
