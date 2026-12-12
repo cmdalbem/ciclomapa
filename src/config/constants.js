@@ -207,13 +207,6 @@ export const PMTILES_SOURCE_LAYER = 'default';
  * Debug & local development
  */
 
-export const ENABLE_OFFICIAL_CITY_HALL_METRICS_COMPARISON =
-  process.env.REACT_APP_ENABLE_OFFICIAL_CITY_HALL_METRICS === 'true'
-    ? true
-    : process.env.REACT_APP_ENABLE_OFFICIAL_CITY_HALL_METRICS === 'false'
-      ? false
-      : !IS_PROD;
-
 /**
  * When true and not in production: the About modal auto-opens once on each full page load,
  * ignoring per-city welcome storage (useful to QA the modal in dev/staging).
