@@ -469,9 +469,12 @@ class Map extends Component {
     if (this.map.getLayer('boundary-layer')) this.map.removeLayer('boundary-layer');
     if (this.map.getSource('boundaryLineSrc')) this.map.removeSource('boundaryLineSrc');
 
-    // Same gate as live area geocoding / deferred GeoJSON: only draw while Analytics
-    // or Routing actually needs city context. Closing both panels clears the layer above.
-    if (!ENABLE_BOUNDARY_LAYER || !this.props.needsCityGeoJsonContext?.()) {
+    // About modal loads the same city file for its stats, but the mask is only
+    // for the analytics sidebar and the route panel.
+    const showBoundary = this.props.shouldShowCityBoundary
+      ? this.props.shouldShowCityBoundary()
+      : this.props.needsCityGeoJsonContext?.();
+    if (!ENABLE_BOUNDARY_LAYER || !showBoundary) {
       return;
     }
 

@@ -171,6 +171,10 @@ describe('App GeoJSON gate and area sync', () => {
     act(() => app.setState({ isSidebarOpen: false }));
     app._isDirectionsPanelOpen = true;
     expect(app.needsCityGeoJsonContext()).toBe(true);
+    app._isDirectionsPanelOpen = false;
+    act(() => app.setState({ aboutModal: true }));
+    expect(app.needsCityGeoJsonContext()).toBe(true);
+    expect(app.shouldShowCityBoundary()).toBe(false);
   });
 
   it('setArea normalizes catalog labels and tags the analytics source', () => {
