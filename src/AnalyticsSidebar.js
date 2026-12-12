@@ -1,6 +1,6 @@
 import React, { Component, useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
-import { Popover, Button, Select, Checkbox, Dropdown, Switch, Modal, Tooltip } from 'antd';
+import { Popover, Button, Select, Checkbox, Dropdown, Modal } from 'antd';
 import './AnalyticsSidebar.css';
 
 import {
@@ -239,13 +239,6 @@ function comparableAliancaKm(lengths) {
 }
 
 const RANKING_VALUE_CLASS = 'text-right text-xs leading-tight whitespace-nowrap tabular-nums';
-
-const LENGTH_STRATEGY_OPTION_HINTS = {
-  pessimistic: 'Usa sempre o lado mais curto',
-  optimistic: 'Usa sempre o lado mais longo',
-  average: 'Ignora os lados e divide o comprimento bruto por dois',
-  random: 'Pega um lado ao acaso',
-};
 
 const ANALYTICS_SKEL_SIZE = {
   lg: 'w-[5.5rem] h-7 mt-1',
