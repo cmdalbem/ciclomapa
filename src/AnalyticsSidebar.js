@@ -154,6 +154,52 @@ function rankingLengthsMissingPois(lengths) {
   return OSM_RANKING_POI_LAYER_IDS.some((id) => lengths[id] == null);
 }
 
+/** Full OSM ranking rows, including POI counts the city-picker cache does not keep. */
+const OSM_RANKING_LENGTHS_CACHE_KEY = 'ciclomapa_osm_ranking_lengths_v1';
+let osmRankingCacheRaw;
+let osmRankingCacheParsed = {};
+
+function readOsmRankingCache() {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(OSM_RANKING_LENGTHS_CACHE_KEY);
+    if (raw !== osmRankingCacheRaw) {
+      osmRankingCacheRaw = raw;
+      const parsed = raw ? JSON.parse(raw) : {};
+      osmRankingCacheParsed = parsed && typeof parsed === 'object' ? parsed : {};
+    }
+  } catch {
+    osmRankingCacheRaw = null;
+    osmRankingCacheParsed = {};
+  }
+  return osmRankingCacheParsed;
+}
+
+function freshOsmRankingEntry(slug) {
+  const row = readOsmRankingCache()[slug];
+  if (!row || typeof row.fetchedAt !== 'number') return null;
+  if (Date.now() - row.fetchedAt > CITY_SWITCHER_STATS_KM_CACHE_TTL_MS) return null;
+  return row;
+}
+
+function rememberOsmRankingLengths(updates) {
+  if (!updates || typeof window === 'undefined') return;
+  const cache = { ...readOsmRankingCache() };
+  const fetchedAt = Date.now();
+  for (const [slug, lengths] of Object.entries(updates)) {
+    if (!slug) continue;
+    cache[slug] = { lengths: lengths || null, fetchedAt };
+  }
+  try {
+    const raw = JSON.stringify(cache);
+    window.localStorage.setItem(OSM_RANKING_LENGTHS_CACHE_KEY, raw);
+    osmRankingCacheRaw = raw;
+    osmRankingCacheParsed = cache;
+  } catch {
+    /* ignore quota / private mode */
+  }
+}
+
 function statsDocIdsForRankingSlug(slug) {
   const ids = [];
   const seen = new Set();
@@ -186,6 +232,11 @@ async function fetchRankingLengthsBySlug(slugs) {
       const i = nextIndex++;
       if (i >= unique.length) return;
       const slug = unique[i];
+      const remembered = freshOsmRankingEntry(slug);
+      if (remembered) {
+        out[slug] = remembered.lengths || null;
+        continue;
+      }
       const cached = lengthsKmByLayerFromStatsDoc(peekCachedLengthsKmByLayer(slug));
       if (cached && !rankingLengthsMissingPois(cached)) {
         out[slug] = cached;
@@ -210,6 +261,7 @@ async function fetchRankingLengthsBySlug(slugs) {
   }
 
   await Promise.all(Array.from({ length: concurrency }, () => worker()));
+  rememberOsmRankingLengths(out);
   return out;
 }
 
@@ -1502,6 +1554,11 @@ const CitiesRankingModal = ({
     for (const row of baseRows) {
       const slug = row.slug;
       if (!slug) continue;
+      const remembered = freshOsmRankingEntry(slug);
+      if (remembered) {
+        if (remembered.lengths) seed[slug] = remembered.lengths;
+        continue;
+      }
       const cached = lengthsKmByLayerFromStatsDoc(peekCachedLengthsKmByLayer(slug));
       if (cached) seed[slug] = cached;
       if (!cached || rankingLengthsMissingPois(cached)) missing.push(slug);
@@ -1531,19 +1588,17 @@ const CitiesRankingModal = ({
   const osmTableLoading =
     osmAsValue &&
     !osmLengthsSettled &&
-    baseRows.some((row) =>
-      rankingLengthsMissingPois(
-        lengthsBySlug[row.slug] ||
-          lengthsKmByLayerFromStatsDoc(peekCachedLengthsKmByLayer(row.slug))
-      )
-    );
+    baseRows.some((row) => row.slug && !freshOsmRankingEntry(row.slug));
 
   const osmLengthsForSlug = (slug, isCurrent) => {
     if (isCurrent && currentLengths && Object.keys(currentLengths).length > 0) {
       return currentLengths;
     }
     return (
-      lengthsBySlug[slug] || lengthsKmByLayerFromStatsDoc(peekCachedLengthsKmByLayer(slug)) || null
+      lengthsBySlug[slug] ||
+      freshOsmRankingEntry(slug)?.lengths ||
+      lengthsKmByLayerFromStatsDoc(peekCachedLengthsKmByLayer(slug)) ||
+      null
     );
   };
   const osmKmForSlug = (slug, isCurrent) =>

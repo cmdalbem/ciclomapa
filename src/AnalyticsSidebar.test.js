@@ -448,6 +448,23 @@ describe('AnalyticsSidebar', () => {
     expect(dialog).toHaveTextContent('Curitiba');
     expect(dialog).toHaveTextContent('8.0');
     expect(dialog).toHaveTextContent('4.0');
+
+    let callsAfterCache = 0;
+    mockStorage.getCityStatsDoc = (id) => {
+      callsAfterCache += 1;
+      return getCityStatsDoc(id);
+    };
+    fireEvent.click(screen.getByRole('button', { name: /close/i }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await openMetricInfo('Vias');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Comparar capitais no OpenStreetMap' })
+    );
+    const reopened = await screen.findByRole('dialog');
+    expect(reopened).toHaveTextContent('Curitiba');
+    expect(reopened).toHaveTextContent('21');
+    expect(reopened.querySelector('[data-testid="analytics-skel-md"]')).not.toBeInTheDocument();
+    expect(callsAfterCache).toBe(0);
     mockStorage.getCityStatsDoc = getCityStatsDoc;
   });
 
