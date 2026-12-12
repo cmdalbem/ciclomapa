@@ -449,9 +449,9 @@ describe('AnalyticsSidebar', () => {
     expect(dialog).toHaveTextContent('8.0');
     expect(dialog).toHaveTextContent('4.0');
 
-    let callsAfterCache = 0;
+    const idsAfterCache = [];
     mockStorage.getCityStatsDoc = (id) => {
-      callsAfterCache += 1;
+      idsAfterCache.push(id);
       return getCityStatsDoc(id);
     };
     fireEvent.click(screen.getByRole('button', { name: /close/i }));
@@ -461,10 +461,10 @@ describe('AnalyticsSidebar', () => {
       await screen.findByRole('button', { name: 'Comparar capitais no OpenStreetMap' })
     );
     const reopened = await screen.findByRole('dialog');
+    await waitFor(() => expect(reopened).toHaveTextContent('21'));
     expect(reopened).toHaveTextContent('Curitiba');
-    expect(reopened).toHaveTextContent('21');
-    expect(reopened.querySelector('[data-testid="analytics-skel-md"]')).not.toBeInTheDocument();
-    expect(callsAfterCache).toBe(0);
+    expect(idsAfterCache).not.toContain('curitiba');
+    expect(idsAfterCache).toContain('sao-paulo');
     mockStorage.getCityStatsDoc = getCityStatsDoc;
   });
 

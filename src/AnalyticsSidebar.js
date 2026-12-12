@@ -224,6 +224,7 @@ async function fetchRankingLengthsBySlug(slugs) {
   if (unique.length === 0) return {};
   const storage = new Storage();
   const out = {};
+  const fetchedOk = {};
   let nextIndex = 0;
   const concurrency = Math.min(10, unique.length);
 
@@ -255,13 +256,20 @@ async function fetchRankingLengthsBySlug(slugs) {
           // Keep trying the other doc ids for this city.
         }
       }
-      const merged = fetched ? { ...(cached || {}), ...fetched } : cached;
-      out[slug] = merged || null;
+      // A miss and a thrown read both come back as null. Don't stamp those for a week.
+      // Picker km can still fill the row, and the next open will try the stats doc again.
+      if (!fetched) {
+        if (cached) out[slug] = cached;
+        continue;
+      }
+      const merged = { ...(cached || {}), ...fetched };
+      out[slug] = merged;
+      fetchedOk[slug] = merged;
     }
   }
 
   await Promise.all(Array.from({ length: concurrency }, () => worker()));
-  rememberOsmRankingLengths(out);
+  rememberOsmRankingLengths(fetchedOk);
   return out;
 }
 
