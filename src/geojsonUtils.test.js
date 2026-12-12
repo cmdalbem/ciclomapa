@@ -61,4 +61,47 @@ describe('calculateLayersLengths on mobile', () => {
     expect(lengths).toEqual({});
     expect(geoJson.features[0].properties.type).toBe('Ciclovia');
   });
+
+  it('counts POIs from tags when saved lengths would have skipped them', () => {
+    const geoJson = {
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          properties: { amenity: 'bicycle_parking' },
+          geometry: { type: 'Point', coordinates: [0, 0] },
+        },
+        {
+          type: 'Feature',
+          properties: { highway: 'cycleway' },
+          geometry: {
+            type: 'LineString',
+            coordinates: [
+              [0, 0],
+              [0.01, 0],
+            ],
+          },
+        },
+      ],
+    };
+    const layers = [
+      {
+        id: 'bicicletarios-and-paraciclos',
+        name: 'Bicicletários & paraciclos',
+        type: 'poi',
+        filters: [['amenity', 'bicycle_parking']],
+      },
+      {
+        id: 'ciclovia',
+        name: 'Ciclovia',
+        type: 'way',
+        filters: [['highway', 'cycleway']],
+      },
+    ];
+
+    const lengths = calculateLayersLengths(geoJson, layers, 'average', true);
+
+    expect(lengths).toEqual({ 'bicicletarios-and-paraciclos': 1 });
+    expect(geoJson.features[0].properties.type).toBe('Bicicletários & paraciclos');
+  });
 });
