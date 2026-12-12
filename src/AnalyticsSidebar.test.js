@@ -9,14 +9,30 @@ jest.mock('./antdModal.js', () => ({
   appModal: { confirm: jest.fn(), info: jest.fn(), error: jest.fn() },
 }));
 
+const mockStorage = {
+  getCityStatsDoc(id) {
+    return Promise.resolve(
+      id === 'curitiba' || id === 'curitiba-parana-brasil'
+        ? {
+            lengths: {
+              ciclovia: 8,
+              ciclofaixa: 4,
+              ciclorrota: 1,
+              'calcada-compartilhada': 0.5,
+              'bicicletarios-and-paraciclos': 20,
+              estaces: 1,
+              'lojas-and-oficinas': 0,
+            },
+          }
+        : null
+    );
+  },
+};
+
 jest.mock('./Storage.js', () => {
   class Storage {
     getCityStatsDoc(id) {
-      return Promise.resolve(
-        id === 'curitiba' || id === 'curitiba-parana-brasil'
-          ? { lengths: { ciclovia: 8, ciclofaixa: 4 } }
-          : null
-      );
+      return mockStorage.getCityStatsDoc(id);
     }
   }
   return { __esModule: true, default: Storage };
@@ -187,13 +203,20 @@ describe('AnalyticsSidebar', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Comparar PNB entre cidades' }));
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('PNB');
-    expect(dialog).not.toHaveTextContent('OSM');
+    expect(dialog).not.toHaveTextContent('média dos dois lados');
+    expect(dialog.querySelector('a[href="https://itdpbrasil.org/pnb/"]')).toHaveTextContent(
+      'Saiba mais'
+    );
     expect(dialog).toHaveTextContent('Porto Alegre');
     expect(dialog).toHaveTextContent('Rio Grande do Sul');
     expect(dialog).toHaveTextContent('São Paulo');
     expect(dialog).toHaveTextContent('Curitiba');
     expect(dialog.querySelector('[aria-current="true"]')).toHaveTextContent('Porto Alegre');
-    expect(screen.queryByRole('link', { name: /Porto Alegre/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Porto Alegre/ })).toHaveAttribute(
+      'href',
+      '/porto-alegre'
+    );
+    expect(screen.getByRole('link', { name: /Curitiba/ })).toHaveAttribute('href', '/curitiba');
   });
 
   it('adds historic year columns when cities have them', async () => {
@@ -235,7 +258,10 @@ describe('AnalyticsSidebar', () => {
     await openMetricInfo('PNB');
     fireEvent.click(await screen.findByRole('button', { name: 'Comparar PNB entre cidades' }));
     const dialog = await screen.findByRole('dialog');
+    expect(dialog).not.toHaveTextContent('Evolução');
+    expect(dialog.querySelector('polyline')).toHaveAttribute('stroke', '#386641');
     expect(dialog).toHaveTextContent('2022');
+    expect(dialog.querySelector('[aria-sort="descending"]')).toHaveTextContent('2024');
     expect(dialog).toHaveTextContent('2024');
     expect(dialog).toHaveTextContent('14%');
     expect(dialog).toHaveTextContent('8%');
@@ -267,6 +293,26 @@ describe('AnalyticsSidebar', () => {
     });
     expect(closeBtn).not.toHaveAttribute('data-km-grade');
     expect(closeBtn).toHaveAccessibleName(/OSM em 100% desse valor/);
+  });
+
+  it('opens comparativos from the sidebar header on the first tab', async () => {
+    const onRankingKeyChange = jest.fn();
+    renderSidebar({
+      onRankingKeyChange,
+      cityMetadataRecords: [
+        { fields: { location: 'Porto Alegre', pnb_total: 22, pnb_2024: 22, alianca_2026: 120 } },
+        { fields: { location: 'Curitiba', pnb_total: 18, pnb_2024: 18, alianca_2026: 80 } },
+      ],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir comparativos' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Comparativos');
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'OSM',
+      'PNB',
+      'Prefeituras',
+    ]);
+    expect(onRankingKeyChange).toHaveBeenLastCalledWith('osm');
   });
 
   it('opens the ranking named by rankingKey and reports open and close to the parent', async () => {
@@ -328,8 +374,13 @@ describe('AnalyticsSidebar', () => {
       await screen.findByRole('button', { name: 'Comparar dados da Prefeitura entre cidades' })
     );
     const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent('Dados da Prefeitura');
+    expect(dialog).toHaveTextContent('dados da Prefeitura');
     expect(dialog).toHaveTextContent('Aliança Bike');
+    expect(
+      dialog.querySelector(
+        'a[href="https://aliancabike.org.br/dados-do-setor/ciclovias-e-ciclofaixas/"]'
+      )
+    ).toHaveTextContent('Saiba mais');
     expect(dialog).toHaveTextContent('podem não refletir a realidade');
     expect(dialog).toHaveTextContent('120');
     expect(dialog).toHaveTextContent('Palmas');
@@ -347,19 +398,57 @@ describe('AnalyticsSidebar', () => {
       })
     );
     renderSidebar({
-      lengths: { ciclovia: 10, ciclofaixa: 5, ciclorrota: 0, 'calcada-compartilhada': 2 },
+      lengths: {
+        ciclovia: 10,
+        ciclofaixa: 5,
+        ciclorrota: 3,
+        'calcada-compartilhada': 2,
+        'bicicletarios-and-paraciclos': 12,
+        estaces: 4,
+        'lojas-and-oficinas': 1,
+      },
     });
+
+    let releaseStats;
+    const statsGate = new Promise((resolve) => {
+      releaseStats = resolve;
+    });
+    const getCityStatsDoc = mockStorage.getCityStatsDoc;
+    mockStorage.getCityStatsDoc = (id) => statsGate.then(() => getCityStatsDoc(id));
 
     await openMetricInfo('Vias');
     fireEvent.click(
       await screen.findByRole('button', { name: 'Comparar capitais no OpenStreetMap' })
     );
     const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent('OpenStreetMap nas capitais');
-    expect(dialog).toHaveTextContent('capitais brasileiras');
+    expect(dialog).not.toHaveTextContent('Porto Alegre');
+    expect(dialog.querySelector('[data-testid="analytics-skel-md"]')).toBeInTheDocument();
+    await act(async () => {
+      releaseStats();
+      await statsGate;
+    });
+    expect(dialog.querySelector('[aria-sort="descending"]')).toHaveTextContent('Exclusivas');
+    expect(dialog).toHaveTextContent('Ciclovias');
+    expect(dialog).toHaveTextContent('Ciclofaixas');
+    expect(dialog).toHaveTextContent('calculada pelo CicloMapa');
+    expect(dialog).toHaveTextContent('média dos dois lados');
+    expect(dialog).toHaveTextContent('Ciclorrotas');
+    expect(dialog).toHaveTextContent('Calçadas');
+    expect(dialog).toHaveTextContent('Pontos');
+    await waitFor(() => expect(dialog).toHaveTextContent('21'));
+    expect(dialog).toHaveTextContent('10.0');
+    expect(dialog).toHaveTextContent('5.0');
     expect(dialog).toHaveTextContent('15.0');
+    expect(dialog).toHaveTextContent('3.0');
+    expect(dialog).toHaveTextContent('2.0');
+    expect(dialog).toHaveTextContent('17');
+    expect(dialog.querySelector('[aria-sort="descending"]')).not.toHaveTextContent('Pontos');
+    expect(dialog.querySelector('[data-testid="city-infra-mini-ring"]')).toBeInTheDocument();
     expect(dialog).toHaveTextContent('Porto Alegre');
     expect(dialog).toHaveTextContent('Curitiba');
+    expect(dialog).toHaveTextContent('8.0');
+    expect(dialog).toHaveTextContent('4.0');
+    mockStorage.getCityStatsDoc = getCityStatsDoc;
   });
 
   it('PNB and debug strategy select show when the data is there', async () => {
