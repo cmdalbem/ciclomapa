@@ -490,16 +490,17 @@ async function resolveCityStatsKmForSlug(
 
   for (const docId of tryOrder) {
     const docData = await storage.getCityStatsDoc(docId);
+    // A missing doc is null. A doc with no ciclovia/ciclofaixa still exists, and its comparable
+    // total is 0, which sumLengthsToKm reports as null. That has to replace a stale total.
+    if (docData == null) continue;
     const entry = statsCacheEntryFromDoc(docData, now);
-    if (typeof entry.value === 'number') {
-      statsTotalsByCanonicalSlugCache.set(canonicalSlug, entry);
-      schedulePersistStatsKmCache();
-      return;
-    }
+    statsTotalsByCanonicalSlugCache.set(canonicalSlug, entry);
+    schedulePersistStatsKmCache();
+    return;
   }
 
   if (typeof previous?.value === 'number') {
-    // Revalidation found no usable doc (offline / doc removed). Keep the last km; bump fetchedAt so we
+    // Revalidation found no doc (offline / removed). Keep the last km; bump fetchedAt so we
     // do not hammer Firestore on every picker open while still older than SUCCESS_TTL.
     statsTotalsByCanonicalSlugCache.set(canonicalSlug, {
       value: previous.value,

@@ -264,6 +264,54 @@ describe('city stats totals from Storage', () => {
     });
   });
 
+  it('drops a stale ciclovia total when the refreshed doc only has ciclorrota and calçada', async () => {
+    const staleFetchedAt = Date.now() - STATS_TOTALS_SUCCESS_TTL_MS - 60 * 1000;
+    replaceCitySwitcherStatsCacheForTest(
+      new Map([
+        [
+          'sao-paulo',
+          {
+            value: 41,
+            fetchedAt: staleFetchedAt,
+            lengthsKmByLayer: { ciclovia: 41, ciclofaixa: 0 },
+          },
+        ],
+      ])
+    );
+    (Storage.prototype.getCityStatsDoc as jest.Mock).mockImplementation((id: string) =>
+      id === 'sao-paulo'
+        ? Promise.resolve({
+            lengths: { ciclorrota: 10, 'calcada-compartilhada': 4 },
+          })
+        : Promise.resolve(null)
+    );
+
+    renderOpenPicker('/curitiba');
+
+    const link = cityLink('sao-paulo');
+    await waitFor(() => {
+      expect(link.querySelector('.city-switcher-modal__cityTotalSkeleton')).toBeNull();
+      expect(link.querySelector('.city-switcher-modal__cityTotal')).toBeNull();
+    });
+    expect(link.querySelector('[data-testid="city-switcher-mini-pie"]')).toBeNull();
+    expect(link.querySelector('[data-testid="city-switcher-ring-placeholder"]')).not.toBeNull();
+  });
+
+  it('keeps a stale total when the refresh finds no stats doc', async () => {
+    const staleFetchedAt = Date.now() - STATS_TOTALS_SUCCESS_TTL_MS - 60 * 1000;
+    replaceCitySwitcherStatsCacheForTest(
+      new Map([['sao-paulo', { value: 41, fetchedAt: staleFetchedAt }]])
+    );
+    (Storage.prototype.getCityStatsDoc as jest.Mock).mockResolvedValue(null);
+
+    renderOpenPicker('/curitiba');
+
+    await waitFor(() => {
+      expect(Storage.prototype.getCityStatsDoc).toHaveBeenCalled();
+    });
+    expectCityLinkTotalKm(cityLink('sao-paulo'), '41');
+  });
+
   it('shows the ring placeholder and no km when only ciclorrota / calçada lengths exist', async () => {
     (Storage.prototype.getCityStatsDoc as jest.Mock).mockImplementation((id: string) =>
       id === 'sao-paulo'
