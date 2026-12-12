@@ -32,7 +32,6 @@ import { HiTableCells as IconComparativos } from 'react-icons/hi2';
 
 import {
   CITY_SWITCHER_MINI_CHART_LAYER_IDS,
-  ENABLE_OFFICIAL_CITY_HALL_METRICS_COMPARISON,
   LENGTH_CALCULATE_STRATEGIES,
   LENGTH_COUNTED_LAYER_IDS,
 } from './config/constants.js';
@@ -427,7 +426,6 @@ class AnalyticsSidebar extends Component {
       };
     }
     if (key === 'prefeitura') {
-      if (!ENABLE_OFFICIAL_CITY_HALL_METRICS_COMPARISON) return null;
       const rows = listCitiesWithMetric(records, 'alianca_2026', {
         yearPrefix: 'alianca_',
       });
@@ -801,8 +799,7 @@ class AnalyticsSidebar extends Component {
                         <span className="text-sm">{`${THIN_SPACE}km`}</span>
                       </span>
                     </span>
-                    {ENABLE_OFFICIAL_CITY_HALL_METRICS_COMPARISON &&
-                      this.props.cityMetadata &&
+                    {this.props.cityMetadata &&
                       this.props.cityMetadata.alianca_2026 !== undefined &&
                       this.props.cityMetadata.alianca_2026 !== null && (
                         <PrefeituraKmInfo
