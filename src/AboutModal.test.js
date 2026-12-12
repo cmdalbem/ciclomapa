@@ -225,6 +225,7 @@ it('shows city contextual block when cityCanonicalSlug is a known catalog slug',
     'sao-paulo'
   );
   expect(screen.getByTestId('about-modal-quick-stats')).toBeInTheDocument();
+  expect(screen.getByTestId('about-quick-ring')).toBeInTheDocument();
   expect(screen.getByTestId('about-quick-ciclovia')).toHaveAttribute('data-metric-km', '8');
   expect(screen.getByTestId('about-quick-ciclofaixa')).toHaveAttribute('data-metric-km', '2');
   expect(screen.getByTestId('about-quick-poi')).toHaveAttribute('data-poi-count', '3');
