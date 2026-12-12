@@ -616,6 +616,114 @@ class AnalyticsSidebar extends Component {
             </button>
           )}
 
+          <Section
+            title="Vias"
+            compareLabel="Comparar capitais no OpenStreetMap"
+            onCompare={
+              BRAZIL_CAPITAL_CITY_SLUGS.length >= 2
+                ? () => this.openCitiesRanking('osm')
+                : undefined
+            }
+            description={
+              <>
+                <p>
+                  As extensões totais das vias são calculadas automaticamente com base nos dados do
+                  OpenStreetMap.
+                </p>
+                <OpenStreetMapDisclaimer />
+              </>
+            }
+          >
+            {this.props.debugMode && strategiesDropdown}
+
+            <div className={`relative${showLengthsSkeleton ? ' animate-pulse-2x' : ''}`}>
+              <PieChart width={PIE_CHART_WIDTH_PX} height={PIE_CHART_WIDTH_PX}>
+                <defs>{this.generatePatterns(layers)}</defs>
+                <Pie
+                  data={vias.pieSlices}
+                  dataKey="value"
+                  cx={'50%'}
+                  cy={'50%'}
+                  innerRadius={90}
+                  outerRadius={100}
+                  paddingAngle={vias.hasPieBreakdown ? 4 : 0}
+                  strokeWidth={0}
+                  startAngle={90}
+                  endAngle={450}
+                  cornerRadius="50%"
+                />
+              </PieChart>
+
+              <div
+                className="absolute top-0 w-full flex flex-col items-center justify-center"
+                style={{ height: `${PIE_CHART_WIDTH_PX}px`, width: `${PIE_CHART_WIDTH_PX}px` }}
+              >
+                {showLengthsSkeleton ? (
+                  <span className="inline-flex flex-col items-center" aria-hidden>
+                    <span className="tracking-wides text-xs opacity-40">TOTAL</span>
+                    <AnalyticsSkeleton variant="lg" isDarkMode={this.props.isDarkMode} />
+                  </span>
+                ) : hasLengthTotals ? (
+                  <>
+                    <span className="inline-flex flex-col items-center cursor-default">
+                      <span className="tracking-wides text-xs">TOTAL</span>
+                      <span className="font-regular">
+                        <span className="text-4xl tracking-tighter">
+                          {vias.effectiveTotal.toFixed(1)}
+                        </span>
+                        <span className="text-sm">{`${THIN_SPACE}km`}</span>
+                      </span>
+                    </span>
+                    {ENABLE_OFFICIAL_CITY_HALL_METRICS_COMPARISON &&
+                      this.props.cityMetadata &&
+                      this.props.cityMetadata.alianca_2026 !== undefined &&
+                      this.props.cityMetadata.alianca_2026 !== null && (
+                        <PrefeituraKmInfo
+                          comparable={prefeituraComparable}
+                          kmLabel={appendKmUnit(
+                            Number(this.props.cityMetadata.alianca_2026).toFixed(1)
+                          )}
+                          osmKm={comparableAliancaKm(lengths)}
+                          prefeituraKm={this.props.cityMetadata.alianca_2026}
+                          onCompare={
+                            prefeituraCities.length >= 2
+                              ? () => this.openCitiesRanking('prefeitura')
+                              : undefined
+                          }
+                        />
+                      )}
+                  </>
+                ) : (
+                  <span className="opacity-50">Sem dados</span>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-2">
+              {showLengthsSkeleton
+                ? vias.infraLayers.map((l) => (
+                    <div key={l.id} className="mb-2" aria-hidden>
+                      <div className="flex items-center justify-between px-0 py-0 text-xs font-semibold leading-5">
+                        <span>{l.shortName || l.displayName || l.name}</span>
+                        <AnalyticsSkeleton variant="md" isDarkMode={this.props.isDarkMode} />
+                      </div>
+                      <AnalyticsSkeleton variant="bar" isDarkMode={this.props.isDarkMode} />
+                    </div>
+                  ))
+                : vias.infraLayers.map((l) => (
+                    <ViaDataRow
+                      key={l.id}
+                      layer={l}
+                      length={lengths && lengths[l.id]}
+                      rawTotal={vias.rawTotal}
+                      effectiveTotal={vias.effectiveTotal}
+                      included={this.state.lengthsInclude[l.id]}
+                      onToggleInclude={() => this.toggleLengthsInclude(l.id)}
+                    />
+                  ))}
+            </div>
+          </Section>
+
           {latestPnb && (
             <Section
               title="PNB"
@@ -748,114 +856,6 @@ class AnalyticsSidebar extends Component {
               )}
             </Section>
           )}
-
-          <Section
-            title="Vias"
-            compareLabel="Comparar capitais no OpenStreetMap"
-            onCompare={
-              BRAZIL_CAPITAL_CITY_SLUGS.length >= 2
-                ? () => this.openCitiesRanking('osm')
-                : undefined
-            }
-            description={
-              <>
-                <p>
-                  As extensões totais das vias são calculadas automaticamente com base nos dados do
-                  OpenStreetMap.
-                </p>
-                <OpenStreetMapDisclaimer />
-              </>
-            }
-          >
-            {this.props.debugMode && strategiesDropdown}
-
-            <div className={`relative${showLengthsSkeleton ? ' animate-pulse-2x' : ''}`}>
-              <PieChart width={PIE_CHART_WIDTH_PX} height={PIE_CHART_WIDTH_PX}>
-                <defs>{this.generatePatterns(layers)}</defs>
-                <Pie
-                  data={vias.pieSlices}
-                  dataKey="value"
-                  cx={'50%'}
-                  cy={'50%'}
-                  innerRadius={90}
-                  outerRadius={100}
-                  paddingAngle={vias.hasPieBreakdown ? 4 : 0}
-                  strokeWidth={0}
-                  startAngle={90}
-                  endAngle={450}
-                  cornerRadius="50%"
-                />
-              </PieChart>
-
-              <div
-                className="absolute top-0 w-full flex flex-col items-center justify-center"
-                style={{ height: `${PIE_CHART_WIDTH_PX}px`, width: `${PIE_CHART_WIDTH_PX}px` }}
-              >
-                {showLengthsSkeleton ? (
-                  <span className="inline-flex flex-col items-center" aria-hidden>
-                    <span className="tracking-wides text-xs opacity-40">TOTAL</span>
-                    <AnalyticsSkeleton variant="lg" isDarkMode={this.props.isDarkMode} />
-                  </span>
-                ) : hasLengthTotals ? (
-                  <>
-                    <span className="inline-flex flex-col items-center cursor-default">
-                      <span className="tracking-wides text-xs">TOTAL</span>
-                      <span className="font-regular">
-                        <span className="text-4xl tracking-tighter">
-                          {vias.effectiveTotal.toFixed(1)}
-                        </span>
-                        <span className="text-sm">{`${THIN_SPACE}km`}</span>
-                      </span>
-                    </span>
-                    {ENABLE_OFFICIAL_CITY_HALL_METRICS_COMPARISON &&
-                      this.props.cityMetadata &&
-                      this.props.cityMetadata.alianca_2026 !== undefined &&
-                      this.props.cityMetadata.alianca_2026 !== null && (
-                        <PrefeituraKmInfo
-                          comparable={prefeituraComparable}
-                          kmLabel={appendKmUnit(
-                            Number(this.props.cityMetadata.alianca_2026).toFixed(1)
-                          )}
-                          osmKm={comparableAliancaKm(lengths)}
-                          prefeituraKm={this.props.cityMetadata.alianca_2026}
-                          onCompare={
-                            prefeituraCities.length >= 2
-                              ? () => this.openCitiesRanking('prefeitura')
-                              : undefined
-                          }
-                        />
-                      )}
-                  </>
-                ) : (
-                  <span className="opacity-50">Sem dados</span>
-                )}
-              </div>
-            </div>
-
-            <div className="mt-2">
-              {showLengthsSkeleton
-                ? vias.infraLayers.map((l) => (
-                    <div key={l.id} className="mb-2" aria-hidden>
-                      <div className="flex items-center justify-between px-0 py-0 text-xs font-semibold leading-5">
-                        <span>{l.shortName || l.displayName || l.name}</span>
-                        <AnalyticsSkeleton variant="md" isDarkMode={this.props.isDarkMode} />
-                      </div>
-                      <AnalyticsSkeleton variant="bar" isDarkMode={this.props.isDarkMode} />
-                    </div>
-                  ))
-                : vias.infraLayers.map((l) => (
-                    <ViaDataRow
-                      key={l.id}
-                      layer={l}
-                      length={lengths && lengths[l.id]}
-                      rawTotal={vias.rawTotal}
-                      effectiveTotal={vias.effectiveTotal}
-                      included={this.state.lengthsInclude[l.id]}
-                      onToggleInclude={() => this.toggleLengthsInclude(l.id)}
-                    />
-                  ))}
-            </div>
-          </Section>
 
           <Section title="Pontos de interesse">
             {showLengthsSkeleton
