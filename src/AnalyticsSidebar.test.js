@@ -513,7 +513,7 @@ describe('AnalyticsSidebar', () => {
         loading
       />
     );
-    expect(screen.getByText(/Dados obtidos do OpenStreetMap/)).toBeInTheDocument();
+    expect(screen.getByText(/Dados obtidos do OSM/)).toBeInTheDocument();
     expect(screen.queryByText(/Carregando dados desta cidade/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cancelar' })).toBeInTheDocument();
     expect(screen.queryByText('Sincronizar')).not.toBeInTheDocument();
