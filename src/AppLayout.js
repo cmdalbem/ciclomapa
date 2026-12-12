@@ -89,6 +89,7 @@ export default function AppLayout({
               onMapMoved={handlers.onMapMoved}
               onMapPositionChange={handlers.onMapPositionChange}
               needsCityGeoJsonContext={handlers.needsCityGeoJsonContext}
+              shouldShowCityBoundary={handlers.shouldShowCityBoundary}
               updateLengths={handlers.updateLengths}
               embedMode={state.embedMode}
               debugMode={state.debugMode}

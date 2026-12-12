@@ -135,6 +135,7 @@ export class App extends Component {
     this.onMapMoved = this.onMapMoved.bind(this);
     this.onMapPositionChange = this.onMapPositionChange.bind(this);
     this.needsCityGeoJsonContext = this.needsCityGeoJsonContext.bind(this);
+    this.shouldShowCityBoundary = this.shouldShowCityBoundary.bind(this);
     this.getMapViewport = this.getMapViewport.bind(this);
     this.onLayersChange = this.onLayersChange.bind(this);
     this.downloadData = this.downloadData.bind(this);
@@ -421,14 +422,21 @@ export class App extends Component {
   }
 
   openAboutModal() {
-    this.setState({ aboutModal: true, hideUI: true });
+    this.setState({ aboutModal: true, hideUI: true }, () => {
+      this.ensureCityDataLoaded();
+    });
   }
 
   closeAboutModal() {
-    this.setState({
-      aboutModal: false,
-      hideUI: false,
-    });
+    this.setState(
+      {
+        aboutModal: false,
+        hideUI: false,
+      },
+      () => {
+        this.mapComponent?.initBoundaryLayer?.();
+      }
+    );
   }
 
   openCityPicker() {
@@ -2160,10 +2168,17 @@ export class App extends Component {
   }
 
   // Shared gate for anything that needs per-city GeoJSON: Analytics sidebar,
-  // Routing panel, and the city boundary outline. Idle map browsing stays on
+  // About modal stats, and the routing panel. Idle map browsing stays on
   // PMTiles only; city/area itself is only changed via the picker / URL.
   needsCityGeoJsonContext() {
     // isSidebarOpen is persisted, but the Analytics sidebar isn't rendered on mobile.
+    return this.shouldShowCityBoundary() || this.state.aboutModal;
+  }
+
+  // The boundary mask is a map overlay for the sidebar and the route panel.
+  // The About modal needs the same city file for its stats, but it should not
+  // dim the map.
+  shouldShowCityBoundary() {
     return (!IS_MOBILE && this.state.isSidebarOpen) || this._isDirectionsPanelOpen;
   }
 
@@ -2277,6 +2292,7 @@ export class App extends Component {
       onMapMoved: this.onMapMoved,
       onMapPositionChange: this.onMapPositionChange,
       needsCityGeoJsonContext: this.needsCityGeoJsonContext,
+      shouldShowCityBoundary: this.shouldShowCityBoundary,
       getMapViewport: this.getMapViewport,
       forceUpdate: this.forceUpdate,
       cancelDataLoad: this.cancelDataLoad,

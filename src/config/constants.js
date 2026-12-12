@@ -106,7 +106,7 @@ export const ENABLE_AUTO_AREA_CHANGE_ON_POINT = true;
 export const ENABLE_AUTOFILL_ORIGIN_ON_PANEL_OPEN = IS_MOBILE;
 export const ENABLE_COMMENTS = !IS_MOBILE;
 // Master kill switch. When on, the city boundary still only draws while Analytics
-// or Routing is active (see App.needsCityGeoJsonContext) — GeoJSON is deferred otherwise.
+// or Routing is active (see App.shouldShowCityBoundary) — GeoJSON is deferred otherwise.
 export const ENABLE_BOUNDARY_LAYER = true;
 export const ENABLE_SATELLITE_TOGGLE = false;
 
