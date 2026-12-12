@@ -1684,7 +1684,7 @@ const CitiesRankingModal = ({
       width={showHistory ? Math.min(960, 352 + valueCols.length * 76) : osmAsValue ? 960 : 520}
     >
       {open && (
-        <div className="-mx-2 flex max-h-[min(70vh,calc(100dvh-9rem))] flex-col">
+        <div className="-mx-2 flex h-[min(70vh,calc(100dvh-9rem))] min-h-0 flex-col overflow-hidden">
           {tabs.length > 1 && (
             <Tabs
               activeKey={activeKey}
@@ -1711,7 +1711,9 @@ const CitiesRankingModal = ({
           ) : null}
           <div
             className={
-              osmAsValue ? 'min-h-0 flex-1 overflow-x-auto overscroll-contain' : 'contents'
+              osmAsValue
+                ? 'min-h-0 flex-1 overflow-x-auto overflow-y-hidden overscroll-contain'
+                : 'contents'
             }
           >
             <div className={osmAsValue ? 'flex h-full min-h-0 min-w-[52rem] flex-col' : 'contents'}>
@@ -1814,7 +1816,9 @@ const CitiesRankingModal = ({
                           any = true;
                           sum += value;
                         }
-                        return any ? sum : null;
+                        // Older stats saves wrote 0 for every POI layer even when the city
+                        // file has the points. Don't present that as a counted total.
+                        return any && sum > 0 ? sum : null;
                       };
                       const historyValues = years.map((year) => {
                         const raw = row.history?.[year];
