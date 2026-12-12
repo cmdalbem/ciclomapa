@@ -1,6 +1,7 @@
 import React, { Component, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import PropTypes from 'prop-types';
-import { Popover, Button, Select, Checkbox, Dropdown, Modal } from 'antd';
+import { Popover, Button, Select, Checkbox, Dropdown, Modal, Tabs, Tooltip } from 'antd';
 import './AnalyticsSidebar.css';
 
 import {
@@ -27,6 +28,7 @@ import {
 } from 'react-icons/hi';
 
 import { MdAccountBalance as IconPrefeitura } from 'react-icons/md';
+import { HiTableCells as IconComparativos } from 'react-icons/hi2';
 
 import {
   CITY_SWITCHER_MINI_CHART_LAYER_IDS,
@@ -50,7 +52,11 @@ import {
   getPredefinedCityStaticLocation,
 } from './config/citySlugCatalog.js';
 import { BRAZIL_CAPITAL_CITY_SLUGS } from './config/topCitiesCatalog.js';
-import { miniChartSliceTotalKm } from './components/CityInfraMiniRing';
+import {
+  CityInfraMiniRing,
+  CityInfraMiniRingPlaceholder,
+  miniChartSliceTotalKm,
+} from './components/CityInfraMiniRing';
 
 const SOFT_HYPHEN = '\u00AD';
 
@@ -98,6 +104,20 @@ function rankingCityCopy(slug, cityName) {
 const CITY_SWITCHER_STATS_KM_CACHE_KEY = 'ciclomapa_city_switcher_stats_km_v4';
 /** Same as STATS_TOTALS_SUCCESS_TTL_MS in CitySwitcherModal (not imported, both are lazy chunks). */
 const CITY_SWITCHER_STATS_KM_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+/** Same ids `slugify(layer.name)` gives the live sidebar. The picker cache does not store these. */
+const OSM_RANKING_POI_LAYER_IDS = [
+  slugify('Bicicletários & paraciclos'),
+  slugify('Estações'),
+  slugify('Lojas & oficinas'),
+];
+const OSM_RANKING_COLUMNS = [
+  { key: 'ciclovia', label: 'Ciclovias' },
+  { key: 'ciclofaixa', label: 'Ciclofaixas' },
+  { key: 'km', label: 'Exclusivas', sort: true },
+  { key: 'ciclorrota', label: 'Ciclorrotas', secondary: true, divide: true },
+  { key: 'calcada-compartilhada', label: 'Calçadas', secondary: true },
+  { key: 'pois', label: 'Pontos', secondary: true, count: true },
+];
 
 function peekCachedLengthsKmByLayer(slug) {
   if (!slug || typeof window === 'undefined') return null;
@@ -118,11 +138,20 @@ function peekCachedLengthsKmByLayer(slug) {
 function lengthsKmByLayerFromStatsDoc(lengths) {
   if (!lengths || typeof lengths !== 'object') return null;
   const out = {};
-  for (const id of LENGTH_COUNTED_LAYER_IDS) {
+  for (const id of [...LENGTH_COUNTED_LAYER_IDS, ...OSM_RANKING_POI_LAYER_IDS]) {
     const v = Number(lengths[id]);
     if (Number.isFinite(v) && v >= 0) out[id] = v;
   }
-  return miniChartSliceTotalKm(out) > 0 ? out : null;
+  const hasSomething =
+    miniChartSliceTotalKm(out) > 0 ||
+    LENGTH_COUNTED_LAYER_IDS.some((id) => Number(out[id]) > 0) ||
+    OSM_RANKING_POI_LAYER_IDS.some((id) => Number(out[id]) > 0);
+  return hasSomething ? out : null;
+}
+
+function rankingLengthsMissingPois(lengths) {
+  if (!lengths) return true;
+  return OSM_RANKING_POI_LAYER_IDS.some((id) => lengths[id] == null);
 }
 
 function statsDocIdsForRankingSlug(slug) {
@@ -158,22 +187,25 @@ async function fetchRankingLengthsBySlug(slugs) {
       if (i >= unique.length) return;
       const slug = unique[i];
       const cached = lengthsKmByLayerFromStatsDoc(peekCachedLengthsKmByLayer(slug));
-      if (cached) {
+      if (cached && !rankingLengthsMissingPois(cached)) {
         out[slug] = cached;
         continue;
       }
+      let fetched = null;
       for (const docId of statsDocIdsForRankingSlug(slug)) {
         try {
           const doc = await storage.getCityStatsDoc(docId);
           const lengths = lengthsKmByLayerFromStatsDoc(doc?.lengths);
           if (lengths) {
-            out[slug] = lengths;
+            fetched = lengths;
             break;
           }
         } catch {
           // Keep trying the other doc ids for this city.
         }
       }
+      const merged = fetched ? { ...(cached || {}), ...fetched } : cached;
+      out[slug] = merged || null;
     }
   }
 
@@ -210,7 +242,7 @@ const layerShape = PropTypes.shape({
 });
 
 const OpenStreetMapDisclaimer = () => (
-  <p className="italic opacity-50">
+  <p className="m-0 italic opacity-50">
     Estes números se baseiam no estado atual do mapeamento colaborativo no OpenStreetMap e podem não
     refletir a realidade com precisão.
   </p>
@@ -227,7 +259,7 @@ const PREFEITURA_KM_DISCLAIMER =
   'Estes números são dados da prefeitura mas podem não refletir a realidade com precisão.';
 const OSM_CAPITALS_TITLE = 'OpenStreetMap nas capitais';
 const OSM_CAPITALS_DESCRIPTION =
-  'Extensão de ciclovias e ciclofaixas mapeadas no OpenStreetMap nas capitais brasileiras.';
+  'Extensão de ciclovias e ciclofaixas calculada pelo CicloMapa a partir do OpenStreetMap. Quando a mesma via aparece dos dois lados da rua, entra a média dos dois lados, para não contar a rua duas vezes.';
 const OSM_CAPITALS_DISCLAIMER =
   'Estes números se baseiam no estado atual do mapeamento colaborativo no OpenStreetMap e podem não refletir a realidade com precisão.';
 
@@ -289,6 +321,27 @@ class AnalyticsSidebar extends Component {
     this.props.onRankingKeyChange?.(key);
   }
 
+  /** Tabs that have enough cities to compare. */
+  rankingTabs() {
+    return [
+      ['osm', 'OSM'],
+      ['pnb', 'PNB'],
+      ['prefeitura', 'Prefeituras'],
+    ]
+      .map(([key, label]) => {
+        const spec = this.rankingSpecFor(key);
+        return spec ? { key, label, spec } : null;
+      })
+      .filter(Boolean);
+  }
+
+  openComparativos(key) {
+    const tabs = this.rankingTabs();
+    const next = tabs.some((tab) => tab.key === key) ? key : tabs[0]?.key;
+    if (!next) return;
+    this.openCitiesRanking(next);
+  }
+
   closeCitiesRanking() {
     this.setState({ citiesRankingKey: null });
     this.props.onRankingKeyChange?.(null);
@@ -306,6 +359,7 @@ class AnalyticsSidebar extends Component {
       return {
         title: 'PNB',
         description: PNB_DESCRIPTION,
+        link: 'https://itdpbrasil.org/pnb/',
         valueLabel: 'PNB',
         valueKind: 'percent',
         rows,
@@ -321,6 +375,7 @@ class AnalyticsSidebar extends Component {
       return {
         title: PREFEITURA_KM_TITLE,
         description: PREFEITURA_KM_DESCRIPTION,
+        link: 'https://aliancabike.org.br/dados-do-setor/ciclovias-e-ciclofaixas/',
         disclaimer: PREFEITURA_KM_DISCLAIMER,
         valueLabel: 'km',
         valueKind: 'km',
@@ -560,6 +615,10 @@ class AnalyticsSidebar extends Component {
       </div>
     );
 
+    const rankingTabs = this.rankingTabs();
+    const activeRanking =
+      rankingTabs.find((tab) => tab.key === this.state.citiesRankingKey) || null;
+
     return (
       <div
         id="analyticsSidebar"
@@ -573,7 +632,19 @@ class AnalyticsSidebar extends Component {
               <h2 className="my-0">Métricas</h2>
             </div>
 
-            <div className="flex items-center -mr-2">
+            <div className="flex items-center gap-1 -mr-2">
+              {rankingTabs.length > 0 && (
+                <Tooltip title="Comparativos" placement="bottomLeft">
+                  <Button
+                    type="text"
+                    shape="circle"
+                    className="text-xl text-inherit"
+                    icon={<IconComparativos />}
+                    onClick={() => this.openComparativos()}
+                    aria-label="Abrir comparativos"
+                  />
+                </Tooltip>
+              )}
               <Button
                 type="text"
                 shape="circle"
@@ -620,19 +691,15 @@ class AnalyticsSidebar extends Component {
             title="Vias"
             compareLabel="Comparar capitais no OpenStreetMap"
             onCompare={
-              BRAZIL_CAPITAL_CITY_SLUGS.length >= 2
-                ? () => this.openCitiesRanking('osm')
-                : undefined
+              BRAZIL_CAPITAL_CITY_SLUGS.length >= 2 ? () => this.openComparativos('osm') : undefined
             }
             description={
-              <>
-                <p>
-                  As extensões totais das vias são calculadas automaticamente com base nos dados do
-                  OpenStreetMap.
-                </p>
-                <OpenStreetMapDisclaimer />
-              </>
+              <p className="m-0">
+                As extensões totais das vias são calculadas automaticamente com base nos dados do
+                OpenStreetMap.
+              </p>
             }
+            disclaimer={<OpenStreetMapDisclaimer />}
           >
             {this.props.debugMode && strategiesDropdown}
 
@@ -687,7 +754,7 @@ class AnalyticsSidebar extends Component {
                           prefeituraKm={this.props.cityMetadata.alianca_2026}
                           onCompare={
                             prefeituraCities.length >= 2
-                              ? () => this.openCitiesRanking('prefeitura')
+                              ? () => this.openComparativos('prefeitura')
                               : undefined
                           }
                         />
@@ -729,7 +796,7 @@ class AnalyticsSidebar extends Component {
               title="PNB"
               link={'https://itdpbrasil.org/pnb/'}
               year={latestPnb.year}
-              onCompare={pnbCities.length >= 2 ? () => this.openCitiesRanking('pnb') : undefined}
+              onCompare={pnbCities.length >= 2 ? () => this.openComparativos('pnb') : undefined}
               description={<p>{PNB_DESCRIPTION}</p>}
             >
               <BigNum>{latestPnb.value + '%'}</BigNum>
@@ -807,7 +874,7 @@ class AnalyticsSidebar extends Component {
 
               {pnbEvolutionData.length >= 2 && (
                 <div>
-                  <div className="w-full mt-3" style={{ height: 132, marginBottom: -24 }}>
+                  <div className="w-full mt-3" style={{ height: 132, marginBottom: -12 }}>
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart
                         data={pnbEvolutionData}
@@ -880,9 +947,14 @@ class AnalyticsSidebar extends Component {
         </div>
 
         <CitiesRankingModal
-          spec={this.rankingSpecFor(this.state.citiesRankingKey)}
+          spec={activeRanking?.spec || null}
+          tabs={rankingTabs}
+          activeKey={activeRanking?.key}
+          onTabChange={(key) => this.openCitiesRanking(key)}
           currentSlug={currentCitySlug}
           currentLengths={lengths}
+          infraLayers={this.getInfraLayersSorted()}
+          isDarkMode={this.props.isDarkMode}
           onClose={() => this.closeCitiesRanking()}
         />
 
@@ -1152,18 +1224,12 @@ const MetricInfoActions = ({ compareLabel, onCompare, link }) => {
   return (
     <div className="flex flex-col gap-2">
       {onCompare && (
-        <Button
-          type="primary"
-          block
-          icon={<IconCitiesCompare />}
-          onClick={onCompare}
-          aria-label={compareLabel}
-        >
+        <Button block icon={<IconCitiesCompare />} onClick={onCompare} aria-label={compareLabel}>
           Comparar cidades
         </Button>
       )}
       {link && (
-        <Button target="_blank" rel="noopener noreferrer" href={link} block>
+        <Button type="text" target="_blank" rel="noopener noreferrer" href={link} block>
           Saiba mais
         </Button>
       )}
@@ -1224,7 +1290,7 @@ const PrefeituraKmInfo = ({ kmLabel, onCompare, osmKm, prefeituraKm, comparable 
     >
       <button
         type="button"
-        className={`flex items-center gap-0.5 m-0 p-0 border-0 bg-transparent cursor-pointer tracking-tight font-inherit text-inherit${comparable ? '' : ' opacity-50'}`}
+        className={`mt-1 flex items-center gap-0.5 p-0 border-0 bg-transparent cursor-pointer tracking-tight font-inherit text-inherit${comparable ? '' : ' opacity-50'}`}
         aria-label={
           osmSharePct === null
             ? 'Informações: Dados da Prefeitura'
@@ -1232,7 +1298,9 @@ const PrefeituraKmInfo = ({ kmLabel, onCompare, osmKm, prefeituraKm, comparable 
         }
       >
         <IconPrefeitura className="flex-shrink-0 opacity-90" />
-        <span className="flex items-baseline">{kmLabel}</span>
+        <span className="flex items-baseline underline decoration-dotted underline-offset-2">
+          {kmLabel}
+        </span>
       </button>
     </Popover>
   );
@@ -1293,6 +1361,7 @@ const Section = (props) => {
                     }
                     link={props.link}
                   />
+                  {props.disclaimer}
                 </div>
               }
             >
@@ -1322,43 +1391,136 @@ Section.propTypes = {
   beta: PropTypes.bool,
   onCompare: PropTypes.func,
   compareLabel: PropTypes.string,
+  disclaimer: PropTypes.node,
 };
 
-const CitiesRankingModal = ({ spec, currentSlug, currentLengths, onClose }) => {
+function MetricSparkline({ values, min, max, color }) {
+  const knownCount = values.filter((value) => value != null && Number.isFinite(value)).length;
+  if (knownCount < 2) return <span className="block self-stretch" aria-hidden />;
+
+  const span = max - min || 1;
+  const width = 64;
+  const height = 20;
+  const pad = 1.25;
+  const count = values.length;
+  const pointAt = (index, value) => {
+    const clamped = Math.min(max, Math.max(min, value));
+    const x = count === 1 ? width / 2 : (index / (count - 1)) * (width - pad * 2) + pad;
+    const y = height - pad - ((clamped - min) / span) * (height - pad * 2);
+    return [x, y];
+  };
+  const segments = [];
+  let current = [];
+  values.forEach((value, index) => {
+    if (value == null || !Number.isFinite(value)) {
+      if (current.length) segments.push(current);
+      current = [];
+      return;
+    }
+    current.push(pointAt(index, value));
+  });
+  if (current.length) segments.push(current);
+
+  return (
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      preserveAspectRatio="none"
+      className="block h-full w-full self-stretch"
+      aria-hidden
+    >
+      {segments.map((segment, index) =>
+        segment.length > 1 ? (
+          <polyline
+            key={index}
+            fill="none"
+            stroke={color}
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            vectorEffect="non-scaling-stroke"
+            points={segment.map((point) => point.join(',')).join(' ')}
+          />
+        ) : null
+      )}
+    </svg>
+  );
+}
+
+MetricSparkline.propTypes = {
+  values: PropTypes.arrayOf(PropTypes.number),
+  min: PropTypes.number.isRequired,
+  max: PropTypes.number.isRequired,
+  color: PropTypes.string.isRequired,
+};
+
+const CitiesRankingModal = ({
+  spec,
+  tabs = [],
+  activeKey,
+  onTabChange,
+  currentSlug,
+  currentLengths,
+  infraLayers = [],
+  isDarkMode,
+  onClose,
+}) => {
   const open = Boolean(spec);
   const baseRows = spec?.rows || [];
   const title = spec?.title || '';
   const description = spec?.description || '';
+  const link = spec?.link || '';
   const disclaimer = spec?.disclaimer || '';
   const years = Array.isArray(spec?.years) ? spec.years : [];
   const showHistory = years.length >= 2;
   const latestYear = showHistory ? years[years.length - 1] : null;
   const osmAsValue = spec?.valueSource === 'osm';
   // History years alone (no trailing duplicate of the latest value under "km"/"PNB").
-  const valueCols = showHistory ? years : [spec?.valueLabel || title];
+  const valueCols = osmAsValue
+    ? OSM_RANKING_COLUMNS.map((col) => col.label)
+    : showHistory
+      ? years
+      : [spec?.valueLabel || title];
   const [lengthsBySlug, setLengthsBySlug] = useState({});
+  const [osmLengthsSettled, setOsmLengthsSettled] = useState(false);
   const rowSlugsKey = baseRows.map((row) => row.slug).join('|');
-  const gridStyle = { gridTemplateColumns: `minmax(0, 1fr) repeat(${valueCols.length}, 4.5rem)` };
+  const gridStyle = {
+    gridTemplateColumns: showHistory
+      ? `1.25rem minmax(0, 1fr) 3.5rem repeat(${valueCols.length}, 4.5rem)`
+      : osmAsValue
+        ? '1.25rem minmax(0, 1fr) 2rem 5.75rem 5.75rem 6.5rem 5.75rem 5rem 4rem'
+        : `1.25rem minmax(0, 1fr) repeat(${valueCols.length}, 4.5rem)`,
+  };
 
   useEffect(() => {
     if (!open || !osmAsValue) {
       setLengthsBySlug({});
+      setOsmLengthsSettled(false);
       return undefined;
     }
     const seed = {};
+    const missing = [];
     for (const row of baseRows) {
-      const cached = lengthsKmByLayerFromStatsDoc(peekCachedLengthsKmByLayer(row.slug));
-      if (cached) seed[row.slug] = cached;
+      const slug = row.slug;
+      if (!slug) continue;
+      const cached = lengthsKmByLayerFromStatsDoc(peekCachedLengthsKmByLayer(slug));
+      if (cached) seed[slug] = cached;
+      if (!cached || rankingLengthsMissingPois(cached)) missing.push(slug);
     }
     setLengthsBySlug(seed);
-    const missing = baseRows.map((row) => row.slug).filter((slug) => slug && !seed[slug]);
-    if (missing.length === 0) return undefined;
+    if (missing.length === 0) {
+      setOsmLengthsSettled(true);
+      return undefined;
+    }
+    setOsmLengthsSettled(false);
     let cancelled = false;
     void fetchRankingLengthsBySlug(missing)
       .then((map) => {
         if (!cancelled) setLengthsBySlug((prev) => ({ ...prev, ...map }));
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setOsmLengthsSettled(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -1366,13 +1528,26 @@ const CitiesRankingModal = ({ spec, currentSlug, currentLengths, onClose }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- rowSlugsKey stands in for baseRows
   }, [open, osmAsValue, rowSlugsKey]);
 
-  const osmKmForSlug = (slug, isCurrent) => {
-    const lengthsKmByLayer =
-      isCurrent && currentLengths && Object.keys(currentLengths).length > 0
-        ? currentLengths
-        : lengthsBySlug[slug] || lengthsKmByLayerFromStatsDoc(peekCachedLengthsKmByLayer(slug));
-    return miniChartSliceTotalKm(lengthsKmByLayer);
+  const osmTableLoading =
+    osmAsValue &&
+    !osmLengthsSettled &&
+    baseRows.some((row) =>
+      rankingLengthsMissingPois(
+        lengthsBySlug[row.slug] ||
+          lengthsKmByLayerFromStatsDoc(peekCachedLengthsKmByLayer(row.slug))
+      )
+    );
+
+  const osmLengthsForSlug = (slug, isCurrent) => {
+    if (isCurrent && currentLengths && Object.keys(currentLengths).length > 0) {
+      return currentLengths;
+    }
+    return (
+      lengthsBySlug[slug] || lengthsKmByLayerFromStatsDoc(peekCachedLengthsKmByLayer(slug)) || null
+    );
   };
+  const osmKmForSlug = (slug, isCurrent) =>
+    miniChartSliceTotalKm(osmLengthsForSlug(slug, isCurrent));
 
   const rows = osmAsValue
     ? [...baseRows].sort((a, b) => {
@@ -1383,106 +1558,312 @@ const CitiesRankingModal = ({ spec, currentSlug, currentLengths, onClose }) => {
         if (aKnown !== bKnown) return bKnown - aKnown;
         return bKm - aKm;
       })
-    : baseRows;
+    : showHistory
+      ? [...baseRows].sort((a, b) => {
+          const aRaw = a.history?.[latestYear];
+          const bRaw = b.history?.[latestYear];
+          const aKnown = aRaw == null ? 0 : 1;
+          const bKnown = bRaw == null ? 0 : 1;
+          if (aKnown !== bKnown) return bKnown - aKnown;
+          if (aKnown && bKnown && aRaw !== bRaw) return bRaw - aRaw;
+          return a.cityName.localeCompare(b.cityName, 'pt-BR');
+        })
+      : baseRows;
+  const sortColumn = osmAsValue ? 'Exclusivas' : valueCols[valueCols.length - 1];
+  // PNB uses the sidebar chart's fixed 0–50. Km charts share the biggest
+  // year-to-year swing in the table, centered on each city, so a +20 km
+  // rise is the same height everywhere. A 0-to-max scale flattens them:
+  // nobody moves more than a few dozen km next to São Paulo's ~750.
+  const sparklineSpan =
+    spec?.valueKind === 'percent'
+      ? null
+      : Math.max(
+          1,
+          ...baseRows.map((row) => {
+            const nums = years
+              .map((year) => row.history?.[year])
+              .filter((value) => value != null && Number.isFinite(Number(value)))
+              .map(Number);
+            if (nums.length < 2) return 0;
+            return Math.max(...nums) - Math.min(...nums);
+          })
+        );
+  const sparklineColor = isDarkMode ? '#a8c957' : '#386641';
 
   return (
     <Modal
-      title={
-        description || disclaimer ? (
-          <div className="pr-6 text-inherit">
-            <div className="text-lg">{title}</div>
-            <div className="mt-2 flex flex-col gap-1.5 text-sm font-normal leading-snug">
-              {description ? <p className="m-0 opacity-70">{description}</p> : null}
-              {disclaimer ? <p className="m-0 italic opacity-50">{disclaimer}</p> : null}
-            </div>
-          </div>
-        ) : (
-          title
-        )
-      }
+      title="Comparativos"
       open={open}
       onCancel={onClose}
       footer={null}
       centered
       destroyOnHidden
-      width={showHistory ? Math.min(880, 280 + valueCols.length * 76) : 440}
+      styles={{ wrapper: { overflow: 'hidden' } }}
+      width={showHistory ? Math.min(960, 352 + valueCols.length * 76) : osmAsValue ? 960 : 520}
     >
       {open && (
-        <div className="-mx-2 flex flex-col overflow-auto" style={{ maxHeight: '70vh' }}>
-          <div
-            className="sticky top-0 z-10 grid items-end gap-x-3 px-3 pb-2 text-xs leading-tight opacity-50"
-            style={{ ...gridStyle, background: 'var(--ant-color-bg-elevated)' }}
-          >
-            <span>Cidade</span>
-            {valueCols.map((col) => (
-              <span key={col} className={RANKING_VALUE_CLASS}>
-                {col}
-              </span>
-            ))}
-          </div>
-          <ul className="m-0 list-none p-0" aria-label={`${title} por cidade`}>
-            {rows.map((row) => {
-              const isCurrent = Boolean(currentSlug && row.slug === currentSlug);
-              const { name, meta } = rankingCityCopy(row.slug, row.cityName);
-              const osmKm = osmAsValue ? osmKmForSlug(row.slug, isCurrent) : 0;
-              const values = osmAsValue
-                ? [
-                    {
-                      key: 'osm',
-                      text: osmKm > 0 ? formatCitiesMetricValue(osmKm, 'km') : null,
-                      latest: true,
-                    },
-                  ]
-                : showHistory
-                  ? years.map((year) => {
-                      const raw = row.history?.[year] ?? null;
-                      return {
-                        key: year,
-                        text: raw == null ? null : formatCitiesMetricValue(raw, spec.valueKind),
-                        latest: year === latestYear,
-                      };
-                    })
-                  : [
-                      {
-                        key: 'value',
-                        text: formatCitiesMetricValue(row.value, spec.valueKind),
-                        latest: true,
-                      },
-                    ];
-
-              return (
-                <li
-                  key={row.slug}
-                  className="grid items-center gap-x-3 rounded-lg px-3 py-2.5"
-                  style={{
-                    ...gridStyle,
-                    borderTop: '1px solid var(--ant-color-split)',
-                    background: isCurrent ? 'var(--ant-color-fill-tertiary)' : undefined,
-                  }}
-                  aria-current={isCurrent ? 'true' : undefined}
+        <div className="-mx-2 flex max-h-[min(70vh,calc(100dvh-9rem))] flex-col">
+          {tabs.length > 1 && (
+            <Tabs
+              activeKey={activeKey}
+              onChange={onTabChange}
+              items={tabs.map((tab) => ({ key: tab.key, label: tab.label }))}
+              className="px-3 [&_.ant-tabs-content-holder]:hidden"
+            />
+          )}
+          {description || link ? (
+            <p className="m-0 mb-3 max-w-prose px-3 text-sm font-normal leading-snug opacity-70">
+              {description}
+              {description && link ? ' ' : null}
+              {link ? (
+                <a
+                  href={link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-block underline"
                 >
-                  <div className="min-w-0">
-                    <div className="truncate text-xs leading-tight">{name}</div>
-                    {meta ? (
-                      <div className="truncate text-xs leading-tight opacity-50">{meta}</div>
-                    ) : null}
-                  </div>
-                  {values.map((cell) => (
+                  Saiba mais
+                </a>
+              ) : null}
+            </p>
+          ) : null}
+          <div
+            className={
+              osmAsValue ? 'min-h-0 flex-1 overflow-x-auto overscroll-contain' : 'contents'
+            }
+          >
+            <div className={osmAsValue ? 'flex h-full min-h-0 min-w-[52rem] flex-col' : 'contents'}>
+              <div
+                className="grid shrink-0 items-end gap-x-3 px-3 py-2 text-xs leading-tight"
+                style={gridStyle}
+              >
+                <span />
+                <span className="opacity-50">Cidade</span>
+                {showHistory || osmAsValue ? <span /> : null}
+                {valueCols.map((col) => {
+                  const osmCol = osmAsValue
+                    ? OSM_RANKING_COLUMNS.find((item) => item.label === col)
+                    : null;
+                  const sorting = col === sortColumn;
+                  return (
                     <span
-                      key={cell.key}
+                      key={col}
                       className={[
                         RANKING_VALUE_CLASS,
-                        cell.latest ? 'font-semibold' : 'opacity-60',
-                        cell.text ? '' : 'opacity-30',
+                        osmCol?.divide ? 'border-l border-[var(--ant-color-split)]' : '',
+                        sorting ? 'font-semibold' : osmCol?.secondary ? 'opacity-40' : 'opacity-50',
                       ].join(' ')}
+                      aria-sort={sorting ? 'descending' : undefined}
                     >
-                      {cell.text ?? '—'}
+                      {sorting ? `${col} ↓` : col}
                     </span>
-                  ))}
-                </li>
-              );
-            })}
-          </ul>
+                  );
+                })}
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                {osmTableLoading ? (
+                  <ul
+                    className="m-0 list-none p-0"
+                    aria-busy="true"
+                    aria-label={`${title} por cidade`}
+                  >
+                    {Array.from({ length: 8 }, (_, index) => (
+                      <li
+                        key={index}
+                        className="grid items-center gap-x-3 px-3 py-2.5"
+                        style={{ ...gridStyle, borderTop: '1px solid var(--ant-color-split)' }}
+                      >
+                        <AnalyticsSkeleton variant="md" />
+                        <span className="min-w-0">
+                          <span className="flex h-[0.9375rem] items-center">
+                            <AnalyticsSkeleton variant="md" />
+                          </span>
+                          <span className="flex h-[0.9375rem] items-center">
+                            <span
+                              className="inline-block h-2.5 w-16 rounded-full animate-pulse-2x bg-white bg-opacity-20"
+                              aria-hidden
+                            />
+                          </span>
+                        </span>
+                        <CityInfraMiniRingPlaceholder className="justify-self-center" />
+                        {OSM_RANKING_COLUMNS.map((col) => (
+                          <span key={col.key} className="flex justify-end">
+                            <AnalyticsSkeleton variant="md" />
+                          </span>
+                        ))}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <ul className="m-0 list-none p-0" aria-label={`${title} por cidade`}>
+                    {rows.map((row, index) => {
+                      const isCurrent = Boolean(currentSlug && row.slug === currentSlug);
+                      const { name, meta } = rankingCityCopy(row.slug, row.cityName);
+                      const osmLengths = osmAsValue ? osmLengthsForSlug(row.slug, isCurrent) : null;
+                      const osmKm = osmAsValue ? miniChartSliceTotalKm(osmLengths) : 0;
+                      const osmLayerKm = (id) => {
+                        if (!osmLengths) return null;
+                        const value = Number(osmLengths[id]);
+                        return Number.isFinite(value) ? formatCitiesMetricValue(value, 'km') : null;
+                      };
+                      const osmPoiCount = () => {
+                        if (!osmLengths) return null;
+                        let sum = 0;
+                        let any = false;
+                        for (const id of OSM_RANKING_POI_LAYER_IDS) {
+                          const value = Number(osmLengths[id]);
+                          if (!Number.isFinite(value)) continue;
+                          any = true;
+                          sum += value;
+                        }
+                        return any ? sum : null;
+                      };
+                      const historyValues = years.map((year) => {
+                        const raw = row.history?.[year];
+                        return raw == null ? null : Number(raw);
+                      });
+                      const historyNums = historyValues.filter(
+                        (value) => value != null && Number.isFinite(value)
+                      );
+                      const historyMid = historyNums.length
+                        ? (Math.min(...historyNums) + Math.max(...historyNums)) / 2
+                        : 0;
+                      const sparkMin = sparklineSpan == null ? 0 : historyMid - sparklineSpan / 2;
+                      const sparkMax = sparklineSpan == null ? 50 : historyMid + sparklineSpan / 2;
+                      const values = osmAsValue
+                        ? OSM_RANKING_COLUMNS.map((col) => {
+                            if (col.key === 'km') {
+                              return {
+                                key: col.key,
+                                text: osmKm > 0 ? formatCitiesMetricValue(osmKm, 'km') : null,
+                                latest: true,
+                              };
+                            }
+                            if (col.count) {
+                              const count = osmPoiCount();
+                              return {
+                                key: col.key,
+                                text:
+                                  count == null ? null : Math.round(count).toLocaleString('pt-BR'),
+                                secondary: true,
+                                divide: col.divide,
+                              };
+                            }
+                            return {
+                              key: col.key,
+                              text: osmLayerKm(col.key),
+                              plain: !col.secondary,
+                              secondary: Boolean(col.secondary),
+                              divide: col.divide,
+                            };
+                          })
+                        : showHistory
+                          ? years.map((year) => {
+                              const raw = row.history?.[year] ?? null;
+                              return {
+                                key: year,
+                                text:
+                                  raw == null ? null : formatCitiesMetricValue(raw, spec.valueKind),
+                                latest: year === latestYear,
+                              };
+                            })
+                          : [
+                              {
+                                key: 'value',
+                                text: formatCitiesMetricValue(row.value, spec.valueKind),
+                                latest: true,
+                              },
+                            ];
+
+                      return (
+                        <li
+                          key={row.slug}
+                          className="grid items-center gap-x-3 px-3 py-2.5"
+                          style={{
+                            ...gridStyle,
+                            borderTop: '1px solid var(--ant-color-split)',
+                            background: isCurrent ? 'var(--ant-color-fill-tertiary)' : undefined,
+                          }}
+                          aria-current={isCurrent ? 'true' : undefined}
+                        >
+                          <span className="text-left text-xs tabular-nums leading-tight opacity-50">
+                            {index + 1}
+                          </span>
+                          <Link
+                            to={`/${encodeURIComponent(getCanonicalCitySlug(row.slug) || row.slug)}`}
+                            replace
+                            className="group block min-w-0 text-inherit"
+                            onClick={(e) => {
+                              if (
+                                e.metaKey ||
+                                e.ctrlKey ||
+                                e.shiftKey ||
+                                e.altKey ||
+                                e.button !== 0
+                              )
+                                return;
+                              onClose();
+                            }}
+                          >
+                            <div className="truncate text-xs leading-tight group-hover:underline">
+                              {name}
+                            </div>
+                            {meta ? (
+                              <div className="truncate text-xs leading-tight opacity-50">
+                                {meta}
+                              </div>
+                            ) : null}
+                          </Link>
+                          {showHistory ? (
+                            <MetricSparkline
+                              values={historyValues}
+                              min={sparkMin}
+                              max={sparkMax}
+                              color={sparklineColor}
+                            />
+                          ) : null}
+                          {osmAsValue ? (
+                            osmKm > 0 ? (
+                              <CityInfraMiniRing
+                                lengthsKmByLayer={osmLengths}
+                                infraLayers={infraLayers}
+                                className="justify-self-center"
+                              />
+                            ) : (
+                              <CityInfraMiniRingPlaceholder className="justify-self-center" />
+                            )
+                          ) : null}
+                          {values.map((cell) => (
+                            <span
+                              key={cell.key}
+                              className={[
+                                RANKING_VALUE_CLASS,
+                                cell.divide ? 'border-l border-[var(--ant-color-split)]' : '',
+                                !cell.text
+                                  ? 'opacity-30'
+                                  : cell.latest
+                                    ? 'font-semibold'
+                                    : cell.secondary
+                                      ? 'opacity-50'
+                                      : cell.plain
+                                        ? ''
+                                        : 'opacity-60',
+                              ].join(' ')}
+                            >
+                              {cell.text ?? '—'}
+                            </span>
+                          ))}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </div>
+          {disclaimer ? (
+            <p className="m-0 mt-3 px-3 text-xs italic leading-snug opacity-50">{disclaimer}</p>
+          ) : null}
         </div>
       )}
     </Modal>
@@ -1490,9 +1871,18 @@ const CitiesRankingModal = ({ spec, currentSlug, currentLengths, onClose }) => {
 };
 
 CitiesRankingModal.propTypes = {
+  tabs: PropTypes.arrayOf(
+    PropTypes.shape({
+      key: PropTypes.string.isRequired,
+      label: PropTypes.string.isRequired,
+    })
+  ),
+  activeKey: PropTypes.string,
+  onTabChange: PropTypes.func,
   spec: PropTypes.shape({
     title: PropTypes.string.isRequired,
     description: PropTypes.string,
+    link: PropTypes.string,
     disclaimer: PropTypes.string,
     valueLabel: PropTypes.string,
     valueKind: PropTypes.oneOf(['percent', 'index', 'km']).isRequired,
@@ -1509,6 +1899,8 @@ CitiesRankingModal.propTypes = {
   }),
   currentSlug: PropTypes.string,
   currentLengths: PropTypes.object,
+  infraLayers: PropTypes.array,
+  isDarkMode: PropTypes.bool,
   onClose: PropTypes.func.isRequired,
 };
 
