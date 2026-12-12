@@ -47,7 +47,7 @@ const CITY_INFRA_RING_SIZE = 18;
 const CITY_INFRA_RING_CX = CITY_INFRA_RING_SIZE / 2;
 const CITY_INFRA_RING_CY = CITY_INFRA_RING_SIZE / 2;
 const CITY_INFRA_RING_R = CITY_INFRA_RING_SIZE / 2;
-const CITY_INFRA_RING_STROKE = 2;
+const CITY_INFRA_RING_STROKE = 2.5;
 /** Angular gap left empty between coloured segments. */
 const CITY_INFRA_RING_GAP_DEG = 32;
 /** When only one layer has length, opening (no background ring — just empty space). */
