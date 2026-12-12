@@ -281,7 +281,7 @@ function AboutModal({
                   {cityContext.primary}
                 </h2>
                 {metrics && (
-                  <div className="mb-8 flex items-center gap-3">
+                  <div className="mb-8 flex items-center gap-2">
                     {showQuickMetricsSkeleton ? (
                       <span
                         className="inline-block h-6 w-6 flex-shrink-0 rounded-full animate-pulse-2x bg-white bg-opacity-20"
