@@ -1615,6 +1615,18 @@ export class App extends Component {
           if (Object.keys(computedLengths).length > 0) {
             data.lengths = computedLengths;
           }
+        } else if (data.geoJson?.features?.length) {
+          // Keep the saved via km. POI counts in that object are often 0 even
+          // though the points are in the file, so count those from the GeoJSON.
+          const poiLengths = calculateLayersLengths(
+            data.geoJson,
+            this.state.layers,
+            this.state.lengthCalculationStrategy,
+            true
+          );
+          if (Object.keys(poiLengths).length > 0) {
+            data.lengths = { ...data.lengths, ...poiLengths };
+          }
         }
 
         this.setState({

@@ -318,10 +318,11 @@ function detectDoubleWayBikePaths(l, segments) {
   return [segments, streetsByName];
 }
 
-export function calculateLayersLengths(geoJson, layers, strategy) {
+export function calculateLayersLengths(geoJson, layers, strategy, poiOnly = false) {
   // Length math is skipped on mobile (heavy); callers treat an empty result as "no fresh lengths".
   // Still classify typologies so route coverage and cached geoJson keep feature.properties.type.
-  if (IS_MOBILE) {
+  // poiOnly still counts points: that part is cheap, and saved lengths have come back as 0.
+  if (IS_MOBILE && !poiOnly) {
     computeTypologies(geoJson, layers);
     return {};
   }
@@ -329,7 +330,9 @@ export function calculateLayersLengths(geoJson, layers, strategy) {
   let lengths = {};
   const geoJsonWithTypes = computeTypologies(geoJson, layers);
 
-  console.debug('calculateLayersLengths()', strategy, geoJson, layers);
+  if (!poiOnly) {
+    console.debug('calculateLayersLengths()', strategy, geoJson, layers);
+  }
 
   // POI case: just count total number of elements
   layers
@@ -342,6 +345,8 @@ export function calculateLayersLengths(geoJson, layers, strategy) {
 
       lengths[l.id] = segments.length;
     });
+
+  if (poiOnly) return lengths;
 
   // Way case: go full-blown length computation
   layers
