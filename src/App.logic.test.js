@@ -237,6 +237,20 @@ describe('App GeoJSON gate and area sync', () => {
     expect(spy).toHaveBeenCalled();
   });
 
+  it('drops a stale viewport sync when About opens after the panel closes', async () => {
+    const app = mountApp().current;
+    app._isDirectionsPanelOpen = true;
+    let resolve;
+    guessPlaceFromViewport.mockImplementation(() => new Promise((r) => (resolve = r)));
+    const p = app.syncAreaWithViewportThenLoadCityData();
+    app._isDirectionsPanelOpen = false;
+    act(() => app.setState({ aboutModal: true }));
+    resolve({ place_name: 'Porto Alegre, Rio Grande do Sul, Brasil' });
+    await p;
+    expect(app.state.aboutModal).toBe(true);
+    expect(app.state.area).not.toBe('Porto Alegre, Rio Grande do Sul, Brasil');
+  });
+
   it('drops a stale viewport sync after the panel closes', async () => {
     const app = mountApp().current;
     app._isDirectionsPanelOpen = true;
