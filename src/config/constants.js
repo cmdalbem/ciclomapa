@@ -220,6 +220,12 @@ export const ABOUT_MODAL_ALWAYS_AUTO_OPEN_IN_NON_PROD = false;
  */
 export const ENABLE_CITY_SWITCHER_STATS_CACHE = IS_PROD;
 
+/**
+ * OSM comparativo: persist per-city lengths in localStorage for a week.
+ * Off outside production so localhost and preview always refetch.
+ */
+export const ENABLE_OSM_RANKING_LENGTHS_CACHE = IS_PROD;
+
 export const DEFAULT_SIDEBAR_OPEN = false;
 export const SAVE_TO_FIREBASE = true;
 export const DISABLE_DATA_HEALTY_TEST = false;

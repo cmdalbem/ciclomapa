@@ -9,6 +9,13 @@ jest.mock('./antdModal.js', () => ({
   appModal: { confirm: jest.fn(), info: jest.fn(), error: jest.fn() },
 }));
 
+// The week-long cache is production-only. This file still checks that a hit is
+// reused and a miss is retried, so turn the flag on here.
+jest.mock('./config/constants.js', () => ({
+  ...jest.requireActual('./config/constants.js'),
+  ENABLE_OSM_RANKING_LENGTHS_CACHE: true,
+}));
+
 const mockStorage = {
   getCityStatsDoc(id) {
     return Promise.resolve(

@@ -32,6 +32,7 @@ import { HiTableCells as IconComparativos } from 'react-icons/hi2';
 
 import {
   CITY_SWITCHER_MINI_CHART_LAYER_IDS,
+  ENABLE_OSM_RANKING_LENGTHS_CACHE,
   LENGTH_CALCULATE_STRATEGIES,
   LENGTH_COUNTED_LAYER_IDS,
 } from './config/constants.js';
@@ -113,7 +114,7 @@ const OSM_RANKING_COLUMNS = [
   { key: 'ciclovia', label: 'Ciclovias' },
   { key: 'ciclofaixa', label: 'Ciclofaixas' },
   { key: 'km', label: 'Exclusivas', sort: true },
-  { key: 'ciclorrota', label: 'Ciclorrotas', secondary: true, divide: true },
+  { key: 'ciclorrota', label: 'Ciclorrotas', secondary: true },
   { key: 'calcada-compartilhada', label: 'Calçadas', secondary: true },
   { key: 'pois', label: 'Pontos', secondary: true, count: true },
 ];
@@ -159,7 +160,7 @@ let osmRankingCacheRaw;
 let osmRankingCacheParsed = {};
 
 function readOsmRankingCache() {
-  if (typeof window === 'undefined') return {};
+  if (!ENABLE_OSM_RANKING_LENGTHS_CACHE || typeof window === 'undefined') return {};
   try {
     const raw = window.localStorage.getItem(OSM_RANKING_LENGTHS_CACHE_KEY);
     if (raw !== osmRankingCacheRaw) {
@@ -182,7 +183,7 @@ function freshOsmRankingEntry(slug) {
 }
 
 function rememberOsmRankingLengths(updates) {
-  if (!updates || typeof window === 'undefined') return;
+  if (!ENABLE_OSM_RANKING_LENGTHS_CACHE || !updates || typeof window === 'undefined') return;
   const cache = { ...readOsmRankingCache() };
   const fetchedAt = Date.now();
   for (const [slug, lengths] of Object.entries(updates)) {
@@ -1710,7 +1711,6 @@ const CitiesRankingModal = ({
                       key={col}
                       className={[
                         RANKING_VALUE_CLASS,
-                        osmCol?.divide ? 'border-l border-[var(--ant-color-split)]' : '',
                         sorting ? 'font-semibold' : osmCol?.secondary ? 'opacity-40' : 'opacity-50',
                       ].join(' ')}
                       aria-sort={sorting ? 'descending' : undefined}
@@ -1727,28 +1727,45 @@ const CitiesRankingModal = ({
                     aria-busy="true"
                     aria-label={`${title} por cidade`}
                   >
-                    {Array.from({ length: 8 }, (_, index) => (
+                    {baseRows.map((row) => (
                       <li
-                        key={index}
+                        key={row.slug}
                         className="grid items-center gap-x-3 px-3 py-2.5"
                         style={{ ...gridStyle, borderTop: '1px solid var(--ant-color-split)' }}
                       >
-                        <AnalyticsSkeleton variant="md" />
+                        <span
+                          className="inline-block h-3 w-3 rounded-full animate-pulse-2x bg-white bg-opacity-20"
+                          data-testid="analytics-skel-md"
+                          aria-hidden
+                        />
                         <span className="min-w-0">
                           <span className="flex h-[0.9375rem] items-center">
-                            <AnalyticsSkeleton variant="md" />
+                            <span
+                              className="inline-block h-3 w-28 rounded-full animate-pulse-2x bg-white bg-opacity-20"
+                              aria-hidden
+                            />
                           </span>
                           <span className="flex h-[0.9375rem] items-center">
                             <span
-                              className="inline-block h-2.5 w-16 rounded-full animate-pulse-2x bg-white bg-opacity-20"
+                              className="inline-block h-2.5 w-20 rounded-full animate-pulse-2x bg-white bg-opacity-20"
                               aria-hidden
                             />
                           </span>
                         </span>
-                        <CityInfraMiniRingPlaceholder className="justify-self-center" />
+                        <span
+                          className="h-[18px] w-[18px] justify-self-center rounded-full animate-pulse-2x bg-white bg-opacity-20"
+                          aria-hidden
+                        />
                         {OSM_RANKING_COLUMNS.map((col) => (
                           <span key={col.key} className="flex justify-end">
-                            <AnalyticsSkeleton variant="md" />
+                            <span
+                              className={[
+                                'inline-block h-3 rounded-full animate-pulse-2x bg-white',
+                                col.count ? 'w-8' : 'w-16',
+                                col.secondary ? 'bg-opacity-10' : 'bg-opacity-20',
+                              ].join(' ')}
+                              aria-hidden
+                            />
                           </span>
                         ))}
                       </li>
@@ -1806,7 +1823,6 @@ const CitiesRankingModal = ({
                                 text:
                                   count == null ? null : Math.round(count).toLocaleString('pt-BR'),
                                 secondary: true,
-                                divide: col.divide,
                               };
                             }
                             return {
@@ -1814,7 +1830,6 @@ const CitiesRankingModal = ({
                               text: osmLayerKm(col.key),
                               plain: !col.secondary,
                               secondary: Boolean(col.secondary),
-                              divide: col.divide,
                             };
                           })
                         : showHistory
@@ -1898,7 +1913,6 @@ const CitiesRankingModal = ({
                               key={cell.key}
                               className={[
                                 RANKING_VALUE_CLASS,
-                                cell.divide ? 'border-l border-[var(--ant-color-split)]' : '',
                                 !cell.text
                                   ? 'opacity-30'
                                   : cell.latest
