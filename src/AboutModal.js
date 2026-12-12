@@ -17,6 +17,7 @@ import { getPredefinedCityStaticLocation } from './config/citySlugCatalog.js';
 import { getAboutModalMetrics } from './aboutModalMetrics.js';
 import Logo from './components/Logo';
 import InfrastructureBadge from './components/InfrastructureBadge';
+import { CityInfraMiniRing, CityInfraMiniRingPlaceholder } from './components/CityInfraMiniRing';
 import { handleModalKeyDown, setupModalFocus, restoreModalFocus } from './modalFocusTrap';
 import { appendKmUnit } from './utils/routeUtils.js';
 
@@ -155,6 +156,16 @@ function AboutModal({
     return getAboutModalMetrics(lengths, layers);
   }, [cityContext, lengths, layers]);
 
+  const ringLayers = useMemo(() => {
+    if (!Array.isArray(layers)) return [];
+    if (!isDarkMode) return layers;
+    return layers.map((layer) => {
+      const dark = layer.style?.lineColorDark;
+      if (!dark) return layer;
+      return { ...layer, style: { ...layer.style, lineColor: dark } };
+    });
+  }, [layers, isDarkMode]);
+
   const showQuickMetricsSkeleton = mapDataLoading || !mapHasGeoJson;
 
   useEffect(() => {
@@ -270,76 +281,96 @@ function AboutModal({
                   {cityContext.primary}
                 </h2>
                 {metrics && (
-                  <ul
-                    className="flex flex-wrap gap-1.5 list-none p-0 m-0 mb-8"
-                    aria-label="Indicadores rápidos desta cidade"
-                    data-testid="about-modal-quick-stats"
-                  >
-                    <li
-                      className="m-0"
-                      data-testid="about-quick-ciclovia"
-                      data-metric-km={
-                        showQuickMetricsSkeleton
-                          ? undefined
-                          : (metrics.infraRows.find((r) => r.id === 'ciclovia')?.km ?? 0)
-                      }
+                  <div className="mb-8 flex items-center gap-3">
+                    {showQuickMetricsSkeleton ? (
+                      <span
+                        className="inline-block h-6 w-6 flex-shrink-0 rounded-full animate-pulse-2x bg-white bg-opacity-20"
+                        data-testid="about-quick-ring-skeleton"
+                        aria-hidden
+                      />
+                    ) : metrics.cicloviaCiclofaixaKm > 0 ? (
+                      <CityInfraMiniRing
+                        lengthsKmByLayer={lengths || {}}
+                        infraLayers={ringLayers}
+                        className="flex-shrink-0"
+                        testId="about-quick-ring"
+                      />
+                    ) : (
+                      <CityInfraMiniRingPlaceholder
+                        className="flex-shrink-0"
+                        testId="about-quick-ring"
+                      />
+                    )}
+                    <ul
+                      className="flex min-w-0 flex-1 flex-wrap gap-1.5 list-none p-0 m-0"
+                      aria-label="Indicadores rápidos desta cidade"
+                      data-testid="about-modal-quick-stats"
                     >
-                      <InfrastructureBadge infrastructure="ciclovia" isDarkMode={isDarkMode}>
-                        {showQuickMetricsSkeleton ? (
-                          <AboutModalMetricSkeleton isDarkMode={isDarkMode} wide />
-                        ) : (
-                          <span className="tabular-nums">
-                            {appendKmUnit(
-                              (metrics.infraRows.find((r) => r.id === 'ciclovia')?.km ?? 0)
-                                .toFixed(0)
-                                .replace('.', ',')
-                            )}
-                          </span>
-                        )}
-                        <span className="font-normal"> ciclovias</span>
-                      </InfrastructureBadge>
-                    </li>
-                    <li
-                      className="m-0"
-                      data-testid="about-quick-ciclofaixa"
-                      data-metric-km={
-                        showQuickMetricsSkeleton
-                          ? undefined
-                          : (metrics.infraRows.find((r) => r.id === 'ciclofaixa')?.km ?? 0)
-                      }
-                    >
-                      <InfrastructureBadge infrastructure="ciclofaixa" isDarkMode={isDarkMode}>
-                        {showQuickMetricsSkeleton ? (
-                          <AboutModalMetricSkeleton isDarkMode={isDarkMode} wide />
-                        ) : (
-                          <span className="tabular-nums">
-                            {appendKmUnit(
-                              (metrics.infraRows.find((r) => r.id === 'ciclofaixa')?.km ?? 0)
-                                .toFixed(0)
-                                .replace('.', ',')
-                            )}
-                          </span>
-                        )}
-                        <span className="font-normal"> ciclofaixas</span>
-                      </InfrastructureBadge>
-                    </li>
-                    <li
-                      className="m-0"
-                      data-testid="about-quick-poi"
-                      data-poi-count={showQuickMetricsSkeleton ? undefined : metrics.poiTotal}
-                    >
-                      <InfrastructureBadge infrastructure="neutral" isDarkMode={isDarkMode}>
-                        {showQuickMetricsSkeleton ? (
-                          <AboutModalMetricSkeleton isDarkMode={isDarkMode} />
-                        ) : (
-                          <span className="tabular-nums">
-                            {metrics.poiTotal.toLocaleString('pt-BR')}
-                          </span>
-                        )}
-                        <span className="font-normal"> pontos de interesse</span>
-                      </InfrastructureBadge>
-                    </li>
-                    {/* <li className="m-0">
+                      <li
+                        className="m-0"
+                        data-testid="about-quick-ciclovia"
+                        data-metric-km={
+                          showQuickMetricsSkeleton
+                            ? undefined
+                            : (metrics.infraRows.find((r) => r.id === 'ciclovia')?.km ?? 0)
+                        }
+                      >
+                        <InfrastructureBadge infrastructure="ciclovia" isDarkMode={isDarkMode}>
+                          {showQuickMetricsSkeleton ? (
+                            <AboutModalMetricSkeleton isDarkMode={isDarkMode} wide />
+                          ) : (
+                            <span className="tabular-nums">
+                              {appendKmUnit(
+                                (metrics.infraRows.find((r) => r.id === 'ciclovia')?.km ?? 0)
+                                  .toFixed(0)
+                                  .replace('.', ',')
+                              )}
+                            </span>
+                          )}
+                          <span className="font-normal"> ciclovias</span>
+                        </InfrastructureBadge>
+                      </li>
+                      <li
+                        className="m-0"
+                        data-testid="about-quick-ciclofaixa"
+                        data-metric-km={
+                          showQuickMetricsSkeleton
+                            ? undefined
+                            : (metrics.infraRows.find((r) => r.id === 'ciclofaixa')?.km ?? 0)
+                        }
+                      >
+                        <InfrastructureBadge infrastructure="ciclofaixa" isDarkMode={isDarkMode}>
+                          {showQuickMetricsSkeleton ? (
+                            <AboutModalMetricSkeleton isDarkMode={isDarkMode} wide />
+                          ) : (
+                            <span className="tabular-nums">
+                              {appendKmUnit(
+                                (metrics.infraRows.find((r) => r.id === 'ciclofaixa')?.km ?? 0)
+                                  .toFixed(0)
+                                  .replace('.', ',')
+                              )}
+                            </span>
+                          )}
+                          <span className="font-normal"> ciclofaixas</span>
+                        </InfrastructureBadge>
+                      </li>
+                      <li
+                        className="m-0"
+                        data-testid="about-quick-poi"
+                        data-poi-count={showQuickMetricsSkeleton ? undefined : metrics.poiTotal}
+                      >
+                        <InfrastructureBadge infrastructure="neutral" isDarkMode={isDarkMode}>
+                          {showQuickMetricsSkeleton ? (
+                            <AboutModalMetricSkeleton isDarkMode={isDarkMode} />
+                          ) : (
+                            <span className="tabular-nums">
+                              {metrics.poiTotal.toLocaleString('pt-BR')}
+                            </span>
+                          )}
+                          <span className="font-normal"> pontos de interesse</span>
+                        </InfrastructureBadge>
+                      </li>
+                      {/* <li className="m-0">
                       <InfrastructureBadge infrastructure="neutral" isDarkMode={isDarkMode}>
                         {!airtableMetadataLoaded ? (
                           '…'
@@ -359,7 +390,8 @@ function AboutModal({
                         )}
                       </InfrastructureBadge>
                     </li> */}
-                  </ul>
+                    </ul>
+                  </div>
                 )}
               </>
             ) : (
