@@ -24,7 +24,6 @@ import {
   HiDownload as IconDownload,
   HiDotsVertical as IconMore,
   HiOutlineDatabase as IconDatabase,
-  HiTable as IconCitiesCompare,
 } from 'react-icons/hi';
 
 import { MdAccountBalance as IconPrefeitura } from 'react-icons/md';
@@ -113,7 +112,7 @@ const OSM_RANKING_POI_LAYER_IDS = [
 const OSM_RANKING_COLUMNS = [
   { key: 'ciclovia', label: 'Ciclovias' },
   { key: 'ciclofaixa', label: 'Ciclofaixas' },
-  { key: 'km', label: 'Exclusivas', sort: true },
+  { key: 'km', label: 'Total', sort: true },
   { key: 'ciclorrota', label: 'Ciclorrotas', secondary: true },
   { key: 'calcada-compartilhada', label: 'Calçadas', secondary: true },
   { key: 'pois', label: 'Pontos', secondary: true, count: true },
@@ -310,9 +309,9 @@ const OpenStreetMapDisclaimer = () => (
 
 const PNB_DESCRIPTION =
   'O People Near Bike (pessoas próximas a bicicleta) é apurado anualmente pelo ITDP Brasil para avaliar as políticas de ciclomobilidade com maior efetividade e indica o percentual de pessoas que moram a até 300 metros de ciclovias e ciclofaixas.';
-const PREFEITURA_KM_TITLE = 'Dados da Prefeitura';
+const PREFEITURA_KM_TITLE = 'Dados da Prefeitura 2026';
 const PREFEITURA_KM_DESCRIPTION =
-  'Total de ciclovias e ciclofaixas divulgada como dados da Prefeitura com base no levantamento anual da Aliança Bike. Última atualização: outubro de 2026.';
+  'Total de ciclovias e ciclofaixas divulgada como dados da Prefeitura com base no levantamento anual da Aliança Bike.';
 const [PREFEITURA_KM_DESCRIPTION_BEFORE_TYPES, PREFEITURA_KM_DESCRIPTION_AFTER_TYPES] =
   PREFEITURA_KM_DESCRIPTION.split('ciclovias e ciclofaixas');
 const PREFEITURA_KM_DISCLAIMER =
@@ -852,10 +851,21 @@ class AnalyticsSidebar extends Component {
           {latestPnb && (
             <Section
               title="PNB"
-              link={'https://itdpbrasil.org/pnb/'}
               year={latestPnb.year}
               onCompare={pnbCities.length >= 2 ? () => this.openComparativos('pnb') : undefined}
-              description={<p>{PNB_DESCRIPTION}</p>}
+              description={
+                <p>
+                  {PNB_DESCRIPTION}{' '}
+                  <a
+                    href="https://itdpbrasil.org/pnb/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-block underline"
+                  >
+                    Saiba mais
+                  </a>
+                </p>
+              }
             >
               <BigNum>{latestPnb.value + '%'}</BigNum>
 
@@ -1279,20 +1289,13 @@ DataLine.propTypes = {
   unit: PropTypes.string,
 };
 
-const MetricInfoActions = ({ compareLabel, onCompare, link }) => {
-  if (!onCompare && !link) return null;
+const MetricInfoActions = ({ compareLabel, onCompare }) => {
+  if (!onCompare) return null;
   return (
     <div className="flex flex-col gap-2">
-      {onCompare && (
-        <Button block icon={<IconCitiesCompare />} onClick={onCompare} aria-label={compareLabel}>
-          Comparar cidades
-        </Button>
-      )}
-      {link && (
-        <Button type="text" target="_blank" rel="noopener noreferrer" href={link} block>
-          Saiba mais
-        </Button>
-      )}
+      <Button block icon={<IconComparativos />} onClick={onCompare} aria-label={compareLabel}>
+        Comparar cidades
+      </Button>
     </div>
   );
 };
@@ -1300,7 +1303,6 @@ const MetricInfoActions = ({ compareLabel, onCompare, link }) => {
 MetricInfoActions.propTypes = {
   compareLabel: PropTypes.string,
   onCompare: PropTypes.func,
-  link: PropTypes.string,
 };
 
 const PrefeituraKmInfo = ({ kmLabel, onCompare, osmKm, prefeituraKm, comparable }) => {
@@ -1330,8 +1332,17 @@ const PrefeituraKmInfo = ({ kmLabel, onCompare, osmKm, prefeituraKm, comparable 
             <strong className={comparable ? undefined : 'text-red-500'}>
               ciclovias e ciclofaixas
             </strong>
-            {PREFEITURA_KM_DESCRIPTION_AFTER_TYPES}
+            {PREFEITURA_KM_DESCRIPTION_AFTER_TYPES}{' '}
+            <a
+              href="https://aliancabike.org.br/dados-do-setor/ciclovias-e-ciclofaixas/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-block underline"
+            >
+              Saiba mais
+            </a>
           </p>
+          <PrefeituraDisclaimer />
           <MetricInfoActions
             compareLabel="Comparar dados da Prefeitura entre cidades"
             onCompare={
@@ -1342,9 +1353,7 @@ const PrefeituraKmInfo = ({ kmLabel, onCompare, osmKm, prefeituraKm, comparable 
                   }
                 : undefined
             }
-            link="https://aliancabike.org.br/dados-do-setor/ciclovias-e-ciclofaixas/"
           />
-          <PrefeituraDisclaimer />
         </div>
       }
     >
@@ -1353,8 +1362,8 @@ const PrefeituraKmInfo = ({ kmLabel, onCompare, osmKm, prefeituraKm, comparable 
         className={`mt-1 flex items-center gap-0.5 p-0 border-0 bg-transparent cursor-pointer tracking-tight font-inherit text-inherit${comparable ? '' : ' opacity-50'}`}
         aria-label={
           osmSharePct === null
-            ? 'Informações: Dados da Prefeitura'
-            : `Informações: Dados da Prefeitura. OSM em ${osmSharePct}% desse valor`
+            ? `Informações: ${PREFEITURA_KM_TITLE}`
+            : `Informações: ${PREFEITURA_KM_TITLE}. OSM em ${osmSharePct}% desse valor`
         }
       >
         <IconPrefeitura className="flex-shrink-0 opacity-90" />
@@ -1409,6 +1418,7 @@ const Section = (props) => {
                 <div className="flex flex-col gap-3 w-80 leading-normal">
                   <h3 className="text-lg">{props.title}</h3>
                   {props.description}
+                  {props.disclaimer}
                   <MetricInfoActions
                     compareLabel={props.compareLabel || `Comparar ${props.title} entre cidades`}
                     onCompare={
@@ -1419,9 +1429,7 @@ const Section = (props) => {
                           }
                         : undefined
                     }
-                    link={props.link}
                   />
-                  {props.disclaimer}
                 </div>
               }
             >
@@ -1446,7 +1454,6 @@ Section.propTypes = {
   title: PropTypes.string.isRequired,
   description: PropTypes.node,
   children: PropTypes.node,
-  link: PropTypes.string,
   year: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
   beta: PropTypes.bool,
   onCompare: PropTypes.func,
@@ -1644,7 +1651,7 @@ const CitiesRankingModal = ({
           return a.cityName.localeCompare(b.cityName, 'pt-BR');
         })
       : baseRows;
-  const sortColumn = osmAsValue ? 'Exclusivas' : valueCols[valueCols.length - 1];
+  const sortColumn = osmAsValue ? 'Total' : valueCols[valueCols.length - 1];
   // PNB uses the sidebar chart's fixed 0–60. Km charts share the biggest
   // year-to-year swing in the table, centered on each city, so a +20 km
   // rise is the same height everywhere. A 0-to-max scale flattens them:

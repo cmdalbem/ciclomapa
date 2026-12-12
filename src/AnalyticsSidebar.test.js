@@ -435,7 +435,7 @@ describe('AnalyticsSidebar', () => {
       releaseStats();
       await statsGate;
     });
-    expect(dialog.querySelector('[aria-sort="descending"]')).toHaveTextContent('Exclusivas');
+    expect(dialog.querySelector('[aria-sort="descending"]')).toHaveTextContent('Total');
     expect(dialog).toHaveTextContent('Ciclovias');
     expect(dialog).toHaveTextContent('Ciclofaixas');
     expect(dialog).toHaveTextContent('calculada pelo CicloMapa');
