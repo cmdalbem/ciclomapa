@@ -1455,10 +1455,23 @@ export class App extends Component {
           if (dropRetainedLengths) {
             this._invalidateLengthsOnSave = null;
           }
-          const lengths =
+          let lengths =
             dropRetainedLengths || Object.keys(computedLengths).length > 0
               ? computedLengths
               : this.state.lengths || computedLengths;
+          // Mobile skips way lengths, so count POIs for the open About modal.
+          // The save below still uses the full result and does not overwrite stats.
+          if (Object.keys(computedLengths).length === 0 && newData.geoJson?.features?.length) {
+            const poiLengths = calculateLayersLengths(
+              newData.geoJson,
+              this.state.layers,
+              this.state.lengthCalculationStrategy,
+              true
+            );
+            if (Object.keys(poiLengths).length > 0) {
+              lengths = { ...(lengths || {}), ...poiLengths };
+            }
+          }
 
           if (SAVE_TO_FIREBASE) {
             const storageKey = this.getStorageKeyForArea(areaName);
@@ -1613,6 +1626,9 @@ export class App extends Component {
         const needsFullRefetch = !isFresh || queryAreaMismatch;
         const needsBoundaryBackfill = isFresh && !queryAreaMismatch && shouldRefetchForBoundary;
 
+        // Way lengths are skipped on mobile, so a file with no saved lengths
+        // comes back empty and would skip the POI recount below.
+        let fullCalcCoveredPois = false;
         if (!data.lengths || FORCE_RECALCULATE_LENGTHS_ALWAYS) {
           console.debug('Recalculating lengths...');
           const computedLengths = calculateLayersLengths(
@@ -1622,8 +1638,10 @@ export class App extends Component {
           );
           if (Object.keys(computedLengths).length > 0) {
             data.lengths = computedLengths;
+            fullCalcCoveredPois = true;
           }
-        } else if (data.geoJson?.features?.length) {
+        }
+        if (!fullCalcCoveredPois && data.geoJson?.features?.length) {
           // Keep the saved via km. POI counts in that object are often 0 even
           // though the points are in the file, so count those from the GeoJSON.
           const poiLengths = calculateLayersLengths(
@@ -1633,7 +1651,7 @@ export class App extends Component {
             true
           );
           if (Object.keys(poiLengths).length > 0) {
-            data.lengths = { ...data.lengths, ...poiLengths };
+            data.lengths = { ...(data.lengths || {}), ...poiLengths };
           }
         }
 
@@ -1708,10 +1726,12 @@ export class App extends Component {
       console.debug('Viewport reverse geocode failed, keeping current area.', e?.message);
     }
 
-    // Panel closed / another sync started / user picked a city while we waited.
+    // Sidebar or route panel closed, another sync started, or the user picked a
+    // city while we waited. About loads the city file on its own and must not
+    // accept this switch.
     if (
       requestId !== this._viewportAreaSyncId ||
-      !this.needsCityGeoJsonContext() ||
+      !this.shouldShowCityBoundary() ||
       this.state.area !== areaWhenStarted
     ) {
       return;
