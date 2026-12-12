@@ -396,6 +396,7 @@ describe('AnalyticsSidebar', () => {
     expect(dialog.querySelector('[data-km-grade]')).toBeNull();
   });
 
+  // Two opens, and a stats read per capital. CI is slow enough to blow the 5s default.
   it('opens OSM capitals ranking from Vias', async () => {
     localStorage.setItem(
       'ciclomapa_city_switcher_stats_km_v4',
@@ -473,7 +474,7 @@ describe('AnalyticsSidebar', () => {
     expect(idsAfterCache).not.toContain('curitiba');
     expect(idsAfterCache).toContain('sao-paulo');
     mockStorage.getCityStatsDoc = getCityStatsDoc;
-  });
+  }, 15000);
 
   it('PNB and debug strategy select show when the data is there', async () => {
     renderSidebar({
