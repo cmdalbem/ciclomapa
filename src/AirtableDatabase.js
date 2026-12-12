@@ -62,7 +62,8 @@ export function metricHistoryYears(rows) {
  * Cities that have a numeric value for `field`, highest first.
  * @param {Array<{ fields?: Record<string, unknown> }>|null|undefined} records
  * @param {string} field
- * @param {{ yearPrefix?: string }} [options]
+ * @param {{ yearPrefix?: string, preferLatestYear?: boolean }} [options] `preferLatestYear` ranks on
+ *   the newest `<yearPrefix>YYYY` value and only falls back to `field` when there's no history.
  * @returns {Array<{ cityName: string, slug: string, value: number, history?: Record<number, number> }>}
  */
 export function listCitiesWithMetric(records, field, options = {}) {
@@ -77,13 +78,17 @@ export function listCitiesWithMetric(records, field, options = {}) {
     if (!fields || typeof fields !== 'object') continue;
     const location = fields.location;
     if (!location || typeof location !== 'string') continue;
-    const value = numericField(fields, field);
+    const history = yearPrefix ? historyFromFields(fields, yearPrefix) : undefined;
+    const historyYears = history ? Object.keys(history).map(Number) : [];
+    const value =
+      options.preferLatestYear && historyYears.length > 0
+        ? history[Math.max(...historyYears)]
+        : numericField(fields, field);
     if (value === null) continue;
     const cityName = location.split(',')[0].trim();
     const slug = citySlugFromLocationLabel(cityName);
     if (!cityName || !slug) continue;
 
-    const history = yearPrefix ? historyFromFields(fields, yearPrefix) : undefined;
     const row = history ? { cityName, slug, value, history } : { cityName, slug, value };
 
     const existingIndex = indexBySlug.get(slug);
