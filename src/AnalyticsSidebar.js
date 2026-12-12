@@ -7,8 +7,8 @@ import './AnalyticsSidebar.css';
 import {
   PieChart,
   Pie,
-  LineChart,
-  Line,
+  AreaChart,
+  Area,
   XAxis,
   YAxis,
   ResponsiveContainer,
@@ -934,7 +934,7 @@ class AnalyticsSidebar extends Component {
                 <div>
                   <div className="w-full mt-3" style={{ height: 132, marginBottom: -12 }}>
                     <ResponsiveContainer width="100%" height="100%">
-                      <LineChart
+                      <AreaChart
                         data={pnbEvolutionData}
                         margin={{
                           right: 12,
@@ -953,8 +953,8 @@ class AnalyticsSidebar extends Component {
                         />
                         <YAxis
                           // domain={['dataMin', 'dataMax']}
-                          domain={[0, 50]}
-                          ticks={[10, 30, 50]}
+                          domain={[0, 60]}
+                          ticks={[20, 40, 60]}
                           interval={'preserveEnd'}
                           tick={{ fill: 'currentColor', opacity: 0.5, fontSize: 10 }}
                           axisLine={false}
@@ -967,14 +967,16 @@ class AnalyticsSidebar extends Component {
                           strokeWidth={0.5}
                         />
                         <RechartsTooltip {...pnbLineChartTooltipProps} />
-                        <Line
+                        <Area
                           type="monotone"
                           dataKey="value"
                           stroke={isDarkMode ? '#a8c957' : '#386641'}
                           strokeWidth={2}
+                          fill={isDarkMode ? '#a8c957' : '#386641'}
+                          fillOpacity={0.06}
                           dot={{ r: 1 }}
                         />
-                      </LineChart>
+                      </AreaChart>
                     </ResponsiveContainer>
                   </div>
                 </div>
@@ -1488,16 +1490,28 @@ function MetricSparkline({ values, min, max, color }) {
     >
       {segments.map((segment, index) =>
         segment.length > 1 ? (
-          <polyline
-            key={index}
-            fill="none"
-            stroke={color}
-            strokeWidth="1.5"
-            strokeLinejoin="round"
-            strokeLinecap="round"
-            vectorEffect="non-scaling-stroke"
-            points={segment.map((point) => point.join(',')).join(' ')}
-          />
+          <g key={index}>
+            <polygon
+              fill={color}
+              fillOpacity="0.04"
+              points={[
+                ...segment,
+                [segment[segment.length - 1][0], height],
+                [segment[0][0], height],
+              ]
+                .map((point) => point.join(','))
+                .join(' ')}
+            />
+            <polyline
+              fill="none"
+              stroke={color}
+              strokeWidth="1.5"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              vectorEffect="non-scaling-stroke"
+              points={segment.map((point) => point.join(',')).join(' ')}
+            />
+          </g>
         ) : null
       )}
     </svg>
@@ -1631,7 +1645,7 @@ const CitiesRankingModal = ({
         })
       : baseRows;
   const sortColumn = osmAsValue ? 'Exclusivas' : valueCols[valueCols.length - 1];
-  // PNB uses the sidebar chart's fixed 0–50. Km charts share the biggest
+  // PNB uses the sidebar chart's fixed 0–60. Km charts share the biggest
   // year-to-year swing in the table, centered on each city, so a +20 km
   // rise is the same height everywhere. A 0-to-max scale flattens them:
   // nobody moves more than a few dozen km next to São Paulo's ~750.
@@ -1806,7 +1820,7 @@ const CitiesRankingModal = ({
                         ? (Math.min(...historyNums) + Math.max(...historyNums)) / 2
                         : 0;
                       const sparkMin = sparklineSpan == null ? 0 : historyMid - sparklineSpan / 2;
-                      const sparkMax = sparklineSpan == null ? 50 : historyMid + sparklineSpan / 2;
+                      const sparkMax = sparklineSpan == null ? 60 : historyMid + sparklineSpan / 2;
                       const values = osmAsValue
                         ? OSM_RANKING_COLUMNS.map((col) => {
                             if (col.key === 'km') {
