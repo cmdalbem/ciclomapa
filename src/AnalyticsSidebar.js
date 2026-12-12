@@ -1029,17 +1029,17 @@ class AnalyticsSidebar extends Component {
         />
 
         {(this.props.loading || this.props.lastUpdate || this.props.downloadData) && (
-          <div className="mt-auto">
-            <div className="flex items-start gap-2 px-5 py-3">
-              <IconDatabase className="mt-0.5 h-4 w-4 flex-shrink-0 opacity-50" aria-hidden />
-              <p className="m-0 min-w-0 flex-1 text-xs leading-snug opacity-50">
-                {this.props.lastUpdate
-                  ? `Dados obtidos do OpenStreetMap há ${timeSince(this.props.lastUpdate)}.`
-                  : this.props.loading
-                    ? 'Carregando dados desta cidade...'
-                    : ''}
-              </p>
-              <div className="-my-2 -mr-2 flex flex-shrink-0 items-center">
+          <div className="group relative mt-auto">
+            <p className="m-0 px-5 py-3 text-xs leading-snug opacity-50">
+              <IconDatabase className="mr-1 inline-block h-3 w-3 align-[-0.15em]" aria-hidden />
+              {this.props.lastUpdate
+                ? `Dados obtidos do OSM há ${timeSince(this.props.lastUpdate)}.`
+                : this.props.loading
+                  ? 'Carregando dados desta cidade...'
+                  : ''}
+            </p>
+            {(this.props.loading || sourceMenuItems.length > 0) && (
+              <div className="absolute right-2 top-1.5 flex items-center">
                 {this.props.loading && (
                   <Button
                     type="text"
@@ -1065,14 +1065,14 @@ class AnalyticsSidebar extends Component {
                     <Button
                       type="text"
                       shape="circle"
-                      className="text-inherit opacity-60 hover:opacity-100"
+                      className="pointer-events-none text-inherit opacity-0 group-hover:pointer-events-auto group-hover:opacity-60 focus-visible:pointer-events-auto focus-visible:opacity-100"
                       icon={<IconMore />}
                       aria-label="Mais opções"
                     />
                   </Dropdown>
                 )}
               </div>
-            </div>
+            )}
             {this.props.loading && (
               <div className="loader-container h-1">
                 <div className="progress-materializecss">
