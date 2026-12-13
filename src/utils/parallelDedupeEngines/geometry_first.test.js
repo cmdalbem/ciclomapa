@@ -29,6 +29,22 @@ describe('geometry_first + pessimistic', () => {
     expect(lengthKm([a, b])).toBeCloseTo(1.1, 1);
   });
 
+  it('pairs a detailed one-way with a 2-point one-way running beside it', () => {
+    const longer = oneway('way/long', [
+      [0, 0],
+      [0, 0.0099],
+    ]);
+    const shorter = oneway(
+      'way/short',
+      Array.from({ length: 21 }, (_, i) => [0.000108, 0.00945 - i * 0.00045])
+    );
+    const shortFirst = lengthKm([shorter, longer]);
+    const longFirst = lengthKm([longer, shorter]);
+    expect(shortFirst).toBeCloseTo(longFirst, 5);
+    expect(shortFirst).toBeGreaterThan(0.8);
+    expect(shortFirst).toBeLessThan(1.4);
+  });
+
   it('counts the long way when a short stub pairs with it, in either order', () => {
     const stub = oneway('way/stub', [pt(0, 5), pt(22, 5)]);
     const long = oneway('way/long', [pt(623), pt(467), pt(311), pt(156), pt(0)]);
