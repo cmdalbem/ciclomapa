@@ -204,6 +204,8 @@ export function angleToEmojiDirection(angle) {
   return char;
 }
 
+const MIN_GROUP_SIDE_RATIO = 0.5;
+
 export function calculateLayersLengths(
   geoJson,
   layers,
@@ -307,6 +309,12 @@ export function calculateLayersLengths(
           street.totalLengthSideB += seg.properties['ciclomapa:segment_length'];
         }
       });
+      // When one side is much smaller it's usually a stub or a direction that's only
+      // partly mapped, and the bigger side is the real corridor. Pessimistic would keep
+      // the stub (22m out of a 600m pair), average would halve the 600m.
+      street.lopsided =
+        Math.min(street.totalLengthSideA, street.totalLengthSideB) <
+        MIN_GROUP_SIDE_RATIO * Math.max(street.totalLengthSideA, street.totalLengthSideB);
       street.forEach((seg) => {
         seg.properties['ciclomapa:dist_by_length_ratio'] = (
           seg.properties['ciclomapa:max_dist'] / street.totalLength
@@ -324,6 +332,9 @@ export function calculateLayersLengths(
           seg.properties['ciclomapa:bigger_side'] = 'b';
           seg.properties['ciclomapa:smaller_side'] = 'a';
         }
+        seg.properties['ciclomapa:pessimistic_side'] = street.lopsided
+          ? seg.properties['ciclomapa:bigger_side']
+          : seg.properties['ciclomapa:smaller_side'];
       });
     }
 
@@ -333,7 +344,7 @@ export function calculateLayersLengths(
         if (
           !seg.properties['ciclomapa:duplicate_candidate'] ||
           (strategy === 'pessimistic' &&
-            seg.properties['ciclomapa:side'] === seg.properties['ciclomapa:smaller_side']) ||
+            seg.properties['ciclomapa:side'] === seg.properties['ciclomapa:pessimistic_side']) ||
           (strategy === 'optimistic' &&
             seg.properties['ciclomapa:side'] === seg.properties['ciclomapa:bigger_side']) ||
           (strategy === 'random' && seg.properties['ciclomapa:side'] === 'a')
@@ -354,7 +365,9 @@ export function calculateLayersLengths(
       // Sum total length of duplicated streets
       for (let name in streetsByName) {
         const street = streetsByName[name];
-        lengths[l.id] += street.totalLength / 2;
+        lengths[l.id] += street.lopsided
+          ? Math.max(street.totalLengthSideA, street.totalLengthSideB)
+          : street.totalLength / 2;
         street.forEach((seg) => {
           seg.properties['ciclomapa:considered'] = 'true';
         });
