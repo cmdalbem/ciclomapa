@@ -1030,47 +1030,47 @@ class AnalyticsSidebar extends Component {
 
         {(this.props.loading || this.props.lastUpdate || this.props.downloadData) && (
           <div className="group relative mt-auto">
-            <p className="m-0 px-5 py-3 text-xs leading-snug opacity-50">
-              <IconDatabase className="mr-1 inline-block h-3 w-3 align-[-0.15em]" aria-hidden />
-              {this.props.lastUpdate
-                ? `Dados obtidos do OSM há ${timeSince(this.props.lastUpdate)}.`
-                : this.props.loading
-                  ? 'Carregando dados desta cidade...'
-                  : ''}
-            </p>
-            {(this.props.loading || sourceMenuItems.length > 0) && (
-              <div className="absolute right-2 top-1.5 flex items-center">
-                {this.props.loading && (
+            <div className="flex items-center gap-2 px-5 py-3">
+              <p className="m-0 min-w-0 flex-1 text-xs leading-snug opacity-50">
+                <IconDatabase className="mr-1 inline-block h-3 w-3 align-[-0.15em]" aria-hidden />
+                {this.props.lastUpdate
+                  ? `Dados obtidos do OSM há ${timeSince(this.props.lastUpdate)}.`
+                  : this.props.loading
+                    ? 'Carregando dados desta cidade...'
+                    : ''}
+              </p>
+              {this.props.loading && (
+                <Button
+                  type="text"
+                  size="small"
+                  className="h-auto flex-shrink-0 px-1 text-xs text-inherit opacity-70"
+                  onClick={this.props.cancelDataLoad}
+                >
+                  Cancelar
+                </Button>
+              )}
+            </div>
+            {!this.props.loading && sourceMenuItems.length > 0 && (
+              <div className="absolute right-2 top-1.5">
+                <Dropdown
+                  trigger={['click']}
+                  placement="topRight"
+                  menu={{
+                    items: sourceMenuItems,
+                    onClick: ({ key }) => {
+                      if (key === 'refresh') this.confirmForceUpdate();
+                      if (key === 'download') this.props.downloadData();
+                    },
+                  }}
+                >
                   <Button
                     type="text"
-                    size="small"
-                    className="h-auto px-1 text-xs text-inherit opacity-70"
-                    onClick={this.props.cancelDataLoad}
-                  >
-                    Cancelar
-                  </Button>
-                )}
-                {sourceMenuItems.length > 0 && (
-                  <Dropdown
-                    trigger={['click']}
-                    placement="topRight"
-                    menu={{
-                      items: sourceMenuItems,
-                      onClick: ({ key }) => {
-                        if (key === 'refresh') this.confirmForceUpdate();
-                        if (key === 'download') this.props.downloadData();
-                      },
-                    }}
-                  >
-                    <Button
-                      type="text"
-                      shape="circle"
-                      className="pointer-events-none text-inherit opacity-0 group-hover:pointer-events-auto group-hover:opacity-60 focus-visible:pointer-events-auto focus-visible:opacity-100"
-                      icon={<IconMore />}
-                      aria-label="Mais opções"
-                    />
-                  </Dropdown>
-                )}
+                    shape="circle"
+                    className="pointer-events-none text-inherit opacity-0 group-hover:pointer-events-auto group-hover:opacity-60 focus-visible:pointer-events-auto focus-visible:opacity-100"
+                    icon={<IconMore />}
+                    aria-label="Mais opções"
+                  />
+                </Dropdown>
               </div>
             )}
             {this.props.loading && (
