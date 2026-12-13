@@ -397,6 +397,18 @@ describe('OSMController.getData', () => {
     expect(signals).toHaveLength(OVERPASS_SERVERS.length);
     p.abort();
     signals.forEach((s) => expect(s.aborted).toBe(true));
+    await expect(p).rejects.toThrow('Request aborted');
+  });
+
+  it('settles with null geoJson when some servers abort and the rest fail', async () => {
+    const abortErr = new Error('aborted');
+    abortErr.name = 'AbortError';
+    fetch.mockImplementation((url) => {
+      if (url.startsWith(OVERPASS_SERVERS[0])) return Promise.reject(abortErr);
+      return Promise.reject(new Error('network down'));
+    });
+    await expect(OSMController.getData({ area: areaName })).resolves.toEqual({ geoJson: null });
+    expect(console.warn).toHaveBeenCalledTimes(1);
   });
 
   it('rejects with "Request aborted" if aborted before the area resolves', async () => {

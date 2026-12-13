@@ -549,6 +549,25 @@ describe('App updateData Overpass backfill', () => {
     expect(save).not.toHaveBeenCalled();
   });
 
+  it('stops loading when every Overpass server fails', async () => {
+    const app = mountApp().current;
+    const area = app.state.area;
+    act(() => {
+      app.setState({ loading: true, geoJson: null });
+    });
+    jest.spyOn(OSMController, 'getData').mockResolvedValue({ geoJson: null });
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    appNotification.error.mockClear();
+
+    await act(async () => {
+      await app.getDataFromOSM({ areaName: area });
+    });
+
+    expect(app.state.loading).toBe(false);
+    expect(app.state.geoJson).toBeNull();
+    expect(appNotification.error).toHaveBeenCalled();
+  });
+
   it('does a full Overpass refetch when the cache was built with a different query area', async () => {
     const app = mountApp().current;
     const area = Object.keys(AREA_ID_OVERRIDES)[0];
