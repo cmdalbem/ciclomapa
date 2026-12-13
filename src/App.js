@@ -1652,6 +1652,8 @@ export class App extends Component {
 
         // Saved features keep the `type` they got under older rules. Clear it so the
         // calculation below classifies them again.
+        const savedLengths =
+          data.lengths && typeof data.lengths === 'object' ? { ...data.lengths } : null;
         const classificationStale = data.classificationVersion !== CLASSIFICATION_RULES_VERSION;
         if (classificationStale && data.geoJson?.features) {
           data.geoJson.features.forEach((feature) => {
@@ -1673,6 +1675,10 @@ export class App extends Component {
           if (Object.keys(computedLengths).length > 0) {
             data.lengths = computedLengths;
             fullLengths = computedLengths;
+          } else if (savedLengths) {
+            // A phone skips way lengths, so this comes back empty. Keep the saved
+            // kilometres instead of publishing zeros to the About modal.
+            data.lengths = savedLengths;
           }
         }
         if (!fullLengths && data.geoJson?.features?.length) {
