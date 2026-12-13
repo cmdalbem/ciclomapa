@@ -37,6 +37,7 @@ import {
   DEFAULT_LNG,
   DEFAULT_ZOOM,
   OSM_DATA_MAX_AGE_DAYS,
+  CLASSIFICATION_RULES_VERSION,
   SAVE_TO_FIREBASE,
   DISABLE_DATA_HEALTY_TEST,
   IS_PROD,
@@ -1480,6 +1481,7 @@ export class App extends Component {
                 storageKey,
                 queryAreaId: AREA_ID_OVERRIDES[areaName],
                 invalidateLengths: dropRetainedLengths,
+                classificationVersion: CLASSIFICATION_RULES_VERSION,
               })
               .then(() => {
                 if (!IS_PROD) {
@@ -1626,9 +1628,19 @@ export class App extends Component {
         const needsFullRefetch = !isFresh || queryAreaMismatch;
         const needsBoundaryBackfill = isFresh && !queryAreaMismatch && shouldRefetchForBoundary;
 
+        // Saved features keep the `type` they got under older rules. Clear it so the
+        // calculation below classifies them again.
+        const classificationStale = data.classificationVersion !== CLASSIFICATION_RULES_VERSION;
+        if (classificationStale && data.geoJson?.features) {
+          data.geoJson.features.forEach((feature) => {
+            delete feature.properties.type;
+          });
+          data.lengths = null;
+        }
+
         // Way lengths are skipped on mobile, so a file with no saved lengths
         // comes back empty and would skip the POI recount below.
-        let fullCalcCoveredPois = false;
+        let fullLengths = null;
         if (!data.lengths || FORCE_RECALCULATE_LENGTHS_ALWAYS) {
           console.debug('Recalculating lengths...');
           const computedLengths = calculateLayersLengths(
@@ -1638,10 +1650,10 @@ export class App extends Component {
           );
           if (Object.keys(computedLengths).length > 0) {
             data.lengths = computedLengths;
-            fullCalcCoveredPois = true;
+            fullLengths = computedLengths;
           }
         }
-        if (!fullCalcCoveredPois && data.geoJson?.features?.length) {
+        if (!fullLengths && data.geoJson?.features?.length) {
           // Keep the saved via km. POI counts in that object are often 0 even
           // though the points are in the file, so count those from the GeoJSON.
           const poiLengths = calculateLayersLengths(
@@ -1653,6 +1665,25 @@ export class App extends Component {
           if (Object.keys(poiLengths).length > 0) {
             data.lengths = { ...(data.lengths || {}), ...poiLengths };
           }
+        }
+
+        // Only a full calculation is saved. POI-only counts would overwrite the stats doc.
+        if (classificationStale && fullLengths && SAVE_TO_FIREBASE) {
+          const storageKey = this.getStorageKeyForArea(area);
+          const storage = this.getStorage();
+          const loadedAt = new Date(data.updatedAt);
+          storage
+            .getStoredUpdatedAt(storageKey)
+            .then((storedAt) => {
+              if (storedAt && storedAt.getTime() !== loadedAt.getTime()) return;
+              return storage.save(area, data.geoJson, fullLengths, {
+                storageKey,
+                updatedAt: loadedAt,
+                queryAreaId: data.queryAreaId,
+                classificationVersion: CLASSIFICATION_RULES_VERSION,
+              });
+            })
+            .catch((e) => console.debug('Could not save reclassified city:', e));
         }
 
         this.setState({

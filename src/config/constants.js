@@ -8,6 +8,13 @@ export const CICLOMAPA_USER_AGENT =
 
 export const OSM_DATA_MAX_AGE_DAYS = 30;
 
+/**
+ * Bump when layer filters or computeTypologies change which layer a feature belongs to.
+ * Saved city data (cache and Firestore) is stored with this number. Anything saved under
+ * another number has its `type` values cleared and is classified again on load.
+ */
+export const CLASSIFICATION_RULES_VERSION = 1;
+
 export const LENGTH_CALCULATE_STRATEGIES = [
   'random', // Consider a random side each time
   'optimistic', // Consider always the side the longest

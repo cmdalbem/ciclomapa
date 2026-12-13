@@ -4,7 +4,11 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom';
 
 import App from './App.js';
 import OSMController from './OSMController.js';
-import { AREA_ID_OVERRIDES, PMTILES_FALLBACK_MISSING_LAYER_NAMES } from './config/constants.js';
+import {
+  AREA_ID_OVERRIDES,
+  CLASSIFICATION_RULES_VERSION,
+  PMTILES_FALLBACK_MISSING_LAYER_NAMES,
+} from './config/constants.js';
 import { guessPlaceFromViewport, reverseGeocodePlace } from './features/map/mapboxGeocoding.js';
 import { appNotification } from './antdNotification';
 import Analytics from './Analytics.js';
@@ -308,13 +312,64 @@ describe('App updateData Overpass backfill', () => {
     ],
   };
 
-  function mockCache(app, geoJson, updatedAt) {
+  function mockCache(app, geoJson, updatedAt, extra = {}) {
     jest.spyOn(app.getStorage(), 'load').mockResolvedValue({
       geoJson: JSON.parse(JSON.stringify(geoJson)),
       lengths: { ciclovia: 10 },
       updatedAt,
+      ...extra,
     });
   }
+
+  it('classifies cached features again when they were saved under older rules', async () => {
+    const app = mountApp().current;
+    const cycleway = {
+      type: 'Feature',
+      id: 'way/9',
+      properties: { highway: 'cycleway', segregated: 'no', type: 'Ciclovia' },
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [-47, -15],
+          [-47.1, -15.1],
+        ],
+      },
+    };
+    mockCache(app, { type: 'FeatureCollection', features: [cycleway] }, new Date());
+    jest.spyOn(app, 'getDataFromOSM').mockImplementation(() => {});
+    await act(async () => {
+      app.updateData();
+    });
+    await waitFor(() => {
+      expect(app.state.geoJson?.features?.[0]?.properties?.type).toBe('Calçada compartilhada');
+    });
+  });
+
+  it('keeps saved classifications when the cache is on the current rules', async () => {
+    const app = mountApp().current;
+    const cycleway = {
+      type: 'Feature',
+      id: 'way/9',
+      properties: { highway: 'cycleway', segregated: 'no', type: 'Ciclovia' },
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [-47, -15],
+          [-47.1, -15.1],
+        ],
+      },
+    };
+    mockCache(app, { type: 'FeatureCollection', features: [cycleway] }, new Date(), {
+      classificationVersion: CLASSIFICATION_RULES_VERSION,
+    });
+    jest.spyOn(app, 'getDataFromOSM').mockImplementation(() => {});
+    await act(async () => {
+      app.updateData();
+    });
+    await waitFor(() => {
+      expect(app.state.geoJson?.features?.[0]?.properties?.type).toBe('Ciclovia');
+    });
+  });
 
   it('fetches only the admin boundary when cached GeoJSON is fresh but has none', async () => {
     const app = mountApp().current;
