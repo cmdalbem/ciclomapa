@@ -265,6 +265,39 @@ describe('applyDualMappedCycleways', () => {
     expect(road.properties['ciclomapa:pair_kind']).toBe('dual_mapped');
   });
 
+  it('does not treat a crossing or a short stub as a second copy of the street', () => {
+    const avenue = feat(
+      'way/966029965',
+      { highway: 'secondary', 'cycleway:right': 'lane', name: 'Rua Carlos Vasconcelos' },
+      Array.from({ length: 12 }, (_, i) => [-38.52 + i * 0.001, -3.74])
+    );
+    const crossing = feat('way/1416704513', { highway: 'cycleway', cycleway: 'crossing' }, [
+      [-38.515, -3.74002],
+      [-38.51485, -3.74002],
+    ]);
+    const stub = feat('way/737131835', { highway: 'cycleway' }, [
+      [-38.518, -3.74005],
+      [-38.51815, -3.74005],
+    ]);
+    const fragment = feat(
+      'way/727343940',
+      { highway: 'primary', 'cycleway:right': 'lane', name: 'Avenida Alberto Craveiro' },
+      Array.from({ length: 3 }, (_, i) => [-38.51 + i * 0.0003, -3.73])
+    );
+    const longCycleway = feat(
+      'way/732220047',
+      { highway: 'cycleway', name: 'Avenida Alberto Craveiro' },
+      Array.from({ length: 14 }, (_, i) => [-38.51 + i * 0.0005, -3.73008])
+    );
+
+    applyDualMappedCycleways([avenue, crossing, stub, fragment, longCycleway]);
+
+    for (const seg of [avenue, crossing, stub, fragment, longCycleway]) {
+      expect(seg.properties['ciclomapa:pair_kind']).toBe('dual_mapped_previous');
+      expect(seg.properties['ciclomapa:duplicate_candidate']).toBeUndefined();
+    }
+  });
+
   it('does not pair a road on a bridge with the cycleway underneath', () => {
     const segments = parallelPair(
       'way/road',
