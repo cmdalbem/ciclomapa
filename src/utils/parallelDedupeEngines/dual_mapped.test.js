@@ -252,6 +252,31 @@ describe('applyDualMappedCycleways', () => {
     expect(road.properties['ciclomapa:paired']).toBeUndefined();
   });
 
+  it('finds a long 2-vertex cycleway next to a short road in its middle', () => {
+    const cycleway = feat('way/cw', { highway: 'cycleway' }, [
+      [-49.3, -25.49 + OFFSET],
+      [-49.26, -25.49 + OFFSET],
+    ]);
+    const road = feat('way/road', { highway: 'primary', 'cycleway:right': 'track' }, [
+      [-49.282, -25.49],
+      [-49.278, -25.49],
+    ]);
+    applyDualMappedCycleways([road, cycleway]);
+    expect(road.properties['ciclomapa:pair_kind']).toBe('dual_mapped');
+  });
+
+  it('does not pair a road on a bridge with the cycleway underneath', () => {
+    const segments = parallelPair(
+      'way/road',
+      'way/cw',
+      { 'cycleway:right': 'track', bridge: 'yes', layer: '1' },
+      -49.32,
+      -25.49
+    );
+    applyDualMappedCycleways(segments);
+    expect(segments[0].properties['ciclomapa:pair_kind']).toBeUndefined();
+  });
+
   it('leaves already-paired Fortaleza segments alone', () => {
     const [road, cycleway] = parallelPair(
       'way/road',
@@ -311,6 +336,32 @@ describe('calculateLayersLengths dual-maps across ciclovia and ciclofaixa', () =
     expect(cycleway.properties['ciclomapa:pair_kind']).toBe('dual_mapped');
     expect(road.properties['ciclomapa:duplicate_candidate']).toBe('true');
     expect(cycleway.properties['ciclomapa:duplicate_candidate']).toBeUndefined();
+  });
+
+  it('keeps both sides of an engine pair when a lane-tagged road sits between them', () => {
+    const name = 'Avenida X';
+    const east = feat(
+      'way/east',
+      { highway: 'cycleway', oneway: 'yes', name },
+      Array.from({ length: 4 }, (_, i) => [-49.26 + i * 0.001, -25.56])
+    );
+    const west = feat(
+      'way/west',
+      { highway: 'cycleway', oneway: 'yes', name },
+      Array.from({ length: 4 }, (_, i) => [-49.257 - i * 0.001, -25.56 + 0.0001])
+    );
+    const road = feat(
+      'way/road',
+      { highway: 'primary', 'cycleway:left': 'lane' },
+      Array.from({ length: 4 }, (_, i) => [-49.26 + i * 0.001, -25.56 + 0.00005])
+    );
+    const geoJson = { type: 'FeatureCollection', features: [east, west, road] };
+
+    const lengths = calculateLayersLengths(geoJson, countedLayers, 'pessimistic');
+
+    expect(road.properties['ciclomapa:pair_kind']).toBe('dual_mapped');
+    expect(lengths.ciclovia).toBeCloseTo(0.3, 1);
+    expect(lengths.ciclofaixa).toBe(0);
   });
 });
 
@@ -432,6 +483,37 @@ describe('applyOverlappingDedicatedCycleways', () => {
     expect(segments.every((s) => !s.properties['ciclomapa:pair_kind'])).toBe(true);
   });
 
+  it('drops the same overlays whatever order the ways come in', () => {
+    const line = (id, n, offset) =>
+      feat(
+        id,
+        { highway: 'cycleway' },
+        Array.from({ length: n }, (_, i) => [-47.83 + i * 0.001, -15.84 + offset])
+      );
+    const ways = [
+      ['way/a', 2, 0],
+      ['way/b', 3, OFFSET_30M],
+      ['way/c', 4, OFFSET_30M * 2],
+    ];
+    const dropped = (order) => {
+      const segments = order.map(([id, n, offset]) => line(id, n, offset));
+      applyOverlappingDedicatedCycleways(segments);
+      return segments
+        .filter((s) => s.properties['ciclomapa:duplicate_candidate'])
+        .map((s) => s.properties.id)
+        .sort();
+    };
+    expect(dropped(ways)).toEqual(['way/b']);
+    expect(dropped([...ways].reverse())).toEqual(['way/b']);
+  });
+
+  it('keeps a cycleway on a bridge over another one', () => {
+    const segments = parallelCycleways('way/ground', 'way/bridge', -47.83, -15.84, 16, 12, 0.00002);
+    segments[1].properties.bridge = 'yes';
+    applyOverlappingDedicatedCycleways(segments);
+    expect(segments.every((s) => !s.properties['ciclomapa:duplicate_candidate'])).toBe(true);
+  });
+
   it('leaves Fortaleza-paired one-ways alone', () => {
     const segments = parallelCycleways('way/a', 'way/b', -47.83, -15.84, 16, 10, OFFSET_30M);
     segments[1].properties['ciclomapa:duplicate_candidate'] = 'true';
@@ -530,6 +612,15 @@ describe('applyOppositeOnewayLanes', () => {
     const segments = [feat('way/a', laneProps, a), feat('way/b', { ...laneProps }, b)];
     applyOppositeOnewayLanes(segments);
     expect(segments.every((s) => s.properties['ciclomapa:paired'] !== 'true')).toBe(true);
+  });
+
+  it('does not pair opposite carriageways where bikes can ride both ways', () => {
+    const segments = oppositeLanePair('way/a', 'way/b', -47.85, -15.74, 10, 10, OFFSET_76M);
+    segments.forEach((s) => {
+      s.properties['oneway:bicycle'] = 'no';
+    });
+    applyOppositeOnewayLanes(segments);
+    expect(segments.every((s) => !s.properties['ciclomapa:duplicate_candidate'])).toBe(true);
   });
 
   it('does not pair opposite lanes with different street names', () => {

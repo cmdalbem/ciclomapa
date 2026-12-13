@@ -75,6 +75,52 @@ function cellKey(lng, lat) {
   return `${Math.floor(lng / GRID_SIZE_DEG)}:${Math.floor(lat / GRID_SIZE_DEG)}`;
 }
 
+// Index by densified samples, not raw vertices: a 2-vertex cycleway several km long
+// has no vertex anywhere near a short road sitting next to its middle.
+function cellKeysFor(points) {
+  const keys = new Set();
+  for (const p of points) keys.add(cellKey(p[0], p[1]));
+  return keys;
+}
+
+function indexByCell(bins, points, value) {
+  for (const key of cellKeysFor(points)) {
+    if (!bins.has(key)) bins.set(key, []);
+    bins.get(key).push(value);
+  }
+}
+
+function candidatesNear(bins, points) {
+  const out = new Set();
+  const seen = new Set();
+  for (const key of cellKeysFor(points)) {
+    const [x, y] = key.split(':').map(Number);
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const k = `${x + dx}:${y + dy}`;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        const bucket = bins.get(k);
+        if (bucket) for (const v of bucket) out.add(v);
+      }
+    }
+  }
+  return out;
+}
+
+// bridge=yes with no layer tag is still above ground.
+function verticalLevel(props) {
+  const layer = parseInt(props?.layer, 10);
+  if (Number.isFinite(layer)) return layer;
+  if (props?.bridge && props.bridge !== 'no') return 1;
+  if (props?.tunnel && props.tunnel !== 'no') return -1;
+  return 0;
+}
+
+function sameLevel(a, b) {
+  return verticalLevel(a.properties) === verticalLevel(b.properties);
+}
+
 function averageBearing(coords) {
   let x = 0;
   let y = 0;
@@ -171,16 +217,7 @@ export function applyDualMappedCycleways(segments) {
     const coords = segments[cycleways[ci]].geometry.coordinates;
     samplesByCycleway[ci] = densifyCoords(coords, DENSIFY_STEP_KM, MAX_CYCLEWAY_SAMPLES);
     bearingByCycleway[ci] = averageBearing(coords);
-    for (const p of coords) {
-      const key = cellKey(p[0], p[1]);
-      if (!bins.has(key)) bins.set(key, []);
-      bins.get(key).push(ci);
-    }
-  }
-
-  const neighborOffsets = [];
-  for (let dx = -1; dx <= 1; dx++) {
-    for (let dy = -1; dy <= 1; dy++) neighborOffsets.push([dx, dy]);
+    indexByCell(bins, samplesByCycleway[ci], ci);
   }
 
   for (const roadIdx of roads) {
@@ -190,19 +227,9 @@ export function applyDualMappedCycleways(segments) {
     const roadSamples = densifyCoords(coords, DENSIFY_STEP_KM, MAX_ROAD_SAMPLES);
     const roadBearing = averageBearing(coords);
 
-    const candidateSet = new Set();
-    for (const p of coords) {
-      const x = Math.floor(p[0] / GRID_SIZE_DEG);
-      const y = Math.floor(p[1] / GRID_SIZE_DEG);
-      for (const [dx, dy] of neighborOffsets) {
-        const bucket = bins.get(`${x + dx}:${y + dy}`);
-        if (!bucket) continue;
-        for (const ci of bucket) candidateSet.add(ci);
-      }
-    }
-
     const matches = [];
-    for (const ci of candidateSet) {
+    for (const ci of candidatesNear(bins, roadSamples)) {
+      if (!sameLevel(road, segments[cycleways[ci]])) continue;
       const delta = bearingDelta(roadBearing, bearingByCycleway[ci]);
       if (!isParallelEnough(delta)) continue;
       const cwSamples = samplesByCycleway[ci];
@@ -225,6 +252,9 @@ export function applyDualMappedCycleways(segments) {
 
     for (const ci of matches) {
       const cycleway = segments[cycleways[ci]];
+      // Already in an engine A/B group: it still proves the road is a duplicate,
+      // but overwriting its side would empty one side of that group.
+      if (alreadyPaired(cycleway)) continue;
       cycleway.properties['ciclomapa:paired'] = 'dual';
       cycleway.properties['ciclomapa:side'] = 'a';
       cycleway.properties['ciclomapa:pair_kind'] = 'dual_mapped';
@@ -274,48 +304,25 @@ export function applyOverlappingDedicatedCycleways(segments) {
     samples[i] = densifyCoords(coords, DENSIFY_STEP_KM, MAX_CYCLEWAY_SAMPLES);
     bearings[i] = averageBearing(coords);
     lengths[i] = segmentLengthKm(segments[idxs[i]], samples[i]);
-    for (const p of coords) {
-      const key = cellKey(p[0], p[1]);
-      if (!bins.has(key)) bins.set(key, []);
-      bins.get(key).push(i);
-    }
+    indexByCell(bins, samples[i], i);
   }
 
-  const neighborOffsets = [];
-  for (let dx = -1; dx <= 1; dx++) {
-    for (let dy = -1; dy <= 1; dy++) neighborOffsets.push([dx, dy]);
-  }
+  const { order, rank } = rankLongestFirst(lengths);
+  for (const longI of order) {
+    const longer = segments[idxs[longI]];
+    if (alreadyPaired(longer)) continue;
 
-  for (let i = 0; i < idxs.length; i++) {
-    if (alreadyPaired(segments[idxs[i]])) continue;
-
-    const candidateSet = new Set();
-    for (const p of segments[idxs[i]].geometry.coordinates) {
-      const x = Math.floor(p[0] / GRID_SIZE_DEG);
-      const y = Math.floor(p[1] / GRID_SIZE_DEG);
-      for (const [dx, dy] of neighborOffsets) {
-        const bucket = bins.get(`${x + dx}:${y + dy}`);
-        if (!bucket) continue;
-        for (const j of bucket) {
-          if (j !== i) candidateSet.add(j);
-        }
-      }
-    }
-
-    for (const j of candidateSet) {
-      if (alreadyPaired(segments[idxs[j]])) continue;
-      if (!isParallelEnough(bearingDelta(bearings[i], bearings[j]))) continue;
-
-      const iIsShorter = lengths[i] <= lengths[j];
-      const shortI = iIsShorter ? i : j;
-      const longI = iIsShorter ? j : i;
+    for (const shortI of candidatesNear(bins, samples[longI])) {
+      if (rank[shortI] <= rank[longI]) continue;
+      const shorter = segments[idxs[shortI]];
+      if (alreadyPaired(shorter)) continue;
       if (lengths[shortI] < OVERLAP_MIN_SHORTER_KM) continue;
+      if (!sameLevel(shorter, longer)) continue;
+      if (!isParallelEnough(bearingDelta(bearings[shortI], bearings[longI]))) continue;
 
       const stats = coverageNear(samples[shortI], samples[longI], OVERLAP_MAX_DIST_KM);
       if (!overlapCloseEnough(stats)) continue;
 
-      const shorter = segments[idxs[shortI]];
-      const longer = segments[idxs[longI]];
       shorter.properties['ciclomapa:paired'] = 'overlap';
       shorter.properties['ciclomapa:duplicate_candidate'] = 'true';
       shorter.properties['ciclomapa:side'] = 'b';
@@ -325,10 +332,20 @@ export function applyOverlappingDedicatedCycleways(segments) {
       longer.properties['ciclomapa:side'] = 'a';
       longer.properties['ciclomapa:pair_kind'] = 'overlapping_cycleway';
       longer.properties['ciclomapa:match_confidence_bucket'] = 'high';
-      // Long way can still match other short overlays; a short way is done.
-      if (shortI === i) break;
     }
   }
+}
+
+// Longest first, so a way only gets dropped against one that is kept. Going in
+// feature order, A could be dropped against B and then B against C, and the
+// total would change with the order of the ways in the file.
+function rankLongestFirst(lengths) {
+  const order = lengths.map((_, i) => i).sort((a, b) => lengths[b] - lengths[a] || a - b);
+  const rank = new Array(lengths.length);
+  order.forEach((i, r) => {
+    rank[i] = r;
+  });
+  return { order, rank };
 }
 
 // Opposite one-way roads with cycleway=lane/track. Fortaleza engines miss Brasília
@@ -342,7 +359,9 @@ function isOnewayCyclelaneRoad(seg) {
   const highway = seg?.properties?.highway;
   if (!highway) return false;
   if (!tagHasOnStreetCycleway(seg.properties)) return false;
-  return seg.properties.oneway === 'yes' || seg.properties['oneway:bicycle'] === 'yes';
+  const onewayBicycle = seg.properties['oneway:bicycle'];
+  if (onewayBicycle) return onewayBicycle === 'yes';
+  return seg.properties.oneway === 'yes';
 }
 
 function namesConflict(a, b) {
@@ -389,49 +408,26 @@ export function applyOppositeOnewayLanes(segments) {
     samples[i] = densifyCoords(coords, DENSIFY_STEP_KM, MAX_CYCLEWAY_SAMPLES);
     bearings[i] = averageBearing(coords);
     lengths[i] = segmentLengthKm(segments[idxs[i]], samples[i]);
-    for (const p of coords) {
-      const key = cellKey(p[0], p[1]);
-      if (!bins.has(key)) bins.set(key, []);
-      bins.get(key).push(i);
-    }
+    indexByCell(bins, samples[i], i);
   }
 
-  const neighborOffsets = [];
-  for (let dx = -1; dx <= 1; dx++) {
-    for (let dy = -1; dy <= 1; dy++) neighborOffsets.push([dx, dy]);
-  }
+  const { order, rank } = rankLongestFirst(lengths);
+  for (const longI of order) {
+    const longer = segments[idxs[longI]];
+    if (alreadyPaired(longer)) continue;
 
-  for (let i = 0; i < idxs.length; i++) {
-    if (alreadyPaired(segments[idxs[i]])) continue;
-
-    const candidateSet = new Set();
-    for (const p of segments[idxs[i]].geometry.coordinates) {
-      const x = Math.floor(p[0] / GRID_SIZE_DEG);
-      const y = Math.floor(p[1] / GRID_SIZE_DEG);
-      for (const [dx, dy] of neighborOffsets) {
-        const bucket = bins.get(`${x + dx}:${y + dy}`);
-        if (!bucket) continue;
-        for (const j of bucket) {
-          if (j !== i) candidateSet.add(j);
-        }
-      }
-    }
-
-    for (const j of candidateSet) {
-      if (alreadyPaired(segments[idxs[j]])) continue;
-      if (namesConflict(segments[idxs[i]], segments[idxs[j]])) continue;
-      if (!isAntiParallel(bearingDelta(bearings[i], bearings[j]))) continue;
-
-      const iIsShorter = lengths[i] <= lengths[j];
-      const shortI = iIsShorter ? i : j;
-      const longI = iIsShorter ? j : i;
+    for (const shortI of candidatesNear(bins, samples[longI])) {
+      if (rank[shortI] <= rank[longI]) continue;
+      const shorter = segments[idxs[shortI]];
+      if (alreadyPaired(shorter)) continue;
       if (lengths[shortI] < OVERLAP_MIN_SHORTER_KM) continue;
+      if (namesConflict(shorter, longer)) continue;
+      if (!sameLevel(shorter, longer)) continue;
+      if (!isAntiParallel(bearingDelta(bearings[shortI], bearings[longI]))) continue;
 
       const stats = coverageNear(samples[shortI], samples[longI], ONEWAY_LANE_MAX_DIST_KM);
       if (!onewayLaneCloseEnough(stats)) continue;
 
-      const shorter = segments[idxs[shortI]];
-      const longer = segments[idxs[longI]];
       // paired=true so these show on Lado A/B with Fortaleza opposite one-ways.
       shorter.properties['ciclomapa:paired'] = 'true';
       shorter.properties['ciclomapa:duplicate_candidate'] = 'true';
@@ -440,7 +436,6 @@ export function applyOppositeOnewayLanes(segments) {
       longer.properties['ciclomapa:paired'] = 'true';
       longer.properties['ciclomapa:side'] = 'a';
       longer.properties['ciclomapa:match_confidence_bucket'] = 'high';
-      if (shortI === i) break;
     }
   }
 }
