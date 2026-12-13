@@ -267,13 +267,22 @@ class OSMController {
 
   static getData(constraints) {
     let isAborted = false;
+    let settled = false;
     const serverControllers = [];
+    let settle = () => {};
 
     const promise = new Promise((resolve, reject) => {
+      settle = (kind, value) => {
+        if (settled) return;
+        settled = true;
+        if (kind === 'resolve') resolve(value);
+        else reject(value);
+      };
+
       this.getAreaId(constraints.area)
         .then((areaId) => {
           if (isAborted) {
-            reject(new Error('Request aborted'));
+            settle('reject', new Error('Request aborted'));
             return;
           }
 
@@ -290,6 +299,20 @@ class OSMController {
 
           let pending = OVERPASS_SERVERS.length;
           let resolved = false;
+
+          const finishAttempt = ({ empty } = {}) => {
+            if (isAborted || settled || resolved) return;
+            pending -= 1;
+            if (pending > 0) return;
+            if (!empty) {
+              console.warn(
+                `All Overpass servers failed or returned empty for "${constraints.area}"`
+              );
+            } else {
+              console.debug('All Overpass servers returned empty.');
+            }
+            settle('resolve', { geoJson: null });
+          };
 
           OVERPASS_SERVERS.forEach((server, i) => {
             const endpoint = server + '?data=' + encodedQuery;
@@ -313,7 +336,7 @@ class OSMController {
                 return response.json();
               })
               .then((data) => {
-                if (isAborted || resolved) {
+                if (isAborted || settled || resolved) {
                   return;
                 }
 
@@ -336,54 +359,43 @@ class OSMController {
 
                   console.debug('converted to geoJSON: ', geoJson);
 
-                  resolve({
+                  settle('resolve', {
                     geoJson: geoJson,
                   });
                 } else {
                   console.debug(`[SERVER #${i}] Empty result`);
-                  pending -= 1;
-                  if (pending === 0 && !resolved) {
-                    console.debug(
-                      `[SERVER #${i}] I was the last one, so probably the result is empty.`
-                    );
-                    resolve({
-                      geoJson: null,
-                    });
-                  }
+                  finishAttempt({ empty: true });
                 }
               })
               .catch((e) => {
-                if (e.name === 'AbortError' || isAborted || resolved) {
+                if (isAborted || settled || resolved) {
                   return;
                 }
-                // Per-server busy/timeouts are expected while we race fallbacks.
-                // Don't console.error or Sentry (captureConsole) treats them as app errors.
-                console.debug(`[SERVER #${i}] ${e.message || e}`);
-                pending -= 1;
-                if (pending === 0 && !resolved) {
-                  console.warn(
-                    `All Overpass servers failed or returned empty for "${constraints.area}"`
-                  );
-                  resolve({
-                    geoJson: null,
-                  });
+                // Per-server busy/timeouts (and stray AbortErrors) are expected while
+                // we race fallbacks. Don't console.error: Sentry captureConsole
+                // treats those as app errors.
+                if (e.name !== 'AbortError') {
+                  console.debug(`[SERVER #${i}] ${e.message || e}`);
                 }
+                finishAttempt();
               });
           });
         })
         .catch((e) => {
-          if (!isAborted) {
-            console.error(e);
-            reject(e);
+          if (isAborted) {
+            settle('reject', new Error('Request aborted'));
+            return;
           }
+          console.error(e);
+          settle('reject', e);
         });
     });
 
-    // Add abort method to the promise
     promise.abort = () => {
       console.debug('OSM request aborted');
       isAborted = true;
-      serverControllers.forEach((controller) => controller.abort());
+      serverControllers.forEach((controller) => controller?.abort());
+      settle('reject', new Error('Request aborted'));
     };
 
     return promise;

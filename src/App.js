@@ -1368,23 +1368,29 @@ export class App extends Component {
     this.currentOSMRequest = request;
     return request
       .then((newData) => {
-        finishDataLoad('geojson-osm', {
-          token: osmLoadToken,
-          meta: { area: areaName, features: newData.geoJson?.features?.length ?? 0 },
-        });
-
-        if (this.currentOSMRequest === request) {
-          this.currentOSMRequest = null;
-        }
-
         // User already switched city while this was in flight (we abort on city change,
         // but be defensive): don't let the old city's data land on the new one.
         if (areaName !== this.state.area) {
           console.debug(`Ignoring OSM result for ${areaName}, current area is ${this.state.area}`);
+          if (this.currentOSMRequest === request) {
+            this.currentOSMRequest = null;
+          }
+          finishDataLoad('geojson-osm', {
+            token: osmLoadToken,
+            status: 'aborted',
+            meta: { area: areaName },
+          });
           return;
         }
 
         if (boundaryOnly) {
+          if (this.currentOSMRequest === request) {
+            this.currentOSMRequest = null;
+          }
+          finishDataLoad('geojson-osm', {
+            token: osmLoadToken,
+            meta: { area: areaName, features: newData?.geoJson?.features?.length ?? 0 },
+          });
           const existing = this.state.geoJson;
           if (!existing?.features) {
             this.setState({ loading: false });
@@ -1439,6 +1445,13 @@ export class App extends Component {
               });
           }
           return;
+        }
+
+        // All Overpass mirrors failed or came back empty. OSMController resolves
+        // `{ geoJson: null }` instead of rejecting (avoids Sentry noise), so this
+        // is the actual load-failed path for the spinner / debug overlay.
+        if (!newData?.geoJson) {
+          throw new Error(`Overpass returned no data for "${areaName}"`);
         }
 
         this.geoJsonDiff(this.state.geoJson, newData.geoJson);
@@ -1515,12 +1528,21 @@ export class App extends Component {
           if (this._geoJsonLoadingArea === areaName) {
             this._geoJsonLoadingArea = null;
           }
+          if (this.currentOSMRequest === request) {
+            this.currentOSMRequest = null;
+          }
+          finishDataLoad('geojson-osm', {
+            token: osmLoadToken,
+            meta: { area: areaName, features: newData.geoJson?.features?.length ?? 0 },
+          });
 
           appNotification.destroy();
         }
       })
       .catch((e) => {
-        console.error(e);
+        if (e.message !== 'Request aborted') {
+          console.error(e);
+        }
 
         if (this._geoJsonLoadingArea === areaName) {
           this._geoJsonLoadingArea = null;
