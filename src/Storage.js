@@ -274,6 +274,9 @@ class Storage {
       updatedAt: now,
     };
     if (options.queryAreaId != null) localRecord.queryAreaId = options.queryAreaId;
+    if (options.classificationVersion != null) {
+      localRecord.classificationVersion = options.classificationVersion;
+    }
     set(storageKey, localRecord);
 
     try {
@@ -297,6 +300,7 @@ class Storage {
         {
           updatedAt: now,
           queryAreaId: options.queryAreaId,
+          classificationVersion: options.classificationVersion,
         }
       );
       console.debug(`[Firebase] GeoJSON ${name} saved successfully using new format.`);
@@ -373,6 +377,9 @@ class Storage {
       format: 'chunked_v1',
     };
     if (persist.queryAreaId != null) metadata.queryAreaId = persist.queryAreaId;
+    if (persist.classificationVersion != null) {
+      metadata.classificationVersion = persist.classificationVersion;
+    }
 
     // Save metadata first
     await this.db.collection(DEFAULT_CITIES_COLLECTION).doc(`${slug}_metadata`).set(metadata);
@@ -478,6 +485,7 @@ class Storage {
         updatedAt: metadata.updatedAt.toDate(),
         lengths: metadata.lengths,
         queryAreaId: metadata.queryAreaId,
+        classificationVersion: metadata.classificationVersion,
       };
     } catch (error) {
       console.debug(`[Storage] New format load failed for ${slug}:`, error);
