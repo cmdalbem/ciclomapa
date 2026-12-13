@@ -16,11 +16,6 @@ import {
   resolveParallelDedupeEngineId,
 } from './utils/parallelDedupeEngines/engineTypes.js';
 
-import {
-  DEFAULT_PARALLEL_DEDUPE_ENGINE,
-  resolveParallelDedupeEngineId,
-} from './utils/parallelDedupeEngines/engineTypes.js';
-
 jest.mock('./config/constants.js', () => ({
   ...jest.requireActual('./config/constants.js'),
   IS_MOBILE: true,
@@ -153,7 +148,7 @@ function featureWith(properties) {
     features: [
       {
         type: 'Feature',
-        properties,
+        properties: { ...properties },
         geometry: {
           type: 'LineString',
           coordinates: [
@@ -193,14 +188,14 @@ describe('computeTypologies shared cycleways', () => {
     expect(split.features[0].properties.type).toBe('Ciclovia');
   });
 
-  it('reclassifies a feature that already has a CicloMapa type', () => {
+  it('leaves a feature that already has a CicloMapa type alone', () => {
     const data = featureWith({
       highway: 'cycleway',
       segregated: 'no',
       type: 'Ciclovia',
     });
     computeTypologies(data, typologyLayers);
-    expect(data.features[0].properties.type).toBe('Calçada compartilhada');
+    expect(data.features[0].properties.type).toBe('Ciclovia');
   });
 });
 

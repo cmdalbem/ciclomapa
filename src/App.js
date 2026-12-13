@@ -97,17 +97,6 @@ function approxDistanceKm(lat1, lng1, lat2, lng2) {
   return Math.hypot(dLat, dLng) * 111.32;
 }
 
-// URL `lat`/`lng` farther than this from the slug city's catalog center is treated
-// as leftover from a previous city (picker switched the slug but not the camera).
-const CITY_SLUG_VIEWPORT_MAX_KM = 80;
-
-function approxDistanceKm(lat1, lng1, lat2, lng2) {
-  const midLatRad = ((lat1 + lat2) / 2) * (Math.PI / 180);
-  const dLat = lat1 - lat2;
-  const dLng = (lng1 - lng2) * Math.cos(midLatRad);
-  return Math.hypot(dLat, dLng) * 111.32;
-}
-
 /** Comparison dialogs that can be opened from the URL (`?comparativo=`). */
 const RANKING_URL_KEYS = ['pnb', 'prefeitura', 'osm'];
 
