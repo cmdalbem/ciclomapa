@@ -175,13 +175,37 @@ function computeEndpointDistanceKm(coordsA, coordsB) {
   return Math.min(dSame, dOpp);
 }
 
-function getGridCellKey(coords) {
-  const mid = coords[Math.floor(coords.length / 2)];
-  const lng = mid[0];
-  const lat = mid[1];
-  const x = Math.floor(lng / GRID_SIZE_DEG);
-  const y = Math.floor(lat / GRID_SIZE_DEG);
-  return `${x}:${y}`;
+function cellKeyOf(p) {
+  return `${Math.floor(p[0] / GRID_SIZE_DEG)}:${Math.floor(p[1] / GRID_SIZE_DEG)}`;
+}
+
+// Every cell the way passes through. One key from the middle vertex lands on
+// opposite ends for two 2-point ways drawn in opposite directions, so they
+// never got compared.
+function getGridCellKeys(coords) {
+  const keys = new Set();
+  const step = GRID_SIZE_DEG / 2;
+  for (let i = 0; i < coords.length; i++) {
+    const a = coords[i];
+    keys.add(cellKeyOf(a));
+    const b = coords[i + 1];
+    if (!b) break;
+    const n = Math.ceil(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])) / step);
+    for (let k = 1; k < n; k++) {
+      const t = k / n;
+      keys.add(cellKeyOf([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]));
+    }
+  }
+  return keys;
+}
+
+function segmentLengthKm(seg) {
+  const tagged = Number(seg.properties?.['ciclomapa:segment_length']);
+  if (Number.isFinite(tagged) && tagged > 0) return tagged;
+  const coords = seg.geometry.coordinates;
+  let sum = 0;
+  for (let i = 0; i < coords.length - 1; i++) sum += turfDistance(coords[i], coords[i + 1]);
+  return sum;
 }
 
 function buildEdges(segments) {
@@ -189,15 +213,17 @@ function buildEdges(segments) {
   const edges = new Map(); // i -> Set(j)
 
   const bins = new Map(); // cellKey -> number[]
-  const cellKeys = new Array(n);
+  const cellKeysByIndex = new Array(n);
   for (let i = 0; i < n; i++) {
-    const coords = segments[i].geometry.coordinates;
-    const key = getGridCellKey(coords);
-    cellKeys[i] = key;
-    if (!bins.has(key)) bins.set(key, []);
-    bins.get(key).push(i);
+    const keys = getGridCellKeys(segments[i].geometry.coordinates);
+    cellKeysByIndex[i] = keys;
+    for (const key of keys) {
+      if (!bins.has(key)) bins.set(key, []);
+      bins.get(key).push(i);
+    }
   }
 
+  const lengthByIndex = segments.map((s) => segmentLengthKm(s));
   const coordsByIndex = segments.map((s) => s.geometry.coordinates);
   const avgAngleByIndex = segments.map((s) => computeAvgAngleFromCoords(s.geometry.coordinates));
   const sampleCoordsByIndex = coordsByIndex.map((coords) =>
@@ -224,17 +250,19 @@ function buildEdges(segments) {
   };
 
   for (let i = 0; i < n; i++) {
-    const neighborKeys = neighborsOf(cellKeys[i]);
-    const candidates = [];
+    const neighborKeys = new Set();
+    for (const key of cellKeysByIndex[i]) {
+      for (const nk of neighborsOf(key)) neighborKeys.add(nk);
+    }
+    const candidates = new Set();
     for (const nk of neighborKeys) {
-      if (bins.has(nk)) candidates.push(...bins.get(nk));
+      const bucket = bins.get(nk);
+      if (bucket) for (const j of bucket) candidates.add(j);
     }
 
     for (const j of candidates) {
       if (j <= i) continue;
-      const coordsI = sampleCoordsByIndex[i];
-      const coordsJ = sampleCoordsByIndex[j];
-      if (coordsI.length < 2 || coordsJ.length < 2) continue;
+      if (sampleCoordsByIndex[i].length < 2 || sampleCoordsByIndex[j].length < 2) continue;
 
       if (oppositeLaneByIndex[i] || oppositeLaneByIndex[j]) continue;
 
@@ -245,10 +273,16 @@ function buildEdges(segments) {
       // as an opposite-side paired street.
       if (nameI && nameJ && nameI !== nameJ) continue;
 
-      const avgMinDistKm = computeAvgMinPointDistanceKm(coordsI, coordsJ);
+      // Both distances are one-directional. Always measure from the shorter way
+      // onto the longer one, so swapping two features can't flip the result.
+      const [from, to] = lengthByIndex[i] <= lengthByIndex[j] ? [i, j] : [j, i];
+      const coordsFrom = sampleCoordsByIndex[from];
+      const coordsTo = sampleCoordsByIndex[to];
+
+      const avgMinDistKm = computeAvgMinPointDistanceKm(coordsFrom, coordsTo);
       if (avgMinDistKm > MAX_PARALLEL_DIST_KM * 2) continue;
 
-      const endpointDistKm = computeEndpointDistanceKm(coordsI, coordsJ);
+      const endpointDistKm = computeEndpointDistanceKm(coordsFrom, coordsTo);
       // Endpoint alignment in OSM can be inconsistent for opposite-side pairs.
       // Use endpoint distance as a soft signal (via endpointScore) rather than
       // a strict "hard reject" at ~2x MAX_ENDPOINT_DIST_KM.
