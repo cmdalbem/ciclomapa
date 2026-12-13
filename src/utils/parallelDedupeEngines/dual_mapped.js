@@ -241,24 +241,35 @@ export function applyDualMappedCycleways(segments) {
       if (!sameLevel(road, segments[cycleways[ci]])) continue;
       const delta = bearingDelta(roadBearing, bearingByCycleway[ci]);
       if (!isParallelEnough(delta)) continue;
-      const cycleway = segments[cycleways[ci]];
       const cwSamples = samplesByCycleway[ci];
-      const roadOnCw = coverageNear(roadSamples, cwSamples);
-      const cwOnRoad = coverageNear(cwSamples, roadSamples);
       // The old check: either way is almost entirely inside the 25m shadow.
       // Kept so the mapper can still show the pairs that rule used to mark.
-      const loose = isCloseEnough(roadOnCw) || isCloseEnough(cwOnRoad);
-      if (!loose) continue;
-      looseMatches.push(ci);
+      const loose =
+        isCloseEnough(coverageNear(roadSamples, cwSamples)) ||
+        isCloseEnough(coverageNear(cwSamples, roadSamples));
+      if (loose) looseMatches.push(ci);
+    }
+
+    // One facility can be several short ways end to end. Judge connected pieces
+    // together, so a 360m lane beside six 60m cycleways counts, while a lone 15m
+    // stub still does not.
+    const pieces = looseMatches.filter((ci) => !isCrossingOrIsland(segments[cycleways[ci]]));
+    for (const group of connectedCyclewayGroups(pieces, cycleways, segments)) {
+      const groupSamples = group.flatMap((ci) => samplesByCycleway[ci]);
+      const groupLen = group.reduce(
+        (sum, ci) => sum + segmentLengthKm(segments[cycleways[ci]], samplesByCycleway[ci]),
+        0
+      );
       const roadLen = segmentLengthKm(road, roadSamples);
-      const cwLen = segmentLengthKm(cycleway, cwSamples);
+      const roadOnGroup = coverageNear(roadSamples, groupSamples);
+      const groupOnRoad = coverageNear(groupSamples, roadSamples);
       // Judge the shorter way against the longer one. A 15m stub is 100%
       // covered by the avenue next to it; that is not a second mapping.
-      const shorterOnLonger = roadLen <= cwLen ? roadOnCw : cwOnRoad;
-      const overlapKm = shorterOnLonger.cover * Math.min(roadLen, cwLen);
-      if (isCrossingOrIsland(cycleway)) continue;
-      if (!isCloseEnough(shorterOnLonger) || overlapKm < MIN_DUAL_OVERLAP_KM) continue;
-      strictMatches.push(ci);
+      const shorterOnLonger = roadLen <= groupLen ? roadOnGroup : groupOnRoad;
+      const overlapKm = shorterOnLonger.cover * Math.min(roadLen, groupLen);
+      if (isCloseEnough(shorterOnLonger) && overlapKm >= MIN_DUAL_OVERLAP_KM) {
+        strictMatches.push(...group);
+      }
     }
 
     if (strictMatches.length > 0) {
@@ -289,6 +300,38 @@ export function applyDualMappedCycleways(segments) {
       if (strictMatches.length === 0) markPreviousDual(road);
     }
   }
+}
+
+// Pieces of one facility meet end to end. Two pieces are linked when an endpoint
+// of one is within the shadow distance of an endpoint of the other.
+function connectedCyclewayGroups(indexes, cycleways, segments) {
+  const ends = new Map(
+    indexes.map((ci) => {
+      const c = segments[cycleways[ci]].geometry.coordinates;
+      return [ci, [c[0], c[c.length - 1]]];
+    })
+  );
+  const parent = new Map(indexes.map((ci) => [ci, ci]));
+  const find = (x) => {
+    let root = x;
+    while (parent.get(root) !== root) root = parent.get(root);
+    return root;
+  };
+  for (let a = 0; a < indexes.length; a++) {
+    for (let b = a + 1; b < indexes.length; b++) {
+      const touch = ends
+        .get(indexes[a])
+        .some((p) => ends.get(indexes[b]).some((q) => turfDistance(p, q) <= MAX_SHADOW_DIST_KM));
+      if (touch) parent.set(find(indexes[a]), find(indexes[b]));
+    }
+  }
+  const groups = new Map();
+  for (const ci of indexes) {
+    const root = find(ci);
+    if (!groups.has(root)) groups.set(root, []);
+    groups.get(root).push(ci);
+  }
+  return [...groups.values()];
 }
 
 function markPreviousDual(seg) {

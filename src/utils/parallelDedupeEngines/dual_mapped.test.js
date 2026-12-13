@@ -298,6 +298,45 @@ describe('applyDualMappedCycleways', () => {
     }
   });
 
+  it('pairs a lane-tagged road with a cycleway drawn as several connected pieces', () => {
+    const road = feat('way/road', { highway: 'primary', 'cycleway:right': 'track' }, [
+      [-49.26, -25.56],
+      [-49.2564, -25.56],
+    ]);
+    const pieces = Array.from({ length: 6 }, (_, i) => {
+      const x0 = -49.26 + i * 0.0006;
+      return feat(`way/cw${i}`, { highway: 'cycleway' }, [
+        [x0, -25.56 + OFFSET],
+        [x0 + 0.0006, -25.56 + OFFSET],
+      ]);
+    });
+    applyDualMappedCycleways([road, ...pieces]);
+    expect(road.properties['ciclomapa:pair_kind']).toBe('dual_mapped');
+    for (const piece of pieces) {
+      expect(piece.properties['ciclomapa:pair_kind']).toBe('dual_mapped');
+    }
+  });
+
+  it('does not join two separate short pieces into one overlap', () => {
+    const road = feat('way/road', { highway: 'primary', 'cycleway:right': 'track' }, [
+      [-49.26, -25.56],
+      [-49.2564, -25.56],
+    ]);
+    const near = feat('way/near', { highway: 'cycleway' }, [
+      [-49.26, -25.56 + OFFSET],
+      [-49.2594, -25.56 + OFFSET],
+    ]);
+    const far = feat('way/far', { highway: 'cycleway' }, [
+      [-49.257, -25.56 + OFFSET],
+      [-49.2564, -25.56 + OFFSET],
+    ]);
+    applyDualMappedCycleways([road, near, far]);
+    for (const seg of [road, near, far]) {
+      expect(seg.properties['ciclomapa:pair_kind']).not.toBe('dual_mapped');
+      expect(seg.properties['ciclomapa:duplicate_candidate']).toBeUndefined();
+    }
+  });
+
   it('does not pair a road on a bridge with the cycleway underneath', () => {
     const segments = parallelPair(
       'way/road',
