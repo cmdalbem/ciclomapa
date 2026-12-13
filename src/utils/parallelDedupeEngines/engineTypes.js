@@ -3,8 +3,8 @@ import { run as runGeometryFirst } from './geometry_first.js';
 import { run as runTopologyFirst } from './topology_first.js';
 import { run as runCorridorMerge } from './corridor_merge.js';
 
-// For Fortaleza negative/positive training sets, topology_first is the most precise.
-export const DEFAULT_PARALLEL_DEDUPE_ENGINE = 'topology_first';
+// geometry_first + pessimistic is the combo we picked after the Fortaleza tests.
+export const DEFAULT_PARALLEL_DEDUPE_ENGINE = 'geometry_first';
 
 export const PARALLEL_DEDUPE_ENGINES = [
   'hybrid_tag_geometry',
