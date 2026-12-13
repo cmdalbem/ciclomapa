@@ -157,7 +157,8 @@ describe('AnalyticsSidebar', () => {
   it('shows km totals, POI counts and "Sem dados" when lengths are missing', () => {
     renderSidebar();
     expect(screen.getByText('TOTAL')).toBeInTheDocument();
-    expect(screen.getByText(/17\.0/)).toBeInTheDocument();
+    // Default total is ciclovia + ciclofaixa only (10 + 5). Ciclorrota / calçada stay off.
+    expect(screen.getByText(/15\.0/)).toBeInTheDocument();
     expect(screen.getByText('Bicicletários')).toBeInTheDocument();
 
     const { rerender } = renderSidebar({ lengths: null });
@@ -191,7 +192,7 @@ describe('AnalyticsSidebar', () => {
   it('keeps real totals while refreshing a city that already has lengths', () => {
     renderSidebar({ loading: true });
     expect(screen.getByText('TOTAL')).toBeInTheDocument();
-    expect(screen.getByText(/17\.0/)).toBeInTheDocument();
+    expect(screen.getByText(/15\.0/)).toBeInTheDocument();
     expect(screen.queryByText('Sem dados')).not.toBeInTheDocument();
     expect(screen.queryByTestId('analytics-skel-lg')).toBeNull();
   });
@@ -343,9 +344,10 @@ describe('AnalyticsSidebar', () => {
 
   it('dims the prefeitura km unless the total only has ciclovia and ciclofaixa', async () => {
     renderSidebar({ cityMetadata: { alianca_2026: 15 } });
-    expect(screen.getByRole('button', { name: /Informações: Dados da Prefeitura/ })).toHaveClass(
-      'opacity-50'
-    );
+    // Defaults already match the city-hall slice, so the km starts comparable.
+    expect(
+      screen.getByRole('button', { name: /Informações: Dados da Prefeitura/ })
+    ).not.toHaveClass('opacity-50');
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Alternar inclusão de Ciclorrota no total de vias' })
@@ -355,9 +357,9 @@ describe('AnalyticsSidebar', () => {
         name: 'Alternar inclusão de Calçada compartilhada no total de vias',
       })
     );
-    expect(
-      screen.getByRole('button', { name: /Informações: Dados da Prefeitura/ })
-    ).not.toHaveClass('opacity-50');
+    expect(screen.getByRole('button', { name: /Informações: Dados da Prefeitura/ })).toHaveClass(
+      'opacity-50'
+    );
   });
 
   it('prefeitura ranking shows only city-hall km, not OSM', async () => {
@@ -538,17 +540,21 @@ describe('AnalyticsSidebar', () => {
 
   it('toggling a via off drops it from the total and refuses to turn the last one off', async () => {
     renderSidebar();
-    const ciclovia = screen.getByRole('button', {
-      name: 'Alternar inclusão de Ciclovia no total de vias',
-    });
-    fireEvent.click(ciclovia);
-    await waitFor(() => expect(screen.getByText(/7\.0/)).toBeInTheDocument());
-    expect(JSON.parse(localStorage.getItem('analyticsViasLengthsInclude')).ciclovia).toBe(false);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Alternar inclusão de Ciclovia no total de vias' })
+    );
+    await waitFor(() => expect(screen.getByText(/5\.0/)).toBeInTheDocument());
+    expect(JSON.parse(localStorage.getItem('analyticsViasLengthsInclude_v2')).ciclovia).toBe(false);
 
-    // Turn the other three off too — the last remaining must stay on.
+    // Only ciclofaixa is still on — turning it off must no-op.
     fireEvent.click(
       screen.getByRole('button', { name: 'Alternar inclusão de Ciclofaixa no total de vias' })
     );
+    expect(JSON.parse(localStorage.getItem('analyticsViasLengthsInclude_v2')).ciclofaixa).toBe(
+      true
+    );
+
+    // Bring the others in, then peel down to calçada alone.
     fireEvent.click(
       screen.getByRole('button', { name: 'Alternar inclusão de Ciclorrota no total de vias' })
     );
@@ -557,7 +563,13 @@ describe('AnalyticsSidebar', () => {
         name: 'Alternar inclusão de Calçada compartilhada no total de vias',
       })
     );
-    expect(JSON.parse(localStorage.getItem('analyticsViasLengthsInclude'))).toEqual(
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Alternar inclusão de Ciclofaixa no total de vias' })
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Alternar inclusão de Ciclorrota no total de vias' })
+    );
+    expect(JSON.parse(localStorage.getItem('analyticsViasLengthsInclude_v2'))).toEqual(
       expect.objectContaining({
         ciclovia: false,
         ciclofaixa: false,
@@ -569,8 +581,8 @@ describe('AnalyticsSidebar', () => {
 
   it('reads persisted include flags and opens the via popover with percentages', async () => {
     localStorage.setItem(
-      'analyticsViasLengthsInclude',
-      JSON.stringify({ ciclovia: true, ciclofaixa: false })
+      'analyticsViasLengthsInclude_v2',
+      JSON.stringify({ ciclovia: true, ciclofaixa: false, 'calcada-compartilhada': true })
     );
     renderSidebar();
     expect(screen.getByText(/12\.0/)).toBeInTheDocument(); // 10 + 0 + 2, ciclofaixa excluded
@@ -583,7 +595,7 @@ describe('AnalyticsSidebar', () => {
   });
 
   it('ignores junk in localStorage and still renders', () => {
-    localStorage.setItem('analyticsViasLengthsInclude', '{not json');
+    localStorage.setItem('analyticsViasLengthsInclude_v2', '{not json');
     renderSidebar();
     expect(screen.getByText('TOTAL')).toBeInTheDocument();
   });

@@ -64,13 +64,16 @@ const nullableNumber = PropTypes.oneOfType([PropTypes.number, PropTypes.oneOf([n
 
 const INFRA_LAYER_IDS = LENGTH_COUNTED_LAYER_IDS;
 
+// Same slice as the city-hall / picker mini chart: ciclovia + ciclofaixa only.
+// Ciclorrota and calçada stay countable but off the total until the user turns them on.
 const DEFAULT_LENGTHS_INCLUDE = () =>
   INFRA_LAYER_IDS.reduce((acc, id) => {
-    acc[id] = true;
+    acc[id] = CITY_SWITCHER_MINI_CHART_LAYER_IDS.includes(id);
     return acc;
   }, {});
 
-const STORAGE_KEY_LENGTHS_INCLUDE = 'analyticsViasLengthsInclude';
+// v2: defaults dropped ciclorrota / calçada from the total. Bumped so old all-true prefs reset.
+const STORAGE_KEY_LENGTHS_INCLUDE = 'analyticsViasLengthsInclude_v2';
 
 function formatCitiesMetricValue(value, kind) {
   const n = Number(value);
