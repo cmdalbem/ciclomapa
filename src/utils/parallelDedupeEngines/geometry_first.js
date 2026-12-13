@@ -127,22 +127,38 @@ function computeAvgAngleFromCoords(coords) {
   return averageOfAngles(angles);
 }
 
+function closestPointOnSegment(p, a, b) {
+  const abx = b[0] - a[0];
+  const aby = b[1] - a[1];
+  const denom = abx * abx + aby * aby;
+  if (denom === 0) return a;
+  const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * abx + (p[1] - a[1]) * aby) / denom));
+  return [a[0] + t * abx, a[1] + t * aby];
+}
+
+function minDistanceToPolylineKm(p, line) {
+  if (!line || line.length === 0) return Infinity;
+  if (line.length === 1) return turfDistance(p, line[0]);
+  let min = Infinity;
+  for (let i = 0; i < line.length - 1; i++) {
+    const d = turfDistance(p, closestPointOnSegment(p, line[i], line[i + 1]));
+    if (d < min) min = d;
+  }
+  return min;
+}
+
 function computeAvgMinPointDistanceKm(coordsA, coordsB) {
   // Robust "parallelism" proxy:
-  // For each sampled point in A, compute its min distance to any point in B,
-  // then use a trimmed mean to reduce sensitivity to outlier drift sections.
+  // For each sampled point in A, distance to the nearest place on B's line
+  // (not only B's vertices: a 2-point way has no vertex near its middle),
+  // then a trimmed mean to ignore outlier drift.
   const samplesA = sampleCoords(coordsA, MAX_SAMPLES_FOR_DIST);
-  const samplesB = sampleCoords(coordsB, MAX_SAMPLES_FOR_DIST);
-  if (samplesA.length === 0 || samplesB.length === 0) return Infinity;
+  const lineB = coordsB;
+  if (samplesA.length === 0 || !lineB || lineB.length === 0) return Infinity;
 
   const minDists = [];
   for (const p of samplesA) {
-    let minDist = Infinity;
-    for (const q of samplesB) {
-      const d = turfDistance(p, q);
-      if (d < minDist) minDist = d;
-    }
-    minDists.push(minDist);
+    minDists.push(minDistanceToPolylineKm(p, lineB));
   }
   minDists.sort((a, b) => a - b);
   const keepCount = Math.max(1, Math.floor(minDists.length * (1 - PARALLEL_TRIM_TOP_RATIO)));
