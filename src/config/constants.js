@@ -9,11 +9,12 @@ export const CICLOMAPA_USER_AGENT =
 export const OSM_DATA_MAX_AGE_DAYS = 30;
 
 /**
- * Bump when layer filters or computeTypologies change which layer a feature belongs to.
+ * Bump when layer filters or computeTypologies change which layer a feature belongs to,
+ * or when the length dedupe changes what gets counted.
  * Saved city data (cache and Firestore) is stored with this number. Anything saved under
  * another number has its `type` values cleared and is classified again on load.
  */
-export const CLASSIFICATION_RULES_VERSION = 1;
+export const CLASSIFICATION_RULES_VERSION = 2;
 
 export const LENGTH_CALCULATE_STRATEGIES = [
   'random', // Consider a random side each time
@@ -21,7 +22,7 @@ export const LENGTH_CALCULATE_STRATEGIES = [
   'pessimistic', // Consider always the side the shortest
   'average', // Ignore sides, cut total raw street length by half and call it a day
 ];
-export const DEFAULT_LENGTH_CALCULATE_STRATEGIES = 'average';
+export const DEFAULT_LENGTH_CALCULATE_STRATEGIES = 'pessimistic';
 export const LENGTH_COUNTED_LAYER_IDS = [
   'ciclovia',
   'ciclofaixa',
