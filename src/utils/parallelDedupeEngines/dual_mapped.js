@@ -16,10 +16,11 @@ const GRID_SIZE_DEG = 0.003;
 const DENSIFY_STEP_KM = 0.015;
 const MAX_ROAD_SAMPLES = 40;
 const MAX_CYCLEWAY_SAMPLES = 200;
-// A 20-30m roundabout stub sharing a node with a km-long cycleway sits
-// entirely inside the 25m shadow, so it looks like a dual-map. Real
-// cases (João Bettega etc.) are hundreds of metres.
+// A crossing or a 20-60m stub sits entirely inside the 25m shadow, so its
+// coverage is 100% and it paints the whole avenue as a duplicate. Real
+// cases (João Bettega etc.) overlap for hundreds of metres.
 const MIN_DUAL_MAP_ROAD_KM = 0.05;
+const MIN_DUAL_OVERLAP_KM = 0.1;
 
 function tagLooksLikeOnStreetCycleway(v) {
   if (!v) return false;
@@ -41,6 +42,13 @@ function tagHasOnStreetCycleway(props) {
 
 function isDedicatedCycleway(seg) {
   return seg?.properties?.highway === 'cycleway';
+}
+
+// A crossing is drawn across the road, so every point of it is "near" the
+// street. It is not a second copy of the facility.
+function isCrossingOrIsland(seg) {
+  const kind = seg?.properties?.cycleway;
+  return kind === 'crossing' || kind === 'traffic_island';
 }
 
 function isOnStreetCyclewayRoad(seg) {
@@ -227,42 +235,66 @@ export function applyDualMappedCycleways(segments) {
     const roadSamples = densifyCoords(coords, DENSIFY_STEP_KM, MAX_ROAD_SAMPLES);
     const roadBearing = averageBearing(coords);
 
-    const matches = [];
+    const strictMatches = [];
+    const looseMatches = [];
     for (const ci of candidatesNear(bins, roadSamples)) {
       if (!sameLevel(road, segments[cycleways[ci]])) continue;
       const delta = bearingDelta(roadBearing, bearingByCycleway[ci]);
       if (!isParallelEnough(delta)) continue;
+      const cycleway = segments[cycleways[ci]];
       const cwSamples = samplesByCycleway[ci];
       const roadOnCw = coverageNear(roadSamples, cwSamples);
       const cwOnRoad = coverageNear(cwSamples, roadSamples);
-      // Either the road sits on the cycleway (short stub) or the cycleway
-      // sits on a longer tagged street (Eduardo Pinto da Rocha).
-      if (!isCloseEnough(roadOnCw) && !isCloseEnough(cwOnRoad)) continue;
-      matches.push(ci);
+      // The old check: either way is almost entirely inside the 25m shadow.
+      // Kept so the mapper can still show the pairs that rule used to mark.
+      const loose = isCloseEnough(roadOnCw) || isCloseEnough(cwOnRoad);
+      if (!loose) continue;
+      looseMatches.push(ci);
+      const roadLen = segmentLengthKm(road, roadSamples);
+      const cwLen = segmentLengthKm(cycleway, cwSamples);
+      // Judge the shorter way against the longer one. A 15m stub is 100%
+      // covered by the avenue next to it; that is not a second mapping.
+      const shorterOnLonger = roadLen <= cwLen ? roadOnCw : cwOnRoad;
+      const overlapKm = shorterOnLonger.cover * Math.min(roadLen, cwLen);
+      if (isCrossingOrIsland(cycleway)) continue;
+      if (!isCloseEnough(shorterOnLonger) || overlapKm < MIN_DUAL_OVERLAP_KM) continue;
+      strictMatches.push(ci);
     }
 
-    if (matches.length === 0) continue;
+    if (strictMatches.length > 0) {
+      // paired=dual keeps these out of Lado A/B/Pareados (those filter paired=true).
+      road.properties['ciclomapa:paired'] = 'dual';
+      road.properties['ciclomapa:duplicate_candidate'] = 'true';
+      road.properties['ciclomapa:side'] = 'b';
+      road.properties['ciclomapa:pair_kind'] = 'dual_mapped';
+      road.properties['ciclomapa:match_confidence_bucket'] = 'high';
 
-    // paired=dual keeps these out of Lado A/B/Pareados (those filter paired=true).
-    road.properties['ciclomapa:paired'] = 'dual';
-    road.properties['ciclomapa:duplicate_candidate'] = 'true';
-    road.properties['ciclomapa:side'] = 'b';
-    road.properties['ciclomapa:pair_kind'] = 'dual_mapped';
-    road.properties['ciclomapa:match_confidence_bucket'] = 'high';
-
-    for (const ci of matches) {
-      const cycleway = segments[cycleways[ci]];
-      // Already in an engine A/B group: it still proves the road is a duplicate,
-      // but overwriting its side would empty one side of that group.
-      if (alreadyPaired(cycleway)) continue;
-      cycleway.properties['ciclomapa:paired'] = 'dual';
-      cycleway.properties['ciclomapa:side'] = 'a';
-      cycleway.properties['ciclomapa:pair_kind'] = 'dual_mapped';
-      cycleway.properties['ciclomapa:match_confidence_bucket'] = 'high';
+      for (const ci of strictMatches) {
+        const cycleway = segments[cycleways[ci]];
+        // Already in an engine A/B group: it still proves the road is a duplicate,
+        // but overwriting its side would empty one side of that group.
+        if (alreadyPaired(cycleway)) continue;
+        cycleway.properties['ciclomapa:paired'] = 'dual';
+        cycleway.properties['ciclomapa:side'] = 'a';
+        cycleway.properties['ciclomapa:pair_kind'] = 'dual_mapped';
+        cycleway.properties['ciclomapa:match_confidence_bucket'] = 'high';
+      }
+      // Dedicated cycleway stays out of duplicate_candidate so pessimistic
+      // length still counts the full way, not the shorter road stub.
     }
-    // Dedicated cycleway stays out of duplicate_candidate so pessimistic
-    // length still counts the full way, not the shorter road stub.
+
+    for (const ci of looseMatches) {
+      if (strictMatches.includes(ci)) continue;
+      markPreviousDual(segments[cycleways[ci]]);
+      if (strictMatches.length === 0) markPreviousDual(road);
+    }
   }
+}
+
+function markPreviousDual(seg) {
+  if (!seg || seg.properties['ciclomapa:pair_kind'] === 'dual_mapped') return;
+  // Display only. These used to be counted as duplicates; they are not anymore.
+  seg.properties['ciclomapa:pair_kind'] = 'dual_mapped_previous';
 }
 
 // Two highway=cycleway drawn on the same corridor. Brasília park roads often
