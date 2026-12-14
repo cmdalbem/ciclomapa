@@ -123,10 +123,9 @@
     "description": "Temporário. Geometria oficial da CET-Rio, tipo Ciclovia, só trechos implantados e contabilizados.",
     "filters": [["tipo_infra", "Ciclovia"]],
     "style": {
-      "lineColor": "#4338CA",
-      "lineColorDark": "#818CF8",
-      "lineWidth": 10,
-      "lineStyle": "solid"
+      "lineColor": "#386641",
+      "lineColorDark": "#B9FAB7",
+      "lineWidth": 8
     }
   },
   {
@@ -140,10 +139,9 @@
     "description": "Temporário. Geometria oficial da CET-Rio, tipo Ciclofaixa.",
     "filters": [["tipo_infra", "Ciclofaixa"]],
     "style": {
-      "lineColor": "#EA580C",
-      "lineColorDark": "#FB923C",
-      "lineWidth": 10,
-      "lineStyle": "solid"
+      "lineColor": "#A7C957",
+      "lineColorDark": "#486B2E",
+      "lineWidth": 8
     }
   },
   {
@@ -224,10 +222,9 @@
     "description": "Temporário. Geometria oficial do GeoCuritiba, tipo Ciclovia.",
     "filters": [["ctba_tipo_ciclovia", 1]],
     "style": {
-      "lineColor": "#16A34A",
-      "lineColorDark": "#4ADE80",
-      "lineWidth": 8,
-      "lineStyle": "solid"
+      "lineColor": "#386641",
+      "lineColorDark": "#B9FAB7",
+      "lineWidth": 8
     }
   },
   {
@@ -242,9 +239,8 @@
     "filters": [["ctba_tipo_ciclovia", 2]],
     "style": {
       "lineColor": "#A7C957",
-      "lineColorDark": "#C4E070",
-      "lineWidth": 8,
-      "lineStyle": "solid"
+      "lineColorDark": "#486B2E",
+      "lineWidth": 8
     }
   },
   {
@@ -292,9 +288,9 @@
     "description": "Temporário. Geometria oficial do GeoCuritiba, passeio compartilhado. No OSM isso costuma ser calçada compartilhada.",
     "filters": [["ctba_tipo_ciclovia", 5]],
     "style": {
-      "lineColor": "#0284C7",
-      "lineColorDark": "#38BDF8",
-      "lineWidth": 6,
+      "lineColor": "#386641",
+      "lineColorDark": "#B9FAB7",
+      "lineWidth": 8,
       "lineStyle": "dashed"
     }
   },
@@ -309,9 +305,9 @@
     "description": "Temporário. Geometria oficial do GeoCuritiba, ciclorrota.",
     "filters": [["ctba_tipo_ciclovia", 6]],
     "style": {
-      "lineColor": "#7C3AED",
-      "lineColorDark": "#A78BFA",
-      "lineWidth": 6,
+      "lineColor": "#A7C957",
+      "lineColorDark": "#486B2E",
+      "lineWidth": 8,
       "lineStyle": "dashed"
     }
   },
@@ -359,10 +355,9 @@
     "description": "Temporário. Geometria oficial da SCSP 2026, tipo Ciclovia.",
     "filters": [["tipologia", "Ciclovia"]],
     "style": {
-      "lineColor": "#16A34A",
-      "lineColorDark": "#4ADE80",
-      "lineWidth": 8,
-      "lineStyle": "solid"
+      "lineColor": "#386641",
+      "lineColorDark": "#B9FAB7",
+      "lineWidth": 8
     }
   },
   {
@@ -377,9 +372,8 @@
     "filters": [["tipologia", "Ciclofaixa"]],
     "style": {
       "lineColor": "#A7C957",
-      "lineColorDark": "#C4E070",
-      "lineWidth": 8,
-      "lineStyle": "solid"
+      "lineColorDark": "#486B2E",
+      "lineWidth": 8
     }
   },
   {
@@ -393,9 +387,9 @@
     "description": "Temporário. Geometria oficial da SCSP 2026, tipo Ciclorrota.",
     "filters": [["tipologia", "Ciclorrota"]],
     "style": {
-      "lineColor": "#7C3AED",
-      "lineColorDark": "#A78BFA",
-      "lineWidth": 6,
+      "lineColor": "#A7C957",
+      "lineColorDark": "#486B2E",
+      "lineWidth": 8,
       "lineStyle": "dashed"
     }
   },
@@ -410,9 +404,9 @@
     "description": "Temporário. Geometria oficial da SCSP 2026, passeio compartilhado.",
     "filters": [["tipologia", "Passeio compartilhado"]],
     "style": {
-      "lineColor": "#0284C7",
-      "lineColorDark": "#38BDF8",
-      "lineWidth": 6,
+      "lineColor": "#386641",
+      "lineColorDark": "#B9FAB7",
+      "lineWidth": 8,
       "lineStyle": "dashed"
     }
   },
