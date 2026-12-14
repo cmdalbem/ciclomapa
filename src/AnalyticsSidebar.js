@@ -1720,33 +1720,39 @@ const CitiesRankingModal = ({
             }
           >
             <div className={osmAsValue ? 'flex h-full min-h-0 min-w-[52rem] flex-col' : 'contents'}>
-              <div
-                className="grid shrink-0 items-end gap-x-3 px-3 py-2 text-xs leading-tight"
-                style={gridStyle}
-              >
-                <span />
-                <span className="opacity-50">Cidade</span>
-                {showHistory || osmAsValue ? <span /> : null}
-                {valueCols.map((col) => {
-                  const osmCol = osmAsValue
-                    ? OSM_RANKING_COLUMNS.find((item) => item.label === col)
-                    : null;
-                  const sorting = col === sortColumn;
-                  return (
-                    <span
-                      key={col}
-                      className={[
-                        RANKING_VALUE_CLASS,
-                        sorting ? 'font-semibold' : osmCol?.secondary ? 'opacity-40' : 'opacity-50',
-                      ].join(' ')}
-                      aria-sort={sorting ? 'descending' : undefined}
-                    >
-                      {sorting ? `${col} ↓` : col}
-                    </span>
-                  );
-                })}
-              </div>
+              {/* Header lives inside the scroll pane so its columns share the
+                  scrollbar gutter with the rows (separate header = misaligned). */}
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                <div
+                  className="sticky top-0 z-[1] grid items-end gap-x-3 bg-[var(--ant-color-bg-elevated)] px-3 py-2 text-xs leading-tight"
+                  style={gridStyle}
+                >
+                  <span />
+                  <span className="opacity-50">Cidade</span>
+                  {showHistory || osmAsValue ? <span /> : null}
+                  {valueCols.map((col) => {
+                    const osmCol = osmAsValue
+                      ? OSM_RANKING_COLUMNS.find((item) => item.label === col)
+                      : null;
+                    const sorting = col === sortColumn;
+                    return (
+                      <span
+                        key={col}
+                        className={[
+                          RANKING_VALUE_CLASS,
+                          sorting
+                            ? 'font-semibold'
+                            : osmCol?.secondary
+                              ? 'opacity-40'
+                              : 'opacity-50',
+                        ].join(' ')}
+                        aria-sort={sorting ? 'descending' : undefined}
+                      >
+                        {sorting ? `${col} ↓` : col}
+                      </span>
+                    );
+                  })}
+                </div>
                 {osmTableLoading ? (
                   <ul
                     className="m-0 list-none p-0"
