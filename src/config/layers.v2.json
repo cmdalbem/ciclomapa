@@ -463,20 +463,49 @@
     }
   },
   {
-    "name": "Tag + ciclovia",
+    "name": "Ciclovia desenhada",
     "onlyDebug": true,
+    "mapperGroup": "dual-mapped",
+    "mapperGroupSection": "sides",
+    "mapperGroupDefault": true,
     "isActive": true,
-    "description": "Rua com cycleway=* na própria via (track, lane...) e uma highway=cycleway desenhada do lado. Pode ser ciclovia vs ciclofaixa. Costuma ser o mesmo trecho mapeado duas vezes.",
-    "filters": [["ciclomapa:pair_kind", "dual_mapped"]],
+    "description": "highway=cycleway desenhada ao lado de uma rua tagueada com cycleway=*. Pode ser uma sequência de trechos ligados.",
+    "filters": [
+      [
+        ["ciclomapa:pair_kind", "dual_mapped"],
+        ["ciclomapa:side", "a"]
+      ]
+    ],
     "style": {
-      "lineColor": "#D97706",
-      "lineWidth": 7,
-      "lineStyle": "solid"
+      "lineColor": "#0B54FE",
+      "lineWidth": 8
+    }
+  },
+  {
+    "name": "Via tagueada",
+    "onlyDebug": true,
+    "mapperGroup": "dual-mapped",
+    "mapperGroupSection": "sides",
+    "mapperGroupDefault": true,
+    "isActive": true,
+    "description": "Rua com cycleway=* (track, lane...) que o pareamento trata como o mesmo trecho da ciclovia ao lado.",
+    "filters": [
+      [
+        ["ciclomapa:pair_kind", "dual_mapped"],
+        ["ciclomapa:side", "b"]
+      ]
+    ],
+    "style": {
+      "lineColor": "#FC0FC0",
+      "lineWidth": 8
     }
   },
   {
     "name": "Ciclovias sobrepostas",
     "onlyDebug": true,
+    "mapperGroup": "dual-mapped",
+    "mapperGroupSection": "overlays",
+    "mapperGroupDefault": true,
     "isActive": true,
     "description": "Duas highway=cycleway desenhadas no mesmo corredor. Costuma ser um traçado antigo que ficou no mapa quando mapearam de novo ao lado.",
     "filters": [["ciclomapa:pair_kind", "overlapping_cycleway"]],
@@ -484,6 +513,21 @@
       "lineColor": "#7C3AED",
       "lineWidth": 7,
       "lineStyle": "solid"
+    }
+  },
+  {
+    "name": "Pares que saíram",
+    "onlyDebug": true,
+    "mapperGroup": "dual-mapped",
+    "mapperGroupSection": "previous",
+    "mapperGroupDefault": false,
+    "isActive": false,
+    "description": "O que a regra antiga marcava e a nova não marca. Liga pra ver se algum par bom saiu junto com os falsos.",
+    "filters": [["ciclomapa:pair_kind", "dual_mapped_previous"]],
+    "style": {
+      "lineColor": "#D97706",
+      "lineWidth": 6,
+      "lineStyle": "dashed"
     }
   },
   {

@@ -215,6 +215,51 @@ describe('LayersPanel (desktop)', () => {
     expect(onLayersChange).toHaveBeenCalledWith('nao-pareados', true);
   });
 
+  it('collapses tag+ciclovia layers into one row with sides in the hover popover', async () => {
+    const dual = [
+      way('Ciclovia desenhada', true, {
+        id: 'ciclovia-desenhada',
+        onlyDebug: true,
+        mapperGroup: 'dual-mapped',
+        mapperGroupSection: 'sides',
+        mapperGroupDefault: true,
+        style: { lineColor: '#0B54FE', lineStyle: 'solid' },
+      }),
+      way('Via tagueada', true, {
+        id: 'via-tagueada',
+        onlyDebug: true,
+        mapperGroup: 'dual-mapped',
+        mapperGroupSection: 'sides',
+        mapperGroupDefault: true,
+        style: { lineColor: '#FC0FC0', lineStyle: 'solid' },
+      }),
+      way('Ciclovias sobrepostas', true, {
+        id: 'ciclovias-sobrepostas',
+        onlyDebug: true,
+        mapperGroup: 'dual-mapped',
+        mapperGroupSection: 'overlays',
+        mapperGroupDefault: true,
+        style: { lineColor: '#7C3AED', lineStyle: 'solid' },
+      }),
+    ];
+    renderPanel({
+      layers: [...layers, way('Diff v1→v2', true, { id: 'diff-v1v2', onlyDebug: true }), ...dual],
+    });
+
+    const box = screen.getByText('Modo mapeador').closest('[data-mapper-box]');
+    expect(box).toHaveTextContent('Tag + ciclovia');
+    expect(screen.getByRole('button', { name: 'Tag + ciclovia' })).toBeInTheDocument();
+    expect(screen.queryByText('Ciclovia desenhada')).not.toBeInTheDocument();
+    expect(screen.queryByText('Via tagueada')).not.toBeInTheDocument();
+
+    fireEvent.mouseEnter(screen.getByText('Tag + ciclovia'));
+    expect(await screen.findByText('Ciclovia desenhada')).toBeInTheDocument();
+    expect(screen.getByText('Via tagueada')).toBeInTheDocument();
+    expect(screen.getByText('Pares')).toBeInTheDocument();
+    expect(screen.getByText('Sobrepostas')).toBeInTheDocument();
+    expect(screen.getByText('Ciclovias sobrepostas')).toBeInTheDocument();
+  });
+
   it('collapses Cuiabá hall layers into one row with views in the hover popover', async () => {
     renderPanel({
       layers: [

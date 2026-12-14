@@ -799,7 +799,8 @@ describe('App layers and PMTiles metadata', () => {
     expect(open.find((l) => l.name === 'Diff v1→v2').isActive).toBe(true);
     expect(open.find((l) => l.name === 'Lado A').isActive).toBe(true);
     expect(open.find((l) => l.name === 'Lado B').isActive).toBe(true);
-    expect(open.find((l) => l.name === 'Tag + ciclovia').isActive).toBe(true);
+    expect(open.find((l) => l.name === 'Ciclovia desenhada').isActive).toBe(true);
+    expect(open.find((l) => l.name === 'Via tagueada').isActive).toBe(true);
     expect(open.find((l) => l.name === 'Ciclovias sobrepostas').isActive).toBe(true);
     expect(open.find((l) => l.name === 'Não pareados').isActive).toBe(true);
     expect(open.find((l) => l.name === 'Pareados').isActive).toBe(false);
@@ -1096,7 +1097,7 @@ describe('App UI handlers', () => {
     });
     expect(app.state.layers.find((l) => l.name === 'Lado A').isAvailable).toBe(true);
     expect(app.state.layers.find((l) => l.name === 'Lado A').isActive).toBe(true);
-    expect(app.state.layers.find((l) => l.name === 'Tag + ciclovia').isActive).toBe(true);
+    expect(app.state.layers.find((l) => l.name === 'Ciclovia desenhada').isActive).toBe(true);
 
     await act(async () => {
       app.toggleSidebar(false);

@@ -89,7 +89,10 @@ describe('OSMController.getLayers', () => {
     expect(ladoA.mapperGroupDefault).toBe(true);
     expect(ladoA.isActive).toBe(true);
     expect(mapper.find((l) => l.name === 'Lado B').isActive).toBe(true);
-    expect(mapper.find((l) => l.name === 'Tag + ciclovia').isActive).toBe(true);
+    expect(mapper.find((l) => l.name === 'Ciclovia desenhada').mapperGroup).toBe('dual-mapped');
+    expect(mapper.find((l) => l.name === 'Ciclovia desenhada').isActive).toBe(true);
+    expect(mapper.find((l) => l.name === 'Via tagueada').isActive).toBe(true);
+    expect(mapper.find((l) => l.name === 'Ciclovias sobrepostas').mapperGroup).toBe('dual-mapped');
     expect(mapper.find((l) => l.name === 'Ciclovias sobrepostas').isActive).toBe(true);
     expect(mapper.find((l) => l.name === 'Não pareados').isActive).toBe(true);
     expect(mapper.find((l) => l.name === 'Prefeitura 2024').isActive).toBe(true);

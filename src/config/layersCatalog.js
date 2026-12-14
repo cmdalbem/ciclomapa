@@ -83,6 +83,18 @@ export const PAIRING_LAYER_GROUP = {
 
 export const PAIRING_LAYER_SECTIONS = PAIRING_LAYER_GROUP.sections;
 
+export const DUAL_MAPPED_LAYER_GROUP = {
+  id: 'dual-mapped',
+  label: 'Tag + ciclovia',
+  description:
+    'Rua com cycleway=* na própria via e uma highway=cycleway desenhada do lado (em um trecho ou em vários trechos ligados). Costuma ser o mesmo trecho mapeado duas vezes. A sobreposição é um traçado antigo que ficou quando mapearam de novo.',
+  sections: [
+    { id: 'sides', label: 'Pares' },
+    { id: 'overlays', label: 'Sobrepostas' },
+    { id: 'previous', label: 'Antes' },
+  ],
+};
+
 export const CUIABA_HALL_LAYER_GROUP = {
   id: 'cuiaba-hall',
   label: 'Cuiabá 2024',
@@ -134,6 +146,7 @@ export const FORTALEZA_HALL_LAYER_GROUP = {
 
 export const MAPPER_LAYER_GROUPS = {
   [PAIRING_LAYER_GROUP.id]: PAIRING_LAYER_GROUP,
+  [DUAL_MAPPED_LAYER_GROUP.id]: DUAL_MAPPED_LAYER_GROUP,
   [CUIABA_HALL_LAYER_GROUP.id]: CUIABA_HALL_LAYER_GROUP,
   [SALVADOR_HALL_LAYER_GROUP.id]: SALVADOR_HALL_LAYER_GROUP,
   [RIO_HALL_LAYER_GROUP.id]: RIO_HALL_LAYER_GROUP,
