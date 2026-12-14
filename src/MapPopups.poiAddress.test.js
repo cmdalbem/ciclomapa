@@ -269,6 +269,40 @@ describe('MapPopups POI address helpers', () => {
         html.indexOf('data-popup-tag="bicycle"')
       );
     });
+
+    it('hides wheelchair on way popups but keeps it on POIs', () => {
+      const popups = createPopups({}, false);
+      const wayHtml = popups.renderFeatureDetails(
+        { lit: 'yes', wheelchair: 'yes', surface: 'asphalt' },
+        null,
+        { kind: 'way' }
+      );
+      const poiHtml = popups.renderFeatureDetails(
+        { lit: 'yes', wheelchair: 'yes', covered: 'yes' },
+        null,
+        { kind: 'poi' }
+      );
+
+      expect(wayHtml).not.toContain('Acessível por cadeira de rodas?');
+      expect(wayHtml).not.toContain('data-popup-tag="wheelchair"');
+      expect(wayHtml).toContain('Iluminado?');
+      expect(poiHtml).toContain('Acessível por cadeira de rodas?');
+      expect(poiHtml).toContain('data-popup-tag="wheelchair"');
+    });
+
+    it('keeps wheelchair as a raw mapper tag on ways', () => {
+      const popups = createPopups({}, false, false, '', true);
+      const html = popups.renderFeatureDetails(
+        { lit: 'yes', wheelchair: 'limited', highway: 'cycleway' },
+        null,
+        { kind: 'way' }
+      );
+
+      expect(html).not.toContain('Acessível por cadeira de rodas?');
+      expect(html).toContain('data-mapper-box');
+      expect(html).toContain('data-popup-tag="wheelchair"');
+      expect(html).toContain('data-popup-tag-kind="debug"');
+    });
   });
 
   describe('showCommentPopup', () => {

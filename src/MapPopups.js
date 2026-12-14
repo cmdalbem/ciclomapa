@@ -402,10 +402,13 @@ class MapPopups {
       </div>`;
   }
 
-  renderProperties(properties) {
+  renderProperties(properties, { kind = 'poi' } = {}) {
     const mainCells = [];
     const debugPrimary = [];
     const debugOther = [];
+    // Pedestrian/a11y tags that show up on shared paths but don't belong in the
+    // normal cycling-lane popup. Keep them on POIs; mappers still see the raw key.
+    const poiOnlyTags = new Set(['wheelchair']);
 
     Object.keys(properties)
       .filter((key) => (this.mapperMode ? true : !key.startsWith('ciclomapa:')))
@@ -414,9 +417,14 @@ class MapPopups {
         const translatedName = i18n[key];
         const translatedValue = i18n[untranslatedValue];
         const isLinkTag = key === 'website' || key === 'email' || key === 'facebook';
+        const hideFromWayMain = kind === 'way' && poiOnlyTags.has(key);
 
         let content = '';
         let isDebug = false;
+
+        if (hideFromWayMain && !this.mapperMode) {
+          return;
+        }
 
         if (isLinkTag) {
           // Sometimes people will not put the http part of the link on OSM,
@@ -427,6 +435,9 @@ class MapPopups {
             : 'http://' + untranslatedValue;
           const safeLink = escapeHtml(link);
           content = `<a target="_blank" rel="noopener" class="underline" href="${safeLink}">${safeLink}</a>`;
+        } else if (hideFromWayMain) {
+          content = escapeHtml(String(untranslatedValue));
+          isDebug = true;
         } else if (translatedName) {
           content = escapeHtml(String(translatedValue || untranslatedValue));
         } else if (this.mapperMode) {
@@ -440,7 +451,7 @@ class MapPopups {
         const cell = this.renderPropertyCell({
           key,
           content,
-          displayName: translatedName || key,
+          displayName: isDebug ? key : translatedName || key,
           isDebug,
           description: isDebug ? getOsmDebugTagDescription(key) : undefined,
         });
@@ -517,8 +528,8 @@ class MapPopups {
       </div>`;
   }
 
-  renderFeatureDetails(properties, coordinates = null) {
-    const { mainHtml, mapperTagsHtml } = this.renderProperties(properties);
+  renderFeatureDetails(properties, coordinates = null, { kind = 'poi' } = {}) {
+    const { mainHtml, mapperTagsHtml } = this.renderProperties(properties, { kind });
     return `${mainHtml}${this.renderMapperBox(mapperTagsHtml, coordinates)}`;
   }
 
@@ -747,7 +758,9 @@ class MapPopups {
                 </div>
             </div>
 
-            ${this.renderFeatureDetails(propertiesForGrid, [coords.lng, coords.lat])}
+            ${this.renderFeatureDetails(propertiesForGrid, [coords.lng, coords.lat], {
+              kind: 'poi',
+            })}
 
             ${this.getFooter(osmUrl, 'white', [coords.lng, coords.lat])}
         `;
@@ -875,7 +888,9 @@ class MapPopups {
                     }
                 </div>
 
-                ${this.renderFeatureDetails(properties, [coords.lng, coords.lat])}
+                ${this.renderFeatureDetails(properties, [coords.lng, coords.lat], {
+                  kind: 'way',
+                })}
 
                 ${this.getFooter(osmUrl, 'black', [coords.lng, coords.lat])}
             </div>
