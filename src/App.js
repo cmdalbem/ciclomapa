@@ -640,7 +640,13 @@ export class App extends Component {
           this.debouncedFollowViewportCity?.cancel?.();
           return;
         }
-        if (this.shouldLoadCityGeoJson()) this.ensureCityDataLoaded();
+        // City file already in memory (cached lengths, no refetch). Stamp the
+        // pair tags anyway, including the ones the new rule dropped.
+        if (this._geoJsonLoadedArea === this.state.area && this.state.geoJson?.features?.length) {
+          this.restampMapperPairs();
+        } else if (this.shouldLoadCityGeoJson()) {
+          this.ensureCityDataLoaded();
+        }
         if (!IS_MOBILE && !this.state.isSidebarOpen) {
           this.toggleSidebar(true);
         }
@@ -1858,10 +1864,14 @@ export class App extends Component {
         // Way lengths are skipped on mobile, so a file with no saved lengths
         // comes back empty and would skip the POI recount below.
         let fullLengths = null;
+        // Mapper/debug needs the pair tags on the extract. A cached city with
+        // saved km would otherwise skip this and "Pares que saíram" stays empty.
         if (
           !data.lengths ||
           FORCE_RECALCULATE_LENGTHS_ALWAYS ||
-          this.state.parallelDedupeEngine !== DEFAULT_PARALLEL_DEDUPE_ENGINE
+          this.state.parallelDedupeEngine !== DEFAULT_PARALLEL_DEDUPE_ENGINE ||
+          this.state.mapperMode ||
+          this.state.debugMode
         ) {
           console.debug('Recalculating lengths...');
           const computedLengths = calculateLayersLengths(
@@ -1956,6 +1966,22 @@ export class App extends Component {
   // that tag that extract, and painting the map from it while Analytics is open.
   // Call this right before any of those features are used instead of loading
   // eagerly on every city change.
+  restampMapperPairs() {
+    if (!this.state.geoJson?.features?.length) return;
+    const clone = JSON.parse(JSON.stringify(this.state.geoJson));
+    const computedLengths = calculateLayersLengths(
+      clone,
+      this.state.layers,
+      this.state.lengthCalculationStrategy,
+      false,
+      this.state.parallelDedupeEngine
+    );
+    this.setState({
+      geoJson: clone,
+      ...(Object.keys(computedLengths).length > 0 ? { lengths: computedLengths } : {}),
+    });
+  }
+
   ensureCityDataLoaded() {
     const area = this.state.area;
     if (!area || this._geoJsonLoadedArea === area || this._geoJsonLoadingArea === area) {

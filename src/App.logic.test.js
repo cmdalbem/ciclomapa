@@ -440,6 +440,44 @@ describe('App updateData Overpass backfill', () => {
     });
   });
 
+  it('stamps dropped dual pairs on a cached city when mapper mode is on', async () => {
+    const app = mountApp().current;
+    act(() => {
+      app.setState({ mapperMode: true });
+    });
+    const road = {
+      type: 'Feature',
+      properties: { id: 'way/road', highway: 'secondary', 'cycleway:right': 'lane' },
+      geometry: {
+        type: 'LineString',
+        coordinates: Array.from({ length: 12 }, (_, i) => [-43.2 + i * 0.001, -22.9]),
+      },
+    };
+    const stub = {
+      type: 'Feature',
+      properties: { id: 'way/stub', highway: 'cycleway' },
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [-43.195, -22.90005],
+          [-43.19485, -22.90005],
+        ],
+      },
+    };
+    mockCache(app, { type: 'FeatureCollection', features: [road, stub] }, new Date(), {
+      classificationVersion: CLASSIFICATION_RULES_VERSION,
+    });
+    jest.spyOn(app, 'getDataFromOSM').mockImplementation(() => {});
+    await act(async () => {
+      app.updateData();
+    });
+    await waitFor(() => {
+      const kinds = (app.state.geoJson?.features || []).map(
+        (f) => f.properties['ciclomapa:pair_kind']
+      );
+      expect(kinds).toContain('dual_mapped_previous');
+    });
+  });
   it('fetches only the admin boundary when cached GeoJSON is fresh but has none', async () => {
     const app = mountApp().current;
     mockCache(app, wayOnlyGeoJson, new Date());
