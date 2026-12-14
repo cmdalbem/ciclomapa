@@ -4,8 +4,23 @@ import { useDirections } from './contexts/DirectionsContext';
 import mapboxgl from 'mapbox-gl';
 import turfBbox from '@turf/bbox';
 import turfCircle from '@turf/circle';
+import turfLength from '@turf/length';
 import 'mapbox-gl/dist/mapbox-gl.css';
 
+import { layerMatchExpression } from './config/layersCatalog.js';
+import {
+  HALL_CITY_NEEDLE,
+  HALL_GIS_DEBUG_SOURCE,
+  HALL_GIS_KM_EVENT,
+  HALL_GIS_SOURCE_ID,
+  hallGisQueryUrl,
+  hallGroupIsAvailable,
+  hallOverlayPaintsAtLocation,
+  setHallGisKmForGroup,
+  tagHallGisDiff,
+} from './config/hallOverlays.js';
+import { tagHallInventories } from './utils/geojsonUtils.js';
+import OpticalOverlap from './components/OpticalOverlap.js';
 import { startDataLoad, finishDataLoad } from './dev/dataLoadTracker.js';
 import {
   MAPBOX_ACCESS_TOKEN,
@@ -77,11 +92,185 @@ export function flyMapToCityFocus(map, centerLngLat, placeName) {
   });
 }
 
+function ringSignedArea(ring) {
+  let sum = 0;
+  for (let i = 0, n = ring.length - 1; i < n; i++) {
+    sum += ring[i][0] * ring[i + 1][1] - ring[i + 1][0] * ring[i][1];
+  }
+  return sum;
+}
+
+function isClosedRing(ring) {
+  if (!Array.isArray(ring) || ring.length < 4) return false;
+  const first = ring[0];
+  const last = ring[ring.length - 1];
+  return (
+    Array.isArray(first) && Array.isArray(last) && first[0] === last[0] && first[1] === last[1]
+  );
+}
+
+export function closedOuterRingsFromGeometry(geometry) {
+  let rawRings = [];
+  if (geometry?.type === 'Polygon') {
+    rawRings = [geometry.coordinates?.[0]];
+  } else if (geometry?.type === 'MultiPolygon') {
+    rawRings = (geometry.coordinates || []).map((poly) => poly?.[0]);
+  }
+  return rawRings.filter(isClosedRing);
+}
+
+const CITY_ADMIN_LEVELS = new Set(['4', '6', '7', '8']);
+
+function featureOuterArea(feature) {
+  const rings = closedOuterRingsFromGeometry(feature.geometry);
+  if (!rings.length) return 0;
+  return rings.reduce((sum, ring) => sum + Math.abs(ringSignedArea(ring)), 0);
+}
+
+/** Prefer a municipality/state polygon (largest if several), not a random inner RA. */
+export function pickCityBoundaryFeature(features) {
+  const admin = (features || []).filter((f) => f?.properties?.boundary === 'administrative');
+  const preferred = admin.filter((f) =>
+    CITY_ADMIN_LEVELS.has(String(f.properties?.admin_level || ''))
+  );
+  const pool = preferred.length ? preferred : admin;
+  let best = null;
+  let bestArea = -1;
+  for (const f of pool) {
+    const area = featureOuterArea(f);
+    if (area > bestArea) {
+      bestArea = area;
+      best = f;
+    }
+  }
+  return best;
+}
+
+/** RFC 7946 holes are clockwise. OSM outers are usually CCW; using those as holes paints the mask over the whole map. */
+export function ringsAsPolygonHoles(rings) {
+  return rings.map((ring) => (ringSignedArea(ring) > 0 ? ring.slice().reverse() : ring.slice()));
+}
+
 /** GeoJSON source holding endpoint circles used alongside route-mode POI `within` filters */
 const ROUTE_ENDPOINT_POI_ZONES_SOURCE_ID = 'route-endpoint-poi-zones';
 
 /** Suffix on every app data layer id built from the PMTiles source (e.g. `ciclovia--pmtiles`). */
 const PMTILES_LAYER_SUFFIX = '--pmtiles';
+/** Same layers, painted from the per-city Overpass GeoJSON (what analytics counts). */
+export const GEOJSON_LAYER_SUFFIX = '--geojson';
+export const OSM_GEOJSON_SOURCE_ID = 'osm-geojson';
+
+/** Debug-panel overlap halo: fat translucent stroke under cycle lanes. */
+export const OVERLAP_XRAY_EVENT = 'ciclomapa:overlap-xray';
+export const OVERLAP_XRAY_STORAGE_KEY = 'ciclomapa-debug-overlap-xray';
+const OVERLAP_HALO_INFIX = '--halo';
+const overlapXrayOriginals = new WeakMap();
+
+export function readOverlapXrayEnabled() {
+  try {
+    return window.localStorage.getItem(OVERLAP_XRAY_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function dataLayerSuffix(layerId) {
+  if (layerId.endsWith(GEOJSON_LAYER_SUFFIX)) return GEOJSON_LAYER_SUFFIX;
+  if (layerId.endsWith(PMTILES_LAYER_SUFFIX)) return PMTILES_LAYER_SUFFIX;
+  return '';
+}
+
+function overlapHaloLayerId(baseLayerId) {
+  const suffix = dataLayerSuffix(baseLayerId);
+  if (!suffix) return `${baseLayerId}${OVERLAP_HALO_INFIX}`;
+  return `${baseLayerId.slice(0, -suffix.length)}${OVERLAP_HALO_INFIX}${suffix}`;
+}
+
+function isOverlapHaloLayer(layer) {
+  const id = layer?.id || '';
+  return (
+    layer?.type === 'line' &&
+    (id.includes(`${OVERLAP_HALO_INFIX}${PMTILES_LAYER_SUFFIX}`) ||
+      id.includes(`${OVERLAP_HALO_INFIX}${GEOJSON_LAYER_SUFFIX}`))
+  );
+}
+
+function isOverlapXrayCoreLayer(layer) {
+  if (!layer || layer.type !== 'line') return false;
+  const id = layer.id || '';
+  if (!dataLayerSuffix(id)) return false;
+  if (
+    id.includes('--interactive') ||
+    id.includes('--routes-active') ||
+    id.includes(OVERLAP_HALO_INFIX)
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function mapboxSourceFields(sourceId, sourceLayer) {
+  return sourceLayer ? { source: sourceId, 'source-layer': sourceLayer } : { source: sourceId };
+}
+
+/** Show a wide translucent halo under cycle lanes so stacked ways look brighter. */
+export function applyOverlapXray(map, enabled) {
+  if (!map || typeof map.getStyle !== 'function') return;
+  let style;
+  try {
+    style = map.getStyle();
+  } catch {
+    return;
+  }
+  const layers = style?.layers;
+  if (!Array.isArray(layers)) return;
+
+  for (const layer of layers) {
+    if (!isOverlapHaloLayer(layer)) continue;
+    const baseId = layer.id.replace(OVERLAP_HALO_INFIX, '');
+    const baseVisible =
+      typeof map.getLayer === 'function' &&
+      map.getLayer(baseId) &&
+      (typeof map.getLayoutProperty !== 'function' ||
+        map.getLayoutProperty(baseId, 'visibility') !== 'none');
+    map.setLayoutProperty(layer.id, 'visibility', enabled && baseVisible ? 'visible' : 'none');
+  }
+
+  const cores = layers.filter(isOverlapXrayCoreLayer);
+  if (enabled) {
+    let snap = overlapXrayOriginals.get(map);
+    if (!snap) {
+      snap = {};
+      overlapXrayOriginals.set(map, snap);
+    }
+    for (const layer of cores) {
+      if (!snap[layer.id]) {
+        snap[layer.id] = {
+          opacity:
+            typeof map.getPaintProperty === 'function'
+              ? map.getPaintProperty(layer.id, 'line-opacity')
+              : undefined,
+        };
+      }
+      map.setPaintProperty(layer.id, 'line-opacity', 0.75);
+    }
+    return;
+  }
+
+  const snap = overlapXrayOriginals.get(map);
+  if (!snap) return;
+  for (const layer of cores) {
+    const orig = snap[layer.id];
+    if (!orig) continue;
+    map.setPaintProperty(layer.id, 'line-opacity', orig.opacity ?? 1);
+  }
+  overlapXrayOriginals.delete(map);
+}
+
+/** Debug-only GeoJSON overlay for pairing tags (`ciclomapa:*`). Not used in production. */
+const DEDUPE_DEBUG_SOURCE_ID = 'dedupe-debug';
+
+const EMPTY_GEOJSON = { type: 'FeatureCollection', features: [] };
 
 const MISSING_BASEMAP_IMAGES = new Set([
   'turning-circle-outline',
@@ -93,6 +282,9 @@ const MISSING_BASEMAP_IMAGES = new Set([
 /** Geo sources for app data layers; basemap (e.g. composite) is everything else. */
 const CICLOMAPA_DATA_SOURCES = new Set([
   PMTILES_SOURCE_ID,
+  OSM_GEOJSON_SOURCE_ID,
+  DEDUPE_DEBUG_SOURCE_ID,
+  HALL_GIS_SOURCE_ID,
   'commentsSrc',
   'favoritesSrc',
   'route-selected',
@@ -144,6 +336,11 @@ class Map extends Component {
     this._onSearchResultPopupClosed = this._onSearchResultPopupClosed.bind(this);
     document.addEventListener('newComment', this.newComment);
     document.addEventListener('ciclomapa-comment-at', this.openCommentAtCoordinates);
+    this._onOverlapXray = (e) => {
+      applyOverlapXray(this.map, !!e.detail?.enabled);
+      this.setOpticalOverlap(!!e.detail?.enabled);
+    };
+    window.addEventListener(OVERLAP_XRAY_EVENT, this._onOverlapXray);
 
     if (ENABLE_COMMENTS) {
       this.airtableDatabase = new AirtableDatabase();
@@ -220,16 +417,39 @@ class Map extends Component {
   }
 
   convertFilterToMapboxFilter(l) {
-    const anyMatch = [
-      'any',
-      ...l.filters.map((f) =>
-        typeof f[0] === 'string'
-          ? ['==', ['get', f[0]], f[1]]
-          : ['all', ...f.map((f2) => ['==', ['get', f2[0]], f2[1]])]
-      ),
-    ];
-    if (!l.except?.length) return anyMatch;
-    return ['all', anyMatch, ...l.except.map((pair) => ['!=', ['get', pair[0]], pair[1]])];
+    if (l.mapboxFilter) return l.mapboxFilter;
+    return layerMatchExpression(l);
+  }
+
+  osmFilterLayerIds(layer) {
+    const suffixes = [PMTILES_LAYER_SUFFIX, GEOJSON_LAYER_SUFFIX];
+    if (layer.type === 'poi') {
+      return suffixes.flatMap((suffix) => {
+        const baseLayerId = layer.id + suffix;
+        return [baseLayerId + 'circles', baseLayerId, baseLayerId + 'polygon'];
+      });
+    }
+    return suffixes.flatMap((suffix) => {
+      const baseLayerId = layer.id + suffix;
+      return [
+        baseLayerId,
+        layer.id + '--interactive' + suffix,
+        layer.id + '--routes-active' + suffix,
+        overlapHaloLayerId(baseLayerId),
+        baseLayerId + '--arrows',
+      ];
+    });
+  }
+
+  applyOsmFiltersForLayer(layer) {
+    const map = this.map;
+    if (!map || (!layer?.filters && !layer?.mapboxFilter)) return;
+    const filters = this.convertFilterToMapboxFilter(layer);
+    this.osmFilterLayerIds(layer).forEach((id) => {
+      if (map.getLayer(id)) {
+        map.setFilter(id, filters);
+      }
+    });
   }
 
   getLayerUnderneathName(map) {
@@ -282,13 +502,20 @@ class Map extends Component {
     }
   }
 
-  initPOILayerForSource(l, sourceId) {
+  initPOILayerForSource(
+    l,
+    sourceId,
+    sourceLayer = PMTILES_SOURCE_LAYER,
+    layerSuffix = PMTILES_LAYER_SUFFIX
+  ) {
     if (!this.map.getSource(sourceId)) return;
 
     const filters = this.convertFilterToMapboxFilter(l);
-
-    const sourceLayer = PMTILES_SOURCE_LAYER;
-    const layerId = l.id + PMTILES_LAYER_SUFFIX;
+    const sourceFields = mapboxSourceFields(sourceId, sourceLayer);
+    const layerId = l.id + layerSuffix;
+    const featureStateTarget = (id) =>
+      sourceLayer ? { source: sourceId, sourceLayer, id } : { source: sourceId, id };
+    const startHidden = layerSuffix === GEOJSON_LAYER_SUFFIX;
 
     const layerUnderneathName = this.getLayerUnderneathName(this.map);
 
@@ -297,12 +524,12 @@ class Map extends Component {
       {
         id: layerId + 'circles',
         name: l.name,
-        source: sourceId,
-        'source-layer': sourceLayer,
+        ...sourceFields,
         filter: filters,
         description: l.description,
         type: 'circle',
         maxzoom: l.zoomThreshold,
+        ...(startHidden ? { layout: { visibility: 'none' } } : {}),
         paint: {
           'circle-radius': [
             'interpolate',
@@ -331,8 +558,7 @@ class Map extends Component {
     this.map.addLayer({
       id: layerId + 'polygon',
       name: l.name,
-      source: sourceId,
-      'source-layer': sourceLayer,
+      ...sourceFields,
       filter: filters,
       description: l.description,
       type: 'fill',
@@ -340,6 +566,7 @@ class Map extends Component {
         'fill-color': adjustColorBrightness(l.style.textColor, this.props.isDarkMode ? -0.1 : 0.2),
         'fill-opacity': 0.2,
       },
+      ...(startHidden ? { layout: { visibility: 'none' } } : {}),
       // }, layerUnderneathName); // This one should be on TOP of the rest!
     });
 
@@ -348,8 +575,7 @@ class Map extends Component {
       id: layerId,
       name: l.name,
       type: 'symbol',
-      source: sourceId,
-      'source-layer': sourceLayer,
+      ...sourceFields,
       filter: filters,
       description: l.description,
       minzoom: l.zoomThreshold,
@@ -374,6 +600,7 @@ class Map extends Component {
         'text-offset': [0, 0.5],
         'icon-allow-overlap': true,
         'icon-image': this.props.isDarkMode ? `${l.icon}` : `${l.icon}--light`,
+        ...(startHidden ? { visibility: 'none' } : {}),
       },
       paint: {
         'icon-occlusion-opacity': 1,
@@ -403,14 +630,7 @@ class Map extends Component {
 
       const clearHoveredPoi = () => {
         if (self.hoveredPOI == null) return;
-        self.map.setFeatureState(
-          {
-            source: sourceId,
-            sourceLayer: sourceLayer,
-            id: self.hoveredPOI,
-          },
-          { hover: false }
-        );
+        self.map.setFeatureState(featureStateTarget(self.hoveredPOI), { hover: false });
       };
 
       if (interactionType === 'mouseenter' && e.features.length > 0) {
@@ -421,14 +641,7 @@ class Map extends Component {
         self.map.getCanvas().style.cursor = 'pointer';
         clearHoveredPoi();
         self.hoveredPOI = featureId;
-        self.map.setFeatureState(
-          {
-            source: sourceId,
-            sourceLayer: sourceLayer,
-            id: featureId,
-          },
-          { hover: true }
-        );
+        self.map.setFeatureState(featureStateTarget(featureId), { hover: true });
       } else if (interactionType === 'mouseleave') {
         if (self.hoveredPOI != null) {
           self.map.getCanvas().style.cursor = '';
@@ -458,45 +671,68 @@ class Map extends Component {
     this.map.on('click', layerId, (e) => handlePOIInteraction(e, 'click'));
   }
 
-  initBoundaryLayer() {
-    // Deferred GeoJSON can resolve before the style is ready, and addSource() would
-    // throw. initLayers() calls this again once the map is loaded.
-    if (!this.map || !this.map.isStyleLoaded()) {
-      return;
-    }
-
+  tearDownBoundaryLayer() {
+    if (!this.map) return;
     if (this.map.getLayer('boundary-mask')) this.map.removeLayer('boundary-mask');
     if (this.map.getSource('boundaryMaskSrc')) this.map.removeSource('boundaryMaskSrc');
     if (this.map.getLayer('boundary-layer-halo')) this.map.removeLayer('boundary-layer-halo');
     if (this.map.getLayer('boundary-layer')) this.map.removeLayer('boundary-layer');
     if (this.map.getSource('boundaryLineSrc')) this.map.removeSource('boundaryLineSrc');
+  }
+
+  scheduleBoundaryLayerRetry(retryId) {
+    if (!this.map) return;
+    const retry = () => {
+      if (retryId !== this._boundaryRetryId) return;
+      this.map.off('idle', retry);
+      this.map.off('styledata', retry);
+      this.initBoundaryLayer();
+    };
+    this.map.once('idle', retry);
+    this.map.once('styledata', retry);
+  }
+
+  initBoundaryLayer() {
+    if (!this.map) return;
+    this._boundaryRetryId = (this._boundaryRetryId || 0) + 1;
+    const retryId = this._boundaryRetryId;
 
     // About modal loads the same city file for its stats, but the mask is only
     // for the analytics sidebar and the route panel.
     const showBoundary = this.props.shouldShowCityBoundary
       ? this.props.shouldShowCityBoundary()
       : this.props.needsCityGeoJsonContext?.();
-    if (!ENABLE_BOUNDARY_LAYER || !showBoundary) {
+    const shouldShow = ENABLE_BOUNDARY_LAYER && Boolean(showBoundary);
+
+    // Closing Analytics swaps PMTiles back in and isStyleLoaded() is often
+    // false during that. Still tear down so the mask doesn't stick.
+    if (!shouldShow) {
+      try {
+        this.tearDownBoundaryLayer();
+      } catch {
+        // Style may be mid-swap; skip this pass.
+      }
+      return;
+    }
+
+    // Reopening happens in the same style-not-loaded window. Don't add yet,
+    // and don't tear down a mask we are about to put back: wait until idle.
+    if (!this.map.isStyleLoaded()) {
+      this.scheduleBoundaryLayerRetry(retryId);
+      return;
+    }
+
+    try {
+      this.tearDownBoundaryLayer();
+    } catch {
+      this.scheduleBoundaryLayerRetry(retryId);
       return;
     }
 
     const isDarkMode = this.props.isDarkMode;
     const boundaryLineColor = isDarkMode ? MAP_COLORS.DARK.BOUNDARY : MAP_COLORS.LIGHT.BOUNDARY;
 
-    const boundaryFeatures = (this.props.data?.features || []).filter(
-      (f) => f.properties?.boundary === 'administrative'
-    );
-
-    let boundary;
-    for (const adminLevel of ['8', '7', '9', '10', '6']) {
-      boundary = boundaryFeatures.find(
-        (f) => String(f.properties?.admin_level || '') === adminLevel
-      );
-      if (boundary) break;
-    }
-    if (!boundary) {
-      boundary = boundaryFeatures[0];
-    }
+    const boundary = pickCityBoundaryFeature(this.props.data?.features);
 
     if (!boundary) {
       if (this.map.getLayer('boundary-layer')) this.map.removeLayer('boundary-layer');
@@ -511,20 +747,7 @@ class Map extends Component {
     // renderer, it's just skipped, which paints the mask across the *whole* map
     // instead of just outside the city. Treat anything but a proper closed ring
     // (4+ points, first === last) as "no boundary data" rather than risk that.
-    let rawRings = [];
-    if (boundary.geometry?.type === 'Polygon') {
-      rawRings = [boundary.geometry.coordinates?.[0]];
-    } else if (boundary.geometry?.type === 'MultiPolygon') {
-      rawRings = (boundary.geometry.coordinates || []).map((poly) => poly?.[0]);
-    }
-    const outerRings = rawRings.filter((ring) => {
-      if (!Array.isArray(ring) || ring.length < 4) return false;
-      const first = ring[0];
-      const last = ring[ring.length - 1];
-      return (
-        Array.isArray(first) && Array.isArray(last) && first[0] === last[0] && first[1] === last[1]
-      );
-    });
+    const outerRings = closedOuterRingsFromGeometry(boundary.geometry);
 
     if (outerRings.length === 0) {
       if (this.map.getLayer('boundary-layer')) this.map.removeLayer('boundary-layer');
@@ -571,54 +794,66 @@ class Map extends Component {
                 [-180, 90],
                 [-180, -90],
               ],
-              ...outerRings,
+              ...ringsAsPolygonHoles(outerRings),
             ],
           },
         },
       ],
     };
 
-    this.map.addSource('boundaryMaskSrc', {
-      type: 'geojson',
-      data: maskData,
-    });
+    try {
+      this.map.addSource('boundaryMaskSrc', {
+        type: 'geojson',
+        data: maskData,
+      });
 
-    this.map.addLayer(
-      {
-        id: 'boundary-mask',
-        type: 'fill',
-        source: 'boundaryMaskSrc',
-        paint: {
-          'fill-color': '#000000',
-          'fill-opacity': ['interpolate', ['linear'], ['zoom'], 9, 0, 12, isDarkMode ? 0.45 : 0.25],
+      this.map.addLayer(
+        {
+          id: 'boundary-mask',
+          type: 'fill',
+          source: 'boundaryMaskSrc',
+          paint: {
+            'fill-color': '#000000',
+            'fill-opacity': [
+              'interpolate',
+              ['linear'],
+              ['zoom'],
+              9,
+              0.15,
+              13,
+              isDarkMode ? 0.5 : 0.3,
+            ],
+          },
         },
-      },
-      beforeRouteLayer
-    );
+        beforeRouteLayer
+      );
 
-    this.map.addSource('boundaryLineSrc', {
-      type: 'geojson',
-      data: boundaryLineData,
-    });
+      this.map.addSource('boundaryLineSrc', {
+        type: 'geojson',
+        data: boundaryLineData,
+      });
 
-    this.map.addLayer(
-      {
-        id: 'boundary-layer',
-        type: 'line',
-        source: 'boundaryLineSrc',
-        layout: {
-          'line-join': 'round',
-          'line-cap': 'round',
+      this.map.addLayer(
+        {
+          id: 'boundary-layer',
+          type: 'line',
+          source: 'boundaryLineSrc',
+          layout: {
+            'line-join': 'round',
+            'line-cap': 'round',
+          },
+          paint: {
+            'line-color': boundaryLineColor,
+            'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2, 14, 1],
+            'line-opacity': ['interpolate', ['linear'], ['zoom'], 9, 0.5, 15, 1],
+            'line-dasharray': [1.5, 2.5],
+          },
         },
-        paint: {
-          'line-color': boundaryLineColor,
-          'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2, 14, 1],
-          'line-opacity': ['interpolate', ['linear'], ['zoom'], 9, 0.5, 15, 1],
-          'line-dasharray': [1.5, 2.5],
-        },
-      },
-      beforeRouteLayer
-    );
+        beforeRouteLayer
+      );
+    } catch {
+      this.scheduleBoundaryLayerRetry(retryId);
+    }
   }
 
   // Boundary mask (disabled) — dims everything outside the city polygon.
@@ -785,7 +1020,12 @@ class Map extends Component {
     });
   }
 
-  initCyclepathLayerForSource(l, sourceId) {
+  initCyclepathLayerForSource(
+    l,
+    sourceId,
+    sourceLayer = PMTILES_SOURCE_LAYER,
+    layerSuffix = PMTILES_LAYER_SUFFIX
+  ) {
     if (!this.map.getSource(sourceId)) return;
 
     const filters = this.convertFilterToMapboxFilter(l);
@@ -793,33 +1033,46 @@ class Map extends Component {
     const layerUnderneathName = this.getLayerUnderneathName(this.map);
     const self = this;
 
-    const sourceLayer = PMTILES_SOURCE_LAYER;
-    const interactiveLayerId = l.id + '--interactive' + PMTILES_LAYER_SUFFIX;
-    const normalLayerId = l.id + PMTILES_LAYER_SUFFIX;
-    const routesActiveLayerId = l.id + '--routes-active' + PMTILES_LAYER_SUFFIX;
+    const sourceFields = mapboxSourceFields(sourceId, sourceLayer);
+    const featureStateTarget = (id) =>
+      sourceLayer ? { source: sourceId, sourceLayer, id } : { source: sourceId, id };
+    const isDebugGeoJsonOverlay = !sourceLayer && l.onlyDebug;
+    const startHidden = layerSuffix === GEOJSON_LAYER_SUFFIX;
+    const interactiveLayerId = l.id + '--interactive' + layerSuffix;
+    const normalLayerId = l.id + layerSuffix;
+    const haloLayerId = overlapHaloLayerId(normalLayerId);
+    const routesActiveLayerId = l.id + '--routes-active' + layerSuffix;
 
-    const dashedLineStyle = { 'line-dasharray': [1, 1] };
-    // const dashedLineStyle = {
-    //     'line-dasharray': [
-    //         "step",
-    //         ["zoom"],
-    //         ["literal", [0.5, 1]],
-    //         15,
-    //         ["literal", [1.75, 1]],
-    //         16,
-    //         ["literal", [1, 0.75]],
-    //         17,
-    //         ["literal", [1, 0.5]]
-    //     ]
-    // };
+    const lineOffset = [
+      'interpolate',
+      ['exponential', 1.5],
+      ['zoom'],
+      10,
+      [
+        'case',
+        ['==', ['get', 'cycleway:right'], 'lane'],
+        Math.max(1, l.style.lineWidth / 4),
+        ['==', ['get', 'cycleway:left'], 'lane'],
+        Math.min(-1, -l.style.lineWidth / 4),
+        0,
+      ],
+      18,
+      [
+        'case',
+        ['==', ['get', 'cycleway:right'], 'lane'],
+        l.style.lineWidth * DEFAULT_LINE_WIDTH_MULTIPLIER,
+        ['==', ['get', 'cycleway:left'], 'lane'],
+        -l.style.lineWidth * DEFAULT_LINE_WIDTH_MULTIPLIER,
+        0,
+      ],
+    ];
 
     // Interactive layer is wider than the actual layer to improve usability
     this.map.addLayer(
       {
         id: interactiveLayerId,
         type: 'line',
-        source: sourceId,
-        'source-layer': sourceLayer,
+        ...sourceFields,
         filter: filters,
         paint: {
           'line-opacity': [
@@ -828,29 +1081,7 @@ class Map extends Component {
             1, // Selected
             0,
           ],
-          'line-offset': [
-            'interpolate',
-            ['exponential', 1.5],
-            ['zoom'],
-            10,
-            [
-              'case',
-              ['==', ['get', 'cycleway:right'], 'lane'],
-              Math.max(1, l.style.lineWidth / 4),
-              ['==', ['get', 'cycleway:left'], 'lane'],
-              Math.min(-1, -l.style.lineWidth / 4),
-              0,
-            ],
-            18,
-            [
-              'case',
-              ['==', ['get', 'cycleway:right'], 'lane'],
-              l.style.lineWidth * DEFAULT_LINE_WIDTH_MULTIPLIER,
-              ['==', ['get', 'cycleway:left'], 'lane'],
-              -l.style.lineWidth * DEFAULT_LINE_WIDTH_MULTIPLIER,
-              0,
-            ],
-          ],
+          'line-offset': lineOffset,
           'line-color': adjustColorBrightness(
             l.style.lineColor,
             this.props.isDarkMode ? -0.7 : 0.7
@@ -859,6 +1090,7 @@ class Map extends Component {
         },
         layout: {
           'line-elevation-reference': 'ground',
+          ...(startHidden ? { visibility: 'none' } : {}),
         },
       },
       layerUnderneathName
@@ -868,8 +1100,7 @@ class Map extends Component {
       {
         id: normalLayerId,
         type: 'line',
-        source: sourceId,
-        'source-layer': sourceLayer,
+        ...sourceFields,
         name: l.name,
         description: l.description,
         filter: filters,
@@ -886,29 +1117,7 @@ class Map extends Component {
               adjustColorBrightness(l.style.lineColor, this.props.isDarkMode ? 0.0 : -0.1, 'hsl'), // Default
             ],
           ],
-          'line-offset': [
-            'interpolate',
-            ['exponential', 1.5],
-            ['zoom'],
-            10,
-            [
-              'case',
-              ['==', ['get', 'cycleway:right'], 'lane'],
-              Math.max(1, l.style.lineWidth / 4),
-              ['==', ['get', 'cycleway:left'], 'lane'],
-              Math.min(-1, -l.style.lineWidth / 4),
-              0,
-            ],
-            18,
-            [
-              'case',
-              ['==', ['get', 'cycleway:right'], 'lane'],
-              l.style.lineWidth * DEFAULT_LINE_WIDTH_MULTIPLIER,
-              ['==', ['get', 'cycleway:left'], 'lane'],
-              -l.style.lineWidth * DEFAULT_LINE_WIDTH_MULTIPLIER,
-              0,
-            ],
-          ],
+          'line-offset': lineOffset,
           'line-width': [
             'interpolate',
             ['exponential', 1.5],
@@ -918,89 +1127,182 @@ class Map extends Component {
             18,
             l.style.lineWidth * DEFAULT_LINE_WIDTH_MULTIPLIER,
           ],
-          ...(l.style.lineStyle === 'dashed' && dashedLineStyle),
+          ...(l.style.lineStyle === 'dashed' && { 'line-dasharray': [1, 1] }),
         },
         layout: {
           'line-elevation-reference': 'ground',
           ...(l.style.lineStyle === 'dashed' ? {} : { 'line-join': 'round', 'line-cap': 'round' }),
+          ...(startHidden ? { visibility: 'none' } : {}),
         },
       },
       layerUnderneathName
     );
 
-    const arrowLayerId = normalLayerId + '--arrows';
-    const arrowBase = arrowIconsByLayer[l.name];
-    const useSdf = !arrowBase;
-    const arrowIconName = useSdf
-      ? 'arrowSdf'
-      : this.props.isDarkMode
-        ? arrowBase
-        : `${arrowBase}--light`;
-
     this.map.addLayer(
       {
-        id: arrowLayerId,
-        type: 'symbol',
-        source: sourceId,
-        'source-layer': sourceLayer,
+        id: haloLayerId,
+        type: 'line',
+        ...sourceFields,
         filter: filters,
-        minzoom: 12,
-        layout: {
-          'symbol-placement': 'line',
-          'symbol-spacing': ['interpolate', ['exponential', 1.5], ['zoom'], 12, 20, 16, 80],
-          'icon-image': arrowIconName,
-          'icon-size': [
+        paint: {
+          'line-color': adjustColorBrightness(
+            l.style.lineColor,
+            this.props.isDarkMode ? 0.15 : -0.05,
+            'hsl'
+          ),
+          'line-opacity': 0.28,
+          'line-offset': lineOffset,
+          'line-width': [
             'interpolate',
             ['exponential', 1.5],
             ['zoom'],
             10,
-            (Math.max(1, l.style.lineWidth / LOW_ZOOM_WIDTH_DIVISOR) / 32) * (useSdf ? 1 : 0.5),
+            Math.max(4, (l.style.lineWidth / LOW_ZOOM_WIDTH_DIVISOR) * 3),
             18,
-            ((l.style.lineWidth * DEFAULT_LINE_WIDTH_MULTIPLIER) / 24) * (useSdf ? 1 : 0.5),
-          ],
-          'icon-rotation-alignment': 'map',
-          'icon-allow-overlap': true,
-          'icon-ignore-placement': true,
-          'icon-padding': 4,
-          'icon-offset': [
-            'case',
-            ['==', ['get', 'cycleway:right'], 'lane'],
-            [0, 44],
-            ['==', ['get', 'cycleway:left'], 'lane'],
-            [0, -44],
-            [0, 0],
+            l.style.lineWidth * DEFAULT_LINE_WIDTH_MULTIPLIER * 2.8,
           ],
         },
-        paint: {
-          'icon-occlusion-opacity': 1,
-          ...(useSdf && {
-            'icon-color': adjustColorBrightness(
-              l.style.lineColor,
-              this.props.isDarkMode ? 0.0 : -0.1,
-              'hsl'
-            ),
-            'icon-halo-width': 1,
-            'icon-halo-blur': 0,
-            'icon-halo-color': this.props.isDarkMode
-              ? MAP_COLORS.DARK.HALO
-              : MAP_COLORS.LIGHT.ICON_HALO,
-          }),
-          'icon-opacity': [
-            'case',
-            ['==', ['get', 'oneway:bicycle'], 'no'],
-            0,
-            ['==', ['get', 'oneway:bicycle'], 'yes'],
-            ['case', ['boolean', ['feature-state', 'hover'], false], 0.7, 1],
-            ['==', ['get', 'oneway'], 'no'],
-            0,
-            ['==', ['get', 'oneway'], 'yes'],
-            ['case', ['boolean', ['feature-state', 'hover'], false], 0.7, 1],
-            0,
-          ],
+        layout: {
+          'line-elevation-reference': 'ground',
+          'line-join': 'round',
+          'line-cap': 'round',
+          visibility: 'none',
         },
       },
-      layerUnderneathName
+      normalLayerId
     );
+
+    if (isDebugGeoJsonOverlay) {
+      this.map.on('click', interactiveLayerId, (e) => {
+        if (e.target.getZoom() < INTERACTIVE_LAYERS_ZOOM_THRESHOLD) {
+          return;
+        }
+        if (e && e.features && e.features.length > 0 && !e.originalEvent.defaultPrevented) {
+          if (self.props.isInRouteMode) {
+            e.originalEvent.preventDefault();
+            return;
+          }
+
+          if (self.selectedCycleway) {
+            try {
+              self.map.setFeatureState(featureStateTarget(self.selectedCycleway), {
+                selected: false,
+              });
+            } catch (err) {}
+          }
+          self.selectedCycleway = e.features[0].id;
+
+          // Copy clicked lane OSM id to clipboard for pairing debug.
+          try {
+            const clickedFeature = e.features[0];
+            const featureId =
+              clickedFeature?.properties?.id ?? clickedFeature?.properties?.['@id'] ?? null;
+
+            let osmFullId = null;
+            if (typeof featureId === 'string' && /^(node|way|relation)\/\d+$/.test(featureId)) {
+              osmFullId = featureId;
+            } else if (typeof featureId === 'number') {
+              osmFullId = `way/${featureId}`;
+            } else if (typeof featureId === 'string' && /^\d+$/.test(featureId)) {
+              osmFullId = `way/${featureId}`;
+            }
+
+            if (osmFullId && navigator?.clipboard?.writeText) {
+              navigator.clipboard.writeText(String(osmFullId)).catch(() => {});
+            }
+          } catch (err) {}
+
+          try {
+            self.map.setFeatureState(featureStateTarget(self.selectedCycleway), {
+              selected: true,
+            });
+          } catch (err) {}
+
+          const layer = self.props.layers.find(
+            (ly) => ly.id === e.features[0].layer.id.split('--')[0]
+          );
+          self.popups.showCyclewayPopup(e, layer);
+          e.originalEvent.preventDefault();
+        }
+      });
+      return;
+    }
+
+    if (!l.onlyDebug) {
+      const arrowLayerId = normalLayerId + '--arrows';
+      const arrowBase = arrowIconsByLayer[l.name];
+      const useSdf = !arrowBase;
+      const arrowIconName = useSdf
+        ? 'arrowSdf'
+        : this.props.isDarkMode
+          ? arrowBase
+          : `${arrowBase}--light`;
+
+      this.map.addLayer(
+        {
+          id: arrowLayerId,
+          type: 'symbol',
+          ...sourceFields,
+          filter: filters,
+          minzoom: 12,
+          layout: {
+            'symbol-placement': 'line',
+            'symbol-spacing': ['interpolate', ['exponential', 1.5], ['zoom'], 12, 20, 16, 80],
+            'icon-image': arrowIconName,
+            'icon-size': [
+              'interpolate',
+              ['exponential', 1.5],
+              ['zoom'],
+              10,
+              (Math.max(1, l.style.lineWidth / LOW_ZOOM_WIDTH_DIVISOR) / 32) * (useSdf ? 1 : 0.5),
+              18,
+              ((l.style.lineWidth * DEFAULT_LINE_WIDTH_MULTIPLIER) / 24) * (useSdf ? 1 : 0.5),
+            ],
+            'icon-rotation-alignment': 'map',
+            'icon-allow-overlap': true,
+            'icon-ignore-placement': true,
+            'icon-padding': 4,
+            'icon-offset': [
+              'case',
+              ['==', ['get', 'cycleway:right'], 'lane'],
+              [0, 44],
+              ['==', ['get', 'cycleway:left'], 'lane'],
+              [0, -44],
+              [0, 0],
+            ],
+            ...(startHidden ? { visibility: 'none' } : {}),
+          },
+          paint: {
+            'icon-occlusion-opacity': 1,
+            ...(useSdf && {
+              'icon-color': adjustColorBrightness(
+                l.style.lineColor,
+                this.props.isDarkMode ? 0.0 : -0.1,
+                'hsl'
+              ),
+              'icon-halo-width': 1,
+              'icon-halo-blur': 0,
+              'icon-halo-color': this.props.isDarkMode
+                ? MAP_COLORS.DARK.HALO
+                : MAP_COLORS.LIGHT.ICON_HALO,
+            }),
+            'icon-opacity': [
+              'case',
+              ['==', ['get', 'oneway:bicycle'], 'no'],
+              0,
+              ['==', ['get', 'oneway:bicycle'], 'yes'],
+              ['case', ['boolean', ['feature-state', 'hover'], false], 0.7, 1],
+              ['==', ['get', 'oneway'], 'no'],
+              0,
+              ['==', ['get', 'oneway'], 'yes'],
+              ['case', ['boolean', ['feature-state', 'hover'], false], 0.7, 1],
+              0,
+            ],
+          },
+        },
+        layerUnderneathName
+      );
+    }
 
     // Muted duplicate of the cycling layer shown only while routes are displayed.
     // Differences from the normal layer above:
@@ -1013,15 +1315,15 @@ class Map extends Component {
       {
         id: routesActiveLayerId,
         type: 'line',
-        source: sourceId,
-        'source-layer': sourceLayer,
+        ...sourceFields,
         name: l.name + ' (Routes Active)',
         description: l.description,
         filter: filters,
         paint: {
           'line-occlusion-opacity': 1,
           'line-color': adjustColorBrightness(
-            this.props.layers.find((layer) => layer.name === 'Ciclovia').style.lineColor,
+            this.props.layers.find((layer) => layer.name === 'Ciclovia')?.style.lineColor ||
+              l.style.lineColor,
             this.props.isDarkMode ? -0.6 : 0.5
           ),
           'line-width': [
@@ -1033,7 +1335,7 @@ class Map extends Component {
             18,
             l.style.lineWidth * ROUTES_ACTIVE_HIGH_ZOOM_WIDTH_MULTIPLIER,
           ],
-          ...(l.style.lineStyle === 'dashed' && dashedLineStyle),
+          ...(l.style.lineStyle === 'dashed' && { 'line-dasharray': [1, 1] }),
         },
         layout: {
           'line-elevation-reference': 'ground',
@@ -1057,21 +1359,65 @@ class Map extends Component {
 
         if (self.selectedCycleway) {
           try {
-            self.map.setFeatureState(
-              { source: sourceId, sourceLayer: sourceLayer, id: self.selectedCycleway },
-              { selected: false }
-            );
+            self.map.setFeatureState(featureStateTarget(self.selectedCycleway), {
+              selected: false,
+            });
           } catch (err) {}
         }
         self.selectedCycleway = e.features[0].id;
+
+        // DO NOT SHIP THIS CODE! ONLY FOR DEVELOPMENT PURPOSES!
+        // Copy clicked lane OSM id to clipboard for quick debugging.
+        // Mapbox/osmtogeojson feature ids usually come as "way/<osm_id>" (or "relation/<osm_id>").
+        // Copy the full "way/<number>" string for quick debugging.
         try {
-          self.map.setFeatureState(
-            { source: sourceId, sourceLayer: sourceLayer, id: self.selectedCycleway },
-            {
-              selected: true,
-              ...(self.hoveredCycleway === self.selectedCycleway ? { hover: true } : {}),
+          const clickedFeature = e.features[0];
+          const featureId =
+            clickedFeature?.properties?.id ?? clickedFeature?.properties?.['@id'] ?? null;
+
+          let osmFullId = null;
+          if (typeof featureId === 'string' && /^(node|way|relation)\/\d+$/.test(featureId)) {
+            osmFullId = featureId;
+          } else if (typeof featureId === 'number') {
+            osmFullId = `way/${featureId}`;
+          } else if (typeof featureId === 'string' && /^\d+$/.test(featureId)) {
+            osmFullId = `way/${featureId}`;
+          }
+
+          if (osmFullId) {
+            const text = String(osmFullId);
+            const fallbackCopy = (value) => {
+              const ta = document.createElement('textarea');
+              ta.value = value;
+              ta.style.position = 'fixed';
+              ta.style.left = '-1000px';
+              ta.style.top = '-1000px';
+              document.body.appendChild(ta);
+              ta.focus();
+              ta.select();
+              try {
+                document.execCommand('copy');
+              } catch (err) {
+                // ignore
+              }
+              document.body.removeChild(ta);
+            };
+
+            if (navigator?.clipboard?.writeText) {
+              navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+            } else {
+              fallbackCopy(text);
             }
-          );
+          }
+        } catch (err) {
+          // Clipboard is a best-effort feature; don't break map interactions.
+        }
+
+        try {
+          self.map.setFeatureState(featureStateTarget(self.selectedCycleway), {
+            selected: true,
+            ...(self.hoveredCycleway === self.selectedCycleway ? { hover: true } : {}),
+          });
         } catch (err) {}
 
         const layer = self.props.layers.find((l) => l.id === e.features[0].layer.id.split('--')[0]);
@@ -1101,26 +1447,12 @@ class Map extends Component {
         self.map.getCanvas().style.cursor = 'pointer';
 
         if (self.hoveredCycleway) {
-          self.map.setFeatureState(
-            {
-              source: sourceId,
-              sourceLayer: sourceLayer,
-              id: self.hoveredCycleway,
-            },
-            { hover: false }
-          );
+          self.map.setFeatureState(featureStateTarget(self.hoveredCycleway), { hover: false });
         }
 
         self.hoveredCycleway = e.features[0].id;
         self.hoveredCyclewayLayerId = interactiveLayerId;
-        self.map.setFeatureState(
-          {
-            source: sourceId,
-            sourceLayer: sourceLayer,
-            id: self.hoveredCycleway,
-          },
-          { hover: true }
-        );
+        self.map.setFeatureState(featureStateTarget(self.hoveredCycleway), { hover: true });
       }
     });
 
@@ -1128,14 +1460,7 @@ class Map extends Component {
       console.debug('mouseleave', interactiveLayerId);
       if (self.hoveredCyclewayLayerId !== interactiveLayerId) return;
       if (self.hoveredCycleway) {
-        self.map.setFeatureState(
-          {
-            source: sourceId,
-            sourceLayer: sourceLayer,
-            id: self.hoveredCycleway,
-          },
-          { hover: false }
-        );
+        self.map.setFeatureState(featureStateTarget(self.hoveredCycleway), { hover: false });
 
         self.map.getCanvas().style.cursor = '';
       }
@@ -1149,7 +1474,10 @@ class Map extends Component {
 
     let commentsData;
     try {
-      commentsData = await this.airtableDatabase.getComments({ fresh });
+      commentsData = await this.airtableDatabase.getComments({
+        fresh,
+        all: this.showsMapperLayers(),
+      });
     } catch (err) {
       console.warn('Failed to load comments', err);
       // Keep whatever is already on the map; a transient failure
@@ -1396,7 +1724,33 @@ class Map extends Component {
       });
     }
 
-    // layers.json is ordered from most to least important, but we
+    if (!map.getSource(OSM_GEOJSON_SOURCE_ID)) {
+      map.addSource(OSM_GEOJSON_SOURCE_ID, {
+        type: 'geojson',
+        data:
+          this.props.data && this.props.data.type === 'FeatureCollection'
+            ? this.props.data
+            : EMPTY_GEOJSON,
+        promoteId: 'id',
+      });
+    }
+
+    if (this.showsMapperLayers() && !map.getSource(DEDUPE_DEBUG_SOURCE_ID)) {
+      map.addSource(DEDUPE_DEBUG_SOURCE_ID, {
+        type: 'geojson',
+        data: EMPTY_GEOJSON,
+        promoteId: 'id',
+      });
+    }
+
+    if (this.showsMapperLayers() && !map.getSource(HALL_GIS_SOURCE_ID)) {
+      map.addSource(HALL_GIS_SOURCE_ID, {
+        type: 'geojson',
+        data: EMPTY_GEOJSON,
+      });
+    }
+
+    // Layer definitions are ordered from most to least important, but we
     //   want the most important ones to be on top so we add in reverse.
     // Slice is used here to don't destructively reverse the original array.
     if (this.pmtilesLoadedSuccessfully) {
@@ -1404,13 +1758,33 @@ class Map extends Component {
         .slice()
         .reverse()
         .forEach((l) => {
+          if (l.onlyDebug) {
+            if (this.showsMapperLayers()) {
+              if (l.debugSource === 'pmtiles') {
+                this.initCyclepathLayerForSource(l, PMTILES_SOURCE_ID);
+              } else if (l.debugSource === HALL_GIS_DEBUG_SOURCE) {
+                this.initCyclepathLayerForSource(l, HALL_GIS_SOURCE_ID, null);
+              } else {
+                this.initCyclepathLayerForSource(l, DEDUPE_DEBUG_SOURCE_ID, null);
+              }
+            }
+            return;
+          }
           if (!l.type || l.type === 'way') {
             this.initCyclepathLayerForSource(l, PMTILES_SOURCE_ID);
+            this.initCyclepathLayerForSource(l, OSM_GEOJSON_SOURCE_ID, null, GEOJSON_LAYER_SUFFIX);
           } else if (l.type === 'poi' && l.filters) {
             this.initPOILayerForSource(l, PMTILES_SOURCE_ID);
+            this.initPOILayerForSource(l, OSM_GEOJSON_SOURCE_ID, null, GEOJSON_LAYER_SUFFIX);
           }
         });
       this.layersInitialized = true;
+      this.setCityGeoJsonData(this.props.data);
+      this.setDedupeDebugData(this.props.data);
+      this.loadHallGis();
+      this.updateLayerVisibility();
+      if (readOverlapXrayEnabled()) applyOverlapXray(map, true);
+      this.setOpticalOverlap(readOverlapXrayEnabled());
     }
 
     if (map.getLayer('mapbox-satellite')) {
@@ -1755,20 +2129,30 @@ class Map extends Component {
   componentDidUpdate(prevProps) {
     const map = this.map;
 
+    if (
+      this.opticalOverlap?.enabled &&
+      (prevProps.data !== this.props.data || prevProps.layers !== this.props.layers)
+    ) {
+      this.opticalOverlap.refresh();
+    }
+
     if (!map) {
       return;
     }
 
     if (this.props.data !== prevProps.data) {
-      // Note: don't touch originalRouteEndpointPoiFilters here. GeoJSON isn't a map
-      // source anymore, and it typically arrives *after* the route panel opens; wiping
-      // the stored filters would leave the route-endpoint `within` filter stuck on the
-      // POI layers when the route is cleared.
+      // Don't wipe originalRouteEndpointPoiFilters here. City GeoJSON typically
+      // arrives *after* the route panel opens; resetting those stored filters
+      // would leave the route-endpoint `within` filter stuck when the route is cleared.
       this.initBoundaryLayer();
+      this.setCityGeoJsonData(this.props.data);
+      this.setDedupeDebugData(this.props.data);
     }
 
-    if (this.props.location !== prevProps.location && this.popups) {
-      this.popups.setSelectedAreaLabel(this.props.location);
+    if (this.props.location !== prevProps.location) {
+      if (this.popups) this.popups.setSelectedAreaLabel(this.props.location);
+      this.setDedupeDebugData(this.props.data);
+      this.loadHallGis();
     }
 
     if (this.props.style !== prevProps.style) {
@@ -1809,9 +2193,19 @@ class Map extends Component {
       }
     }
 
+    if (this.props.layersVersion !== prevProps.layersVersion) {
+      this.originalRouteEndpointPoiFilters = null;
+      this.props.layers.forEach((layer) => this.applyOsmFiltersForLayer(layer));
+      this.updateLayerVisibility();
+    }
+
     const layersChanged = this.props.layers.some((layer, index) => {
       const prevLayer = prevProps.layers[index];
-      return !prevLayer || layer.isActive !== prevLayer.isActive;
+      return (
+        !prevLayer ||
+        layer.isActive !== prevLayer.isActive ||
+        layer.isAvailable !== prevLayer.isAvailable
+      );
     });
 
     const routesChanged = this.props.routes !== prevProps.routes;
@@ -1856,6 +2250,11 @@ class Map extends Component {
 
     if (this.props.cleanMode !== prevProps.cleanMode) {
       this.applyCleanModeBasemapLabels();
+      this.updateLayerVisibility();
+    }
+
+    if (this.props.isSidebarOpen !== prevProps.isSidebarOpen) {
+      this.initBoundaryLayer();
       this.updateLayerVisibility();
     }
   }
@@ -2351,32 +2750,19 @@ class Map extends Component {
         const originalFilter = this.convertFilterToMapboxFilter(layer);
         const endpointWithinFilter = ['all', originalFilter, spatialFilter];
 
-        const layerId = layer.id + PMTILES_LAYER_SUFFIX;
-        const circlesLayerId = layerId + 'circles';
-        const polygonLayerId = layerId + 'polygon';
-
-        // Store original filter if not already stored
         if (!this.originalRouteEndpointPoiFilters) {
           this.originalRouteEndpointPoiFilters = {};
         }
-        if (!this.originalRouteEndpointPoiFilters[circlesLayerId]) {
-          this.originalRouteEndpointPoiFilters[circlesLayerId] = originalFilter;
-        }
-        if (!this.originalRouteEndpointPoiFilters[layerId]) {
-          this.originalRouteEndpointPoiFilters[layerId] = originalFilter;
-        }
-        if (!this.originalRouteEndpointPoiFilters[polygonLayerId]) {
-          this.originalRouteEndpointPoiFilters[polygonLayerId] = originalFilter;
-        }
 
-        // Apply within filter to all three layer types (circles, symbols, polygons)
-        [circlesLayerId, layerId, polygonLayerId].forEach((id) => {
-          if (map.getLayer(id)) {
-            try {
-              map.setFilter(id, endpointWithinFilter);
-            } catch (e) {
-              console.warn('Error setting within filter for', id, e);
-            }
+        this.osmFilterLayerIds(layer).forEach((id) => {
+          if (!map.getLayer(id)) return;
+          if (!this.originalRouteEndpointPoiFilters[id]) {
+            this.originalRouteEndpointPoiFilters[id] = originalFilter;
+          }
+          try {
+            map.setFilter(id, endpointWithinFilter);
+          } catch (e) {
+            console.warn('Error setting within filter for', id, e);
           }
         });
       });
@@ -2388,11 +2774,7 @@ class Map extends Component {
         );
 
         routeEndpointPoiLayers.forEach((layer) => {
-          const layerId = layer.id + PMTILES_LAYER_SUFFIX;
-          const circlesLayerId = layerId + 'circles';
-          const polygonLayerId = layerId + 'polygon';
-
-          [circlesLayerId, layerId, polygonLayerId].forEach((id) => {
+          this.osmFilterLayerIds(layer).forEach((id) => {
             if (map.getLayer(id) && this.originalRouteEndpointPoiFilters[id]) {
               try {
                 map.setFilter(id, this.originalRouteEndpointPoiFilters[id]);
@@ -2412,6 +2794,156 @@ class Map extends Component {
     }
   }
 
+  showsMapperLayers() {
+    return Boolean(this.props.mapperMode || this.props.debugMode);
+  }
+
+  setDedupeDebugData(data) {
+    if (!this.map || !this.showsMapperLayers()) return;
+    const source = this.map.getSource(DEDUPE_DEBUG_SOURCE_ID);
+    if (!source) return;
+    if (data && data.type === 'FeatureCollection') {
+      tagHallInventories(data, this.props.location);
+      this.applyHallGisDiff(data, this._hallGisData);
+      source.setData(data);
+      return;
+    }
+    source.setData(EMPTY_GEOJSON);
+  }
+
+  setOpticalOverlap(enabled) {
+    if (!this.map) return;
+    if (!this.opticalOverlap) {
+      if (!enabled) return;
+      this.opticalOverlap = new OpticalOverlap(this.map, () => this.opticalOverlapLines());
+    }
+    this.opticalOverlap.setEnabled(enabled);
+  }
+
+  /** Lines of every active way layer (OSM city data) and official GIS layer, for the optical overlap. */
+  opticalOverlapLines() {
+    const active = (layer) => layer.isActive && layer.isAvailable !== false && layer.filters;
+    const osmLayers = (this.props.layers || []).filter(
+      (layer) => active(layer) && !layer.onlyDebug && layer.type !== 'poi'
+    );
+    const gisLayers = (this.props.layers || []).filter(
+      (layer) => active(layer) && layer.debugSource === HALL_GIS_DEBUG_SOURCE
+    );
+    const matches = (layer, props) =>
+      layer.filters.some((pair) =>
+        typeof pair[0] === 'string'
+          ? props[pair[0]] === pair[1]
+          : pair.every(([key, value]) => props[key] === value)
+      ) && !(layer.except || []).some(([key, value]) => props[key] === value);
+
+    const lines = [];
+    const addLine = (coords) => {
+      const bbox = [Infinity, Infinity, -Infinity, -Infinity];
+      for (const [lng, lat] of coords) {
+        bbox[0] = Math.min(bbox[0], lng);
+        bbox[1] = Math.min(bbox[1], lat);
+        bbox[2] = Math.max(bbox[2], lng);
+        bbox[3] = Math.max(bbox[3], lat);
+      }
+      lines.push({ coords, bbox });
+    };
+    const collect = (collection, layers) => {
+      if (collection?.type !== 'FeatureCollection' || !layers.length) return;
+      for (const feature of collection.features) {
+        const props = feature.properties || {};
+        if (!layers.some((layer) => matches(layer, props))) continue;
+        const geometry = feature.geometry;
+        if (geometry?.type === 'LineString') addLine(geometry.coordinates);
+        else if (geometry?.type === 'MultiLineString') geometry.coordinates.forEach(addLine);
+      }
+    };
+    collect(this.props.data, osmLayers);
+    collect(this._hallGisData, gisLayers);
+    return lines;
+  }
+
+  applyHallGisDiff(osmGeoJson = this.props.data, gisGeoJson = this._hallGisData) {
+    if (!this.map || !this.showsMapperLayers()) return;
+    const osm = osmGeoJson?.type === 'FeatureCollection' ? osmGeoJson : EMPTY_GEOJSON;
+    const gis = gisGeoJson?.type === 'FeatureCollection' ? gisGeoJson : EMPTY_GEOJSON;
+    tagHallGisDiff(osm, gis, this.props.location);
+    const gisSource = this.map.getSource(HALL_GIS_SOURCE_ID);
+    if (gisSource) gisSource.setData(gis);
+    // Mapbox copies GeoJSON on setData. Tagging this.props.data in place does
+    // not repaint OSM extras unless we push the tagged copy back.
+    const osmSource = this.map.getSource(OSM_GEOJSON_SOURCE_ID);
+    const expectingGis = Boolean(hallGisQueryUrl(this.props.location));
+    if (
+      osmSource &&
+      osmGeoJson?.type === 'FeatureCollection' &&
+      (!expectingGis || gis.features?.length)
+    ) {
+      osmSource.setData(osm);
+    }
+    this.opticalOverlap?.refresh();
+  }
+
+  /** Km of each official layer in the GIS we just loaded. The popover shows these next to the layer. */
+  publishHallGisKm(gis) {
+    const groupId = Object.keys(HALL_CITY_NEEDLE).find((id) =>
+      hallGroupIsAvailable(id, this.props.location)
+    );
+    if (!groupId) return;
+    const kmByLayerId = {};
+    this.props.layers
+      .filter(
+        (layer) => layer.mapperGroup === groupId && layer.debugSource === HALL_GIS_DEBUG_SOURCE
+      )
+      .forEach((layer) => {
+        kmByLayerId[layer.id] = (gis.features || []).reduce((sum, feature) => {
+          const props = feature.properties || {};
+          const matches = layer.filters.some((pair) => props[pair[0]] === pair[1]);
+          return matches ? sum + turfLength(feature) : sum;
+        }, 0);
+      });
+    setHallGisKmForGroup(groupId, kmByLayerId);
+    window.dispatchEvent(new CustomEvent(HALL_GIS_KM_EVENT, { detail: { groupId } }));
+  }
+
+  async loadHallGis() {
+    if (!this.map || !this.showsMapperLayers()) return;
+    const source = this.map.getSource(HALL_GIS_SOURCE_ID);
+    if (!source) return;
+    const url = hallGisQueryUrl(this.props.location);
+    const seq = (this._hallGisSeq = (this._hallGisSeq || 0) + 1);
+    if (!url) {
+      this._hallGisData = EMPTY_GEOJSON;
+      source.setData(EMPTY_GEOJSON);
+      this.applyHallGisDiff(this.props.data, EMPTY_GEOJSON);
+      return;
+    }
+    try {
+      const response = await fetch(url, { credentials: 'omit' });
+      const data = await response.json();
+      if (seq !== this._hallGisSeq) return;
+      const gis = data?.type === 'FeatureCollection' ? data : EMPTY_GEOJSON;
+      this._hallGisData = gis;
+      this.publishHallGisKm(gis);
+      this.applyHallGisDiff(this.props.data, gis);
+      if (!this.map.getSource(HALL_GIS_SOURCE_ID)) return;
+      source.setData(gis);
+    } catch (err) {
+      if (seq !== this._hallGisSeq) return;
+      console.debug('Hall GIS overlay failed', err);
+      this._hallGisData = EMPTY_GEOJSON;
+      this.publishHallGisKm(EMPTY_GEOJSON);
+      source.setData(EMPTY_GEOJSON);
+      this.applyHallGisDiff(this.props.data, EMPTY_GEOJSON);
+    }
+  }
+
+  setCityGeoJsonData(data) {
+    if (!this.map) return;
+    const source = this.map.getSource(OSM_GEOJSON_SOURCE_ID);
+    if (!source) return;
+    source.setData(data && data.type === 'FeatureCollection' ? data : EMPTY_GEOJSON);
+  }
+
   updateLayerVisibility() {
     const map = this.map;
     if (!map) return;
@@ -2422,51 +2954,77 @@ class Map extends Component {
 
     this.updateRouteEndpointPoiFilters(hasRoutes, fromCoords, toCoords);
 
+    const analyticsWantsGeoJson =
+      Boolean(this.props.isSidebarOpen) && !IS_MOBILE && !this.props.embedMode;
+
     // Update layer visibility
     this.props.layers.forEach((layer) => {
-      if (layer.type === 'way') {
-        const baseLayerId = layer.id + PMTILES_LAYER_SUFFIX;
-        const interactiveLayerId = layer.id + '--interactive' + PMTILES_LAYER_SUFFIX;
-        const routesActiveLayerId = layer.id + '--routes-active' + PMTILES_LAYER_SUFFIX;
-        const arrowLayerId = baseLayerId + '--arrows';
+      const hasCityGeoJsonCopy = Boolean(map.getLayer(layer.id + GEOJSON_LAYER_SUFFIX));
+      const useCityGeoJson = analyticsWantsGeoJson && hasCityGeoJsonCopy;
+      const layerOn =
+        layer.isActive &&
+        layer.isAvailable !== false &&
+        hallOverlayPaintsAtLocation(layer, this.props.location);
 
-        // Swap between normal and routes-active variants:
-        //   - routesActiveLayerId (idx 1): visible only WITH routes (muted background)
-        //   - baseLayerId & interactiveLayerId (idx 0, 2): visible only WITHOUT routes
-        [baseLayerId, routesActiveLayerId, interactiveLayerId].forEach((id, idx) => {
-          if (!map.getLayer(id)) return;
-          const isRoutesActiveLayer = idx === 1;
-          const status = isRoutesActiveLayer
-            ? layer.isActive && hasRoutes
-              ? 'visible'
-              : 'none'
-            : layer.isActive && !hasRoutes
-              ? 'visible'
-              : 'none';
-          map.setLayoutProperty(id, 'visibility', status);
-        });
+      if (layer.type === 'way' || !layer.type) {
+        const applyWayVisibility = (suffix, sourceLive) => {
+          const baseLayerId = layer.id + suffix;
+          const interactiveLayerId = layer.id + '--interactive' + suffix;
+          const routesActiveLayerId = layer.id + '--routes-active' + suffix;
+          const haloLayerId = overlapHaloLayerId(baseLayerId);
+          const arrowLayerId = baseLayerId + '--arrows';
 
-        // Handle arrow layer visibility (same as base layer)
-        if (map.getLayer(arrowLayerId)) {
-          const status = layer.isActive && !hasRoutes ? 'visible' : 'none';
-          map.setLayoutProperty(arrowLayerId, 'visibility', status);
-        }
+          // Swap between normal and routes-active variants:
+          //   - routesActiveLayerId (idx 1): visible only WITH routes (muted background)
+          //   - baseLayerId & interactiveLayerId (idx 0, 2): visible only WITHOUT routes
+          [baseLayerId, routesActiveLayerId, interactiveLayerId].forEach((id, idx) => {
+            if (!map.getLayer(id)) return;
+            const isRoutesActiveLayer = idx === 1;
+            const status = isRoutesActiveLayer
+              ? layerOn && hasRoutes && sourceLive
+                ? 'visible'
+                : 'none'
+              : layerOn && !hasRoutes && sourceLive
+                ? 'visible'
+                : 'none';
+            map.setLayoutProperty(id, 'visibility', status);
+          });
+
+          if (map.getLayer(haloLayerId)) {
+            const showHalo = layerOn && !hasRoutes && sourceLive && readOverlapXrayEnabled();
+            map.setLayoutProperty(haloLayerId, 'visibility', showHalo ? 'visible' : 'none');
+          }
+
+          if (map.getLayer(arrowLayerId)) {
+            const status = layerOn && !hasRoutes && sourceLive ? 'visible' : 'none';
+            map.setLayoutProperty(arrowLayerId, 'visibility', status);
+          }
+        };
+
+        applyWayVisibility(PMTILES_LAYER_SUFFIX, !useCityGeoJson);
+        applyWayVisibility(GEOJSON_LAYER_SUFFIX, useCityGeoJson);
       } else if (layer.type === 'poi') {
         const isRouteEndpointPoiIcon = ROUTE_ENDPOINT_VISIBLE_POI_ICONS.includes(layer.icon);
-        const status = !hasRoutes
-          ? layer.isActive
+        const activeStatus = !hasRoutes
+          ? layerOn
             ? 'visible'
             : 'none'
-          : isRouteEndpointPoiIcon && (fromCoords || toCoords) && layer.isActive
+          : isRouteEndpointPoiIcon && (fromCoords || toCoords) && layerOn
             ? 'visible'
             : 'none';
 
-        const layerId = layer.id + PMTILES_LAYER_SUFFIX;
-        [layerId + 'circles', layerId, layerId + 'polygon'].forEach((id) => {
-          if (map.getLayer(id)) {
-            map.setLayoutProperty(id, 'visibility', status);
-          }
-        });
+        const applyPoiVisibility = (suffix, sourceLive) => {
+          const status = sourceLive && activeStatus === 'visible' ? 'visible' : 'none';
+          const layerId = layer.id + suffix;
+          [layerId + 'circles', layerId, layerId + 'polygon'].forEach((id) => {
+            if (map.getLayer(id)) {
+              map.setLayoutProperty(id, 'visibility', status);
+            }
+          });
+        };
+
+        applyPoiVisibility(PMTILES_LAYER_SUFFIX, !useCityGeoJson);
+        applyPoiVisibility(GEOJSON_LAYER_SUFFIX, useCityGeoJson);
       }
     });
 
@@ -2608,7 +3166,8 @@ class Map extends Component {
       this.map,
       this.props.debugMode,
       this.props.isDarkMode,
-      this.props.location
+      this.props.location,
+      this.props.mapperMode
     );
 
     // Set up global function for popup routing button
@@ -3013,6 +3572,7 @@ class Map extends Component {
   }
 
   componentWillUnmount() {
+    this.opticalOverlap?.setEnabled(false);
     if (this.resizeObserver) {
       try {
         this.resizeObserver.disconnect();
@@ -3023,10 +3583,13 @@ class Map extends Component {
     }
 
     if (this.popups) {
+      this.popups.searchResultPopup?.off?.('close', this._onSearchResultPopupClosed);
       this.popups.destroy();
+      this.popups = null;
     }
     document.removeEventListener('newComment', this.newComment);
     document.removeEventListener('ciclomapa-comment-at', this.openCommentAtCoordinates);
+    window.removeEventListener(OVERLAP_XRAY_EVENT, this._onOverlapXray);
 
     if (this.globalSearchMarker) {
       try {
@@ -3035,9 +3598,6 @@ class Map extends Component {
         /* ignore */
       }
       this.globalSearchMarker = null;
-    }
-    if (this.popups) {
-      this.popups.searchResultPopup?.off?.('close', this._onSearchResultPopupClosed);
     }
 
     // Cancel any pending debounced calls
