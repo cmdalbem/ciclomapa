@@ -158,6 +158,12 @@ body.theme-light
   padding-inline: 0;
 }
 
+/* Ant leaves a gap after the icon for a visible label. The theme names are
+   sr-only, so that gap shifts each icon left of its segment center. */
+.topbar-menu-dropdown .topbar-theme-item .ant-segmented-item-icon + * {
+  margin-inline-start: 0;
+}
+
 .topbar-menu-dropdown .ant-segmented .react-icon,
 .topbar-menu-dropdown .ant-segmented-item:hover .react-icon {
   display: block;
