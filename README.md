@@ -45,7 +45,7 @@ Create a `.env` file in the project root (or set these in your environment) for 
 - `REACT_APP_OPENROUTESERVICE_API_KEY` — Route calculations (OpenRouteService)
 - `REACT_APP_GOOGLE_PLACES_API_KEY` — Place autocomplete in the directions panel (optional)
 - `REACT_APP_PMTILES_URL` / `REACT_APP_PMTILES_FILENAME` — Vector tile archive served from S3 (see `.env.example`)
-- `AIRTABLE_API_KEY` / `AIRTABLE_BASE_ID` — server-only, used by `/api/airtable/*` Vercel Functions. Never `REACT_APP_`. CRA inlines every `REACT_APP_*` variable that is still in `.env`, even if unused. For local comments/metadata, run `yarn dev:vercel`. After the first deploy, revoke any token that used to be in `REACT_APP_AIRTABLE_API_KEY`.
+- `AIRTABLE_API_KEY` / `AIRTABLE_BASE_ID` — server-only, used by `/api/airtable/*`. Never `REACT_APP_`. CRA inlines every `REACT_APP_*` variable that is still in `.env`, even if unused. After the first deploy, revoke any token that used to be in `REACT_APP_AIRTABLE_API_KEY`.
 
 ### PMtiles data pipeline
 
@@ -86,7 +86,9 @@ To start the local server:
 yarn start
 ```
 
-Comments and city metadata go through Vercel Functions (`/api/airtable/*`). For those locally, use `yarn dev:vercel` with `AIRTABLE_API_KEY` and `AIRTABLE_BASE_ID` in `.env`. `vercel.json` points that at `yarn start` (CRACO). If Vercel falls back to `react-scripts start`, Less never compiles and the UI looks broken. Plain `yarn start` still runs the SPA, but those API routes 404.
+Comments and city metadata go through `/api/airtable/*`. `yarn start` serves those locally from `.airtable-cache/` after the first Airtable fetch (needs `AIRTABLE_API_KEY` / `AIRTABLE_BASE_ID` in `.env` for that first pull). Later refreshes reuse the files. `AIRTABLE_LIVE=1 yarn start` skips the cache. Delete `.airtable-cache/` to force a new snapshot.
+
+`yarn dev:vercel` is only for debugging the real Vercel functions. `vercel.json` points that at `yarn start` (CRACO). If Vercel falls back to `react-scripts start`, Less never compiles and the UI looks broken.
 
 Production is on Vercel, which is what serves `/api/airtable/*`. Push to the connected branch or deploy with the Vercel CLI/dashboard, and set `AIRTABLE_API_KEY` / `AIRTABLE_BASE_ID` there (Production and Preview).
 
