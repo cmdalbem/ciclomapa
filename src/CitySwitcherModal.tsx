@@ -24,7 +24,6 @@ import {
   LENGTH_COUNTED_LAYER_IDS,
   MAX_RECENT_CITIES,
   MAX_RECENT_ITEMS_DISPLAY,
-  MAX_RECENT_ITEMS_STORED,
   SUPPORTED_COUNTRIES,
   SUPPORTED_COUNTRY_CODES,
   SUPPORTED_COUNTRY_LABEL_PT_BY_CODE,
@@ -1073,7 +1072,7 @@ function CitySwitcherModal({
 
   const [favoritesExpanded, setFavoritesExpanded] = useState(false);
 
-  const recentItemsDisplayed = recentItems.slice(0, MAX_RECENT_ITEMS_STORED);
+  const recentItemsDisplayed = recentItems.slice(0, MAX_RECENT_ITEMS_DISPLAY);
   const favoritesSorted = useMemo(() => {
     if (!mapCenter || !Number.isFinite(mapCenter.lat) || !Number.isFinite(mapCenter.lng)) {
       return favorites;
@@ -1582,7 +1581,7 @@ function CitySwitcherModal({
                 className={shouldStaggerEnter ? STAGGER_ENTER_CLASS : undefined}
                 style={staggerEnterStyle(contentStaggerIndex++, shouldStaggerEnter)}
               >
-                <div className="city-switcher-modal__sectionTitle flex items-center gap-1 px-3.5 py-4 text-xs tracking-wide">
+                <div className="city-switcher-modal__sectionTitle flex items-center gap-1 px-3.5 py-4 text-xs">
                   {/* <HiMiniClockIcon
                     className="h-4 w-4 flex-shrink-0 opacity-75 text-white"
                     aria-hidden="true"
@@ -1704,7 +1703,7 @@ function CitySwitcherModal({
                 className={shouldStaggerEnter ? STAGGER_ENTER_CLASS : undefined}
                 style={staggerEnterStyle(contentStaggerIndex++, shouldStaggerEnter)}
               >
-                <div className="city-switcher-modal__sectionTitle flex items-center gap-1 px-3.5 py-4 text-xs tracking-wide">
+                <div className="city-switcher-modal__sectionTitle flex items-center gap-1 px-3.5 py-4 text-xs">
                   {/* <HiHeartIcon
                     className="h-4 w-4 flex-shrink-0 city-switcher-modal__favoriteHeart"
                     aria-hidden="true"
@@ -1816,7 +1815,7 @@ function CitySwitcherModal({
                     className={shouldStaggerEnter ? STAGGER_ENTER_CLASS : undefined}
                     style={staggerEnterStyle(contentStaggerIndex++, shouldStaggerEnter)}
                   >
-                    <div className="city-switcher-modal__sectionTitle px-3.5 py-4 text-xs tracking-wide">
+                    <div className="city-switcher-modal__sectionTitle px-3.5 py-4 text-xs">
                       {group.countryLabel}
                     </div>
                   </div>
