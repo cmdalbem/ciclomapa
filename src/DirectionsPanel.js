@@ -68,7 +68,6 @@ class DirectionsPanel extends Component {
       toSearchValue: '',
       fromSearchLoading: false,
       toSearchLoading: false,
-      cityValidationError: null,
       placesSearchError: null,
       geolocatingInput: null,
     };
@@ -124,26 +123,15 @@ class DirectionsPanel extends Component {
     return result?.place_name || '';
   }
 
-  validateSameCity(type, newResultLike) {
-    // Determine the other point
-    const otherPoint = type === 'to' ? this.props.fromPoint : this.props.toPoint;
-    if (!otherPoint) {
-      this.setState({ cityValidationError: null });
-      return true;
-    }
-    const fromLike = type === 'to' ? otherPoint : newResultLike;
-    const toLike = type === 'to' ? newResultLike : otherPoint;
-    const fromCity = getCityFromResultLike(fromLike.result || fromLike);
-    const toCity = getCityFromResultLike(toLike.result || toLike);
-    if (fromCity && toCity && fromCity !== toCity) {
-      const targetCity = type === 'to' ? fromCity : toCity;
-      this.setState({
-        cityValidationError: `Escolha ${type === 'to' ? 'um destino' : 'uma origem'} em ${targetCity}.`,
-      });
-      return false;
-    }
-    this.setState({ cityValidationError: null });
-    return true;
+  getRouteCityMismatch() {
+    const { fromPoint, toPoint } = this.props;
+    if (!fromPoint || !toPoint) return null;
+
+    const fromCity = getCityFromResultLike(fromPoint.result || fromPoint);
+    const toCity = getCityFromResultLike(toPoint.result || toPoint);
+    if (!fromCity || !toCity || fromCity === toCity) return null;
+
+    return { fromCity, toCity };
   }
 
   componentDidMount() {
@@ -228,7 +216,9 @@ class DirectionsPanel extends Component {
       this.props.geoJson &&
       (pointsChanged || this.props.geoJson !== prevProps.geoJson);
 
-    if (shouldCalculateDirections) {
+    if (pointsChanged && this.getRouteCityMismatch()) {
+      this.clearDirectionsOnly();
+    } else if (shouldCalculateDirections) {
       console.debug('Conditions met for directions calculation');
       this.requestDirectionsCalculation();
     }
@@ -375,10 +365,6 @@ class DirectionsPanel extends Component {
         area: this.props.area,
       });
 
-      if (!this.validateSameCity(inputType, committed)) {
-        return;
-      }
-
       this.handleGeocoderResult({ result: committed }, inputType, true);
 
       this.setState({
@@ -400,9 +386,6 @@ class DirectionsPanel extends Component {
         area: this.props.area,
       });
 
-      if (!this.validateSameCity(inputType, resolved)) {
-        return;
-      }
       this.handleGeocoderResult({ result: resolved }, inputType, true);
 
       this.setState({
@@ -443,7 +426,6 @@ class DirectionsPanel extends Component {
 
     this.setState({
       [`${inputType}SearchValue`]: '',
-      cityValidationError: null,
       focusedInput: inputType,
     });
 
@@ -492,8 +474,8 @@ class DirectionsPanel extends Component {
    * area, switch the app area to that city. Without this, the route is
    * calculated against the wrong city's cyclepath data and shows 0% coverage.
    *
-   * Assumes `validateSameCity` has already passed, so if the other point
-   * exists we know both points share the same city.
+   * Skips the switch when the other point is already set in a different city,
+   * so a mismatched pair stays visible instead of jumping the map away.
    */
   maybeAutoSwitchAreaForPoint(type, newPointLike) {
     if (!ENABLE_AUTO_AREA_CHANGE_ON_POINT) return;
@@ -503,6 +485,12 @@ class DirectionsPanel extends Component {
     const resultLike = newPointLike && (newPointLike.result || newPointLike);
     const newCity = getCityFromResultLike(resultLike);
     if (!newCity) return;
+
+    const otherPoint = type === 'to' ? this.props.fromPoint : this.props.toPoint;
+    if (otherPoint) {
+      const otherCity = getCityFromResultLike(otherPoint.result || otherPoint);
+      if (otherCity && otherCity !== newCity) return;
+    }
 
     const appCity = this.props.area.split(',')[0].trim();
     if (appCity === newCity) return;
@@ -709,6 +697,12 @@ class DirectionsPanel extends Component {
 
   requestDirectionsCalculation() {
     if (this.props.fromPoint && this.props.toPoint) {
+      if (this.getRouteCityMismatch()) {
+        console.debug('Route points are in different cities, skipping directions calculation');
+        this.clearDirectionsOnly();
+        return;
+      }
+
       if (!this.props.geoJson) {
         console.debug('GeoJson data not ready yet, deferring directions calculation');
         return;
@@ -733,8 +727,6 @@ class DirectionsPanel extends Component {
     if (this.props.map) {
       this.setupMapClickListener();
     }
-
-    this.setState({ cityValidationError: null });
 
     if (this.props.onDirectionsCleared) {
       this.props.onDirectionsCleared();
@@ -771,7 +763,7 @@ class DirectionsPanel extends Component {
     });
 
     // Recalculate directions with the new provider if we have both points
-    if (this.props.fromPoint && this.props.toPoint) {
+    if (this.props.fromPoint && this.props.toPoint && !this.getRouteCityMismatch()) {
       const fromCoords = this.props.fromPoint.result.center;
       const toCoords = this.props.toPoint.result.center;
       this.calculateDirections(fromCoords, toCoords, provider);
@@ -940,9 +932,6 @@ class DirectionsPanel extends Component {
       }));
 
       if (type === 'from') {
-        if (!this.validateSameCity('from', newPoint.result)) {
-          return;
-        }
         this.props.onFromPointChange(newPoint);
 
         if (!this.props.toPoint) {
@@ -952,9 +941,6 @@ class DirectionsPanel extends Component {
           }, 500);
         }
       } else {
-        if (!this.validateSameCity('to', newPoint.result)) {
-          return;
-        }
         this.props.onToPointChange(newPoint);
       }
 
@@ -1135,6 +1121,7 @@ class DirectionsPanel extends Component {
 
   render() {
     const { directions, directionsLoading, directionsError } = this.props;
+    const cityMismatch = this.getRouteCityMismatch();
     const originalRoutes = directions && directions.routes ? directions.routes : [];
 
     const sortedRoutes = this.getSortedRoutes(originalRoutes).map((route, sortedIndex) => {
@@ -1350,7 +1337,22 @@ class DirectionsPanel extends Component {
                 ))}
               </div>
             )}
-            {(directionsError || this.state.cityValidationError) && (
+            {cityMismatch && (
+              <div
+                role="status"
+                className={`mt-3 rounded-lg border px-3 py-2 text-sm ${
+                  this.props.isDarkMode
+                    ? 'border-amber-400/50 bg-amber-500/20 text-amber-100'
+                    : 'border-amber-700/25 bg-amber-100 text-amber-950'
+                }`}
+              >
+                Por enquanto, só calculamos rotas na mesma cidade. Origem em{' '}
+                <strong>{cityMismatch.fromCity}</strong> e destino em{' '}
+                <strong>{cityMismatch.toCity}</strong>.
+              </div>
+            )}
+
+            {directionsError && (
               <div
                 role="alert"
                 className={`mt-3 rounded-lg border px-3 py-2 text-sm ${
@@ -1359,8 +1361,7 @@ class DirectionsPanel extends Component {
                     : 'border-red-700/25 bg-red-100 text-red-950'
                 }`}
               >
-                {directionsError && <div>Erro: {directionsError}</div>}
-                {this.state.cityValidationError && <div>{this.state.cityValidationError}</div>}
+                Erro: {directionsError}
               </div>
             )}
             {directions && !directionsLoading && (
