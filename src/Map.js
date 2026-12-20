@@ -1850,7 +1850,7 @@ class Map extends Component {
       this.applyGlobalSearchPin(this.props.globalSearchPin);
     }
 
-    if (this.props.favorites !== prevProps.favorites) {
+    if (!this.props.embedMode && this.props.favorites !== prevProps.favorites) {
       this.applyFavoriteMarkers(this.props.favorites);
     }
 
@@ -1899,7 +1899,7 @@ class Map extends Component {
     const source = this.map.getSource('favoritesSrc');
     if (!source) return;
 
-    const features = (favorites || [])
+    const features = (this.props.embedMode ? [] : favorites || [])
       .filter((f) => Number.isFinite(f.lng) && Number.isFinite(f.lat))
       .map((f, i) => ({
         type: 'Feature',
@@ -2611,7 +2611,9 @@ class Map extends Component {
       this.map,
       this.props.debugMode,
       this.props.isDarkMode,
-      this.props.location
+      this.props.location,
+      false,
+      this.props.embedMode
     );
 
     // Set up global function for popup routing button
@@ -2627,7 +2629,7 @@ class Map extends Component {
     };
 
     window.toggleFavoriteFromPopup = (btn) => {
-      if (!btn || !btn.dataset) return;
+      if (this.props.embedMode || !btn || !btn.dataset) return;
       const lng = Number(btn.dataset.favLng);
       const lat = Number(btn.dataset.favLat);
       const title = btn.dataset.favTitle != null ? String(btn.dataset.favTitle) : '';
@@ -2994,7 +2996,9 @@ class Map extends Component {
       this.initCommentsLayer();
     }
 
-    this.initFavoritesLayer();
+    if (!this.props.embedMode) {
+      this.initFavoritesLayer();
+    }
 
     // Restore current routes if they exist
     if (this.props.routes) {

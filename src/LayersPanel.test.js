@@ -79,7 +79,9 @@ describe('LayersPanel (desktop)', () => {
     expect(screen.queryByText('Ciclofaixa!')).not.toBeInTheDocument();
     expect(document.getElementById('layersPanel').className).toContain('pointer-events-none');
     expect(document.getElementById('layersPanel').className).toContain('left-2');
-    expect(document.getElementById('layersPanel').className).toContain('bottom-2');
+    expect(document.getElementById('layersPanel').className).not.toContain('sm:left-6');
+    expect(document.getElementById('layersPanel').className).toContain('top-3');
+    expect(document.getElementById('layersPanel').className).not.toContain('bottom-2');
     expect(document.getElementById('layersPanel').className).toContain('p-0');
     expect(document.querySelector('#layersPanel img')).toBeNull();
     expect(

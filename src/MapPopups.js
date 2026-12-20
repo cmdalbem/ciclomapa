@@ -251,10 +251,18 @@ class MapPopups {
   routeTooltips;
   previousCyclewayLayerClass;
 
-  constructor(map, debugMode, isDarkMode = false, selectedAreaLabel = '', mapperMode = false) {
+  constructor(
+    map,
+    debugMode,
+    isDarkMode = false,
+    selectedAreaLabel = '',
+    mapperMode = false,
+    embedMode = false
+  ) {
     this.map = map;
     this.debugMode = debugMode;
     this.mapperMode = Boolean(mapperMode || debugMode);
+    this.embedMode = Boolean(embedMode);
     this.isDarkMode = isDarkMode;
     this.selectedAreaLabel = selectedAreaLabel || '';
 
@@ -553,7 +561,11 @@ class MapPopups {
                         ${DIRECTIONS_ICON_SVG}
                         Como chegar
                     </button>
-                    ${buildFavBtnHtml(lng, lat, title, color, favoriteId, favMeta)}
+                    ${
+                      this.embedMode
+                        ? ''
+                        : buildFavBtnHtml(lng, lat, title, color, favoriteId, favMeta)
+                    }
                     ${
                       ENABLE_COMMENTS
                         ? `

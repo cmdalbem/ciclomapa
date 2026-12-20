@@ -295,4 +295,28 @@ describe('TopBar (embed mode)', () => {
     expect(full).toHaveAttribute('target', '_blank');
     expect(full.getAttribute('href')).not.toContain('embed=true');
   });
+
+  it('opens the normal map, without embed params', () => {
+    const previous = window.location.href;
+    window.history.replaceState(
+      null,
+      '',
+      '/fortaleza?embed=true&lat=-3.7000000&lng=-38.5000000&z=9.50&theme=system&legend=false'
+    );
+    renderTopBar({ embedMode: true });
+    const href = screen.getByRole('link', { name: /Ver mapa completo/ }).getAttribute('href') || '';
+    window.history.replaceState(null, '', previous);
+    expect(href).toContain('/fortaleza?');
+    expect(href).toContain('lat=-3.7000000');
+    expect(href).toContain('lng=-38.5000000');
+    expect(href).toContain('z=9.50');
+    expect(href).not.toContain('embed=');
+    expect(href).not.toContain('theme=');
+    expect(href).not.toContain('legend=');
+  });
+
+  it('hides the full map link in the dialog preview', () => {
+    renderTopBar({ embedMode: true, embedPreview: true });
+    expect(screen.queryByRole('link', { name: /Ver mapa completo/ })).not.toBeInTheDocument();
+  });
 });

@@ -63,6 +63,7 @@ export default function AppLayout({
               isSidebarOpen={state.isSidebarOpen}
               toggleSidebar={handlers.toggleSidebar}
               embedMode={state.embedMode}
+              embedPreview={state.embedPreview}
               openAboutModal={handlers.openAboutModal}
               themePreference={state.themePreference}
               setThemePreference={handlers.setThemePreference}
@@ -108,8 +109,6 @@ export default function AppLayout({
               cleanMode={state.cleanMode}
             />
           ) : null}
-
-          {state.embedMode && <div id="gradient-backdrop" aria-hidden="true" />}
 
           {!IS_MOBILE && !state.embedMode && (
             <aside
@@ -275,6 +274,7 @@ AppLayout.propTypes = {
     lng: PropTypes.number,
     zoom: PropTypes.number,
     embedMode: PropTypes.bool,
+    embedPreview: PropTypes.bool,
     embedLegend: PropTypes.bool,
     isDarkMode: PropTypes.bool,
     themePreference: PropTypes.oneOf(['light', 'dark', 'system']),

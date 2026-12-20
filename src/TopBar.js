@@ -50,6 +50,7 @@ function TopBar(props) {
   const {
     title,
     embedMode,
+    embedPreview,
     themePreference,
     setThemePreference,
     lat,
@@ -282,11 +283,20 @@ function TopBar(props) {
     },
   };
 
+  const fullMapHref = () => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('embed');
+    url.searchParams.delete('preview');
+    url.searchParams.delete('legend');
+    url.searchParams.delete('theme');
+    return url.toString();
+  };
+
   return (
     <IconContext.Provider value={{ className: 'react-icon' }}>
       <div
         id="topbar"
-        className="w-full absolute flex px-2 sm:px-6 py-3"
+        className={`w-full absolute flex py-3 ${embedMode ? 'px-2' : 'px-2 sm:px-6'}`}
         style={{ height: TOPBAR_HEIGHT, zIndex: 1 }}
       >
         <div className="flex items-start justify-between text-white w-full">
@@ -404,12 +414,15 @@ function TopBar(props) {
                   </Button>
                 </Dropdown>
               </div>
-            ) : (
+            ) : embedPreview ? null : (
               <Button
                 size="small"
                 icon={<IconMap aria-hidden />}
                 target="_blank"
-                href={window.location.href.replace(/&embed=true/g, '')}
+                href={fullMapHref()}
+                onMouseDown={(event) => {
+                  event.currentTarget.href = fullMapHref();
+                }}
               >
                 Ver mapa completo
               </Button>
@@ -435,6 +448,7 @@ export default TopBar;
 TopBar.propTypes = {
   title: PropTypes.string.isRequired,
   embedMode: PropTypes.bool,
+  embedPreview: PropTypes.bool,
   themePreference: PropTypes.oneOf(['light', 'dark', 'system']),
   setThemePreference: PropTypes.func.isRequired,
   lat: PropTypes.number,
@@ -451,6 +465,7 @@ TopBar.propTypes = {
 
 TopBar.defaultProps = {
   embedMode: false,
+  embedPreview: false,
   themePreference: 'system',
   lat: null,
   lng: null,
