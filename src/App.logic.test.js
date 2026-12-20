@@ -721,6 +721,30 @@ describe('App UI handlers', () => {
     act(() => app.setThemePreference('system'));
     expect(app.state.themePreference).toBe('system');
     expect(app.state.isDarkMode).toBe(false);
+    expect(JSON.parse(window.localStorage.getItem('appstate')).themePreference).toBe('system');
+
+    const originalMatchMedia = window.matchMedia;
+    window.localStorage.setItem(
+      'appstate',
+      JSON.stringify({
+        ...JSON.parse(window.localStorage.getItem('appstate')),
+        themePreference: 'light',
+      })
+    );
+    window.matchMedia = (query) => ({
+      ...originalMatchMedia(query),
+      matches: String(query).includes('max-width'),
+      media: query,
+    });
+    try {
+      act(() => {
+        app.state.themePreference = 'dark';
+        app.saveStateToLocalStorage();
+      });
+      expect(JSON.parse(window.localStorage.getItem('appstate')).themePreference).toBe('light');
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
 
     act(() => app.openAboutModal());
     expect(app.state.aboutModal).toBe(true);
