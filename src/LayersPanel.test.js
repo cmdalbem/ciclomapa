@@ -88,7 +88,7 @@ describe('LayersPanel (desktop)', () => {
     expect(openLayersLegendModal).toHaveBeenCalledWith('vias-ciclaveis-section');
   });
 
-  it('maps POI and "outras vias" layers to their legend sections', async () => {
+  it('maps POI layers to their legend section and leaves "outras vias" without "Leia mais"', async () => {
     const { openLayersLegendModal } = renderPanel();
     fireEvent.mouseEnter(screen.getByText('Bicicletários'));
     fireEvent.click(await screen.findByTestId('layers-panel-popover-full-legend'));
@@ -101,10 +101,11 @@ describe('LayersPanel (desktop)', () => {
     fireEvent.mouseEnter(
       screen.getByText('Baixa velocidade', { selector: '.layer-panel-name .font-semibold' })
     );
-    await screen.findByText('Baixa velocidade desc');
-    const buttons = screen.getAllByTestId('layers-panel-popover-full-legend');
-    fireEvent.click(buttons[buttons.length - 1]);
-    expect(openLayersLegendModal).toHaveBeenLastCalledWith('outras-vias-section');
+    const baixaDesc = await screen.findByText('Baixa velocidade desc');
+    // The legend's outras-vias section is commented out, so there is no target to link to.
+    expect(
+      baixaDesc.closest('.gap-3').querySelector('[data-testid="layers-panel-popover-full-legend"]')
+    ).toBeNull();
   });
 
   it('omits "Leia mais" in embed mode or without a legend handler', async () => {

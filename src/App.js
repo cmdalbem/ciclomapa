@@ -2111,9 +2111,7 @@ export class App extends Component {
 
     if (
       this.state.isSidebarOpen !== prevState.isSidebarOpen ||
-      this.state.rankingKey !== prevState.rankingKey ||
-      this.state.layersLegendModal !== prevState.layersLegendModal ||
-      this.state.layersLegendScrollToSection !== prevState.layersLegendScrollToSection
+      this.state.rankingKey !== prevState.rankingKey
     ) {
       this.debouncedUpdateURL();
     }

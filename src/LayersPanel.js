@@ -10,7 +10,7 @@ import { IconSignal1, IconSignal2, IconSignal3 } from './components/ProtectionSi
 
 import './LayersPanel.css';
 
-import { IS_MOBILE, OUTRAS_VIAS_LAYER_NAMES } from './config/constants.js';
+import { IS_MOBILE } from './config/constants.js';
 
 import commentIcon from './img/icons/poi-comment-flat.png';
 import bikeparkingIcon from './img/icons/poi-bikeparking@2x.png';
@@ -47,9 +47,6 @@ const getLegendSectionForLayer = (layer) => {
   if (layer.type === 'poi') return 'pontos-section';
   if (layer.type === 'way' && VIAS_CICLAVEIS_LAYER_NAMES.has(layer.name)) {
     return 'vias-ciclaveis-section';
-  }
-  if (layer.type === 'way' && OUTRAS_VIAS_LAYER_NAMES.has(layer.name)) {
-    return 'outras-vias-section';
   }
   return null;
 };
