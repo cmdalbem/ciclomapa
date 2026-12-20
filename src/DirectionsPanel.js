@@ -1236,6 +1236,12 @@ class DirectionsPanel extends Component {
                       <LuBike className="text-lg flex-shrink-0 opacity-90" aria-hidden />
                     )}
                     Planejar rota
+                    <span
+                      className="bg-white opacity-50 px-1 py-0 rounded-full text-black text-xs leading-normal tracking-wider"
+                      style={{ fontSize: 10 }}
+                    >
+                      BETA
+                    </span>
                   </h3>
 
                   <div
