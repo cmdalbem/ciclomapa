@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { DirectionsProvider } from './contexts/DirectionsContext';
 import DirectionsPanel from './DirectionsPanel.js';
 import DirectionsManager from './DirectionsManager.js';
@@ -140,4 +140,193 @@ it('does not show the same-city warning when both points are in the same city', 
   await waitFor(() => {
     expect(DirectionsManager.calculateDirections).toHaveBeenCalled();
   });
+});
+
+it('ignores a late route result after the points land in different cities', async () => {
+  let resolveCalc;
+  DirectionsManager.calculateDirections.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        resolveCalc = resolve;
+      })
+  );
+
+  const fromPoint = pointInCity('Porto Alegre', 'Origem POA');
+  const toPoint = pointInCity('Porto Alegre', 'Destino POA');
+  const geoJson = { type: 'FeatureCollection', features: [] };
+  const { rerender } = renderPanel({
+    area: 'Porto Alegre, Rio Grande do Sul, Brasil',
+    fromPoint,
+    toPoint,
+    geoJson: null,
+  });
+
+  rerender(
+    <DirectionsProvider>
+      <DirectionsPanel
+        {...defaultProps}
+        area="Porto Alegre, Rio Grande do Sul, Brasil"
+        fromPoint={fromPoint}
+        toPoint={toPoint}
+        geoJson={geoJson}
+      />
+    </DirectionsProvider>
+  );
+
+  await waitFor(() => {
+    expect(DirectionsManager.calculateDirections).toHaveBeenCalled();
+  });
+
+  rerender(
+    <DirectionsProvider>
+      <DirectionsPanel
+        {...defaultProps}
+        area="Porto Alegre, Rio Grande do Sul, Brasil"
+        fromPoint={fromPoint}
+        toPoint={pointInCity('Canoas', 'Destino Canoas')}
+        geoJson={geoJson}
+      />
+    </DirectionsProvider>
+  );
+
+  expect(screen.getByText(/só calculamos rotas na mesma cidade/)).toBeInTheDocument();
+
+  await act(async () => {
+    resolveCalc({
+      routes: [{ duration: 600, distance: 2000, score: 80 }],
+    });
+  });
+
+  expect(screen.queryByText('Opção 1')).not.toBeInTheDocument();
+  expect(screen.queryByText(/Erro:/)).not.toBeInTheDocument();
+});
+
+it('ignores a late route error after the points land in different cities', async () => {
+  let rejectCalc;
+  DirectionsManager.calculateDirections.mockImplementation(
+    () =>
+      new Promise((_, reject) => {
+        rejectCalc = reject;
+      })
+  );
+
+  const fromPoint = pointInCity('Porto Alegre', 'Origem POA');
+  const toPoint = pointInCity('Porto Alegre', 'Destino POA');
+  const geoJson = { type: 'FeatureCollection', features: [] };
+  const { rerender } = renderPanel({
+    area: 'Porto Alegre, Rio Grande do Sul, Brasil',
+    fromPoint,
+    toPoint,
+    geoJson: null,
+  });
+
+  rerender(
+    <DirectionsProvider>
+      <DirectionsPanel
+        {...defaultProps}
+        area="Porto Alegre, Rio Grande do Sul, Brasil"
+        fromPoint={fromPoint}
+        toPoint={toPoint}
+        geoJson={geoJson}
+      />
+    </DirectionsProvider>
+  );
+
+  await waitFor(() => {
+    expect(DirectionsManager.calculateDirections).toHaveBeenCalled();
+  });
+
+  rerender(
+    <DirectionsProvider>
+      <DirectionsPanel
+        {...defaultProps}
+        area="Porto Alegre, Rio Grande do Sul, Brasil"
+        fromPoint={fromPoint}
+        toPoint={pointInCity('Canoas', 'Destino Canoas')}
+        geoJson={geoJson}
+      />
+    </DirectionsProvider>
+  );
+
+  await act(async () => {
+    rejectCalc(new Error('rota antiga'));
+  });
+
+  expect(screen.queryByText(/rota antiga/)).not.toBeInTheDocument();
+  expect(screen.getByText(/só calculamos rotas na mesma cidade/)).toBeInTheDocument();
+});
+
+it('waits for the new city GeoJSON before scoring a route', async () => {
+  const poaGeoJson = { type: 'FeatureCollection', features: [{ id: 'poa' }] };
+  const canoasGeoJson = { type: 'FeatureCollection', features: [{ id: 'canoas' }] };
+  const { rerender } = renderPanel({
+    area: 'Porto Alegre, Rio Grande do Sul, Brasil',
+    fromPoint: pointInCity('Porto Alegre', 'Origem POA'),
+    toPoint: pointInCity('Porto Alegre', 'Destino POA'),
+    geoJson: null,
+  });
+
+  rerender(
+    <DirectionsProvider>
+      <DirectionsPanel
+        {...defaultProps}
+        area="Porto Alegre, Rio Grande do Sul, Brasil"
+        fromPoint={pointInCity('Porto Alegre', 'Origem POA')}
+        toPoint={pointInCity('Porto Alegre', 'Destino POA')}
+        geoJson={poaGeoJson}
+      />
+    </DirectionsProvider>
+  );
+
+  await waitFor(() => {
+    expect(DirectionsManager.calculateDirections).toHaveBeenCalledTimes(1);
+  });
+  DirectionsManager.calculateDirections.mockClear();
+
+  const canoasFrom = pointInCity('Canoas', 'Origem Canoas');
+  const canoasTo = pointInCity('Canoas', 'Destino Canoas');
+  rerender(
+    <DirectionsProvider>
+      <DirectionsPanel
+        {...defaultProps}
+        area="Canoas, Rio Grande do Sul, Brasil"
+        fromPoint={canoasFrom}
+        toPoint={canoasTo}
+        geoJson={poaGeoJson}
+      />
+    </DirectionsProvider>
+  );
+
+  await waitFor(() => {
+    expect(DirectionsManager.calculateDirections).not.toHaveBeenCalled();
+  });
+
+  rerender(
+    <DirectionsProvider>
+      <DirectionsPanel
+        {...defaultProps}
+        area="Canoas, Rio Grande do Sul, Brasil"
+        fromPoint={canoasFrom}
+        toPoint={canoasTo}
+        geoJson={null}
+      />
+    </DirectionsProvider>
+  );
+
+  rerender(
+    <DirectionsProvider>
+      <DirectionsPanel
+        {...defaultProps}
+        area="Canoas, Rio Grande do Sul, Brasil"
+        fromPoint={canoasFrom}
+        toPoint={canoasTo}
+        geoJson={canoasGeoJson}
+      />
+    </DirectionsProvider>
+  );
+
+  await waitFor(() => {
+    expect(DirectionsManager.calculateDirections).toHaveBeenCalled();
+  });
+  expect(DirectionsManager.calculateDirections.mock.calls[0][3]).toBe(canoasGeoJson);
 });
