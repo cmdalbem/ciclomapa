@@ -19,7 +19,6 @@ import {
 } from 'react-icons/hi';
 import { HiOutlineUsers as IconCollaborate } from 'react-icons/hi2';
 import { RiDonutChartLine as IconMetrics, RiTelegramLine as IconTelegram } from 'react-icons/ri';
-
 import { IconContext } from 'react-icons';
 import { LuBike } from 'react-icons/lu';
 import { MdOutlineMyLocation } from 'react-icons/md';
@@ -162,44 +161,48 @@ function TopBar(props) {
 
   const overflowMenu = {
     items: [
-      {
-        key: 'theme',
-        className: 'topbar-theme-item',
-        label: (
-          <div
-            onClick={(event) => event.stopPropagation()}
-            onMouseDown={(event) => event.stopPropagation()}
-          >
-            <Segmented
-              block
-              size="small"
-              aria-label="Tema"
-              value={themePreference}
-              onChange={setThemePreference}
-              options={[
-                {
-                  value: 'light',
-                  icon: <IconSun aria-hidden />,
-                  label: <span className="sr-only">Claro</span>,
-                  tooltip: 'Claro',
-                },
-                {
-                  value: 'dark',
-                  icon: <IconMoon aria-hidden />,
-                  label: <span className="sr-only">Escuro</span>,
-                  tooltip: 'Escuro',
-                },
-                {
-                  value: 'system',
-                  icon: <IconSystemTheme aria-hidden />,
-                  label: <span className="sr-only">Sistema</span>,
-                  tooltip: 'Sistema',
-                },
-              ]}
-            />
-          </div>
-        ),
-      },
+      ...(IS_MOBILE
+        ? []
+        : [
+            {
+              key: 'theme',
+              className: 'topbar-theme-item',
+              label: (
+                <div
+                  onClick={(event) => event.stopPropagation()}
+                  onMouseDown={(event) => event.stopPropagation()}
+                >
+                  <Segmented
+                    block
+                    size="small"
+                    aria-label="Tema"
+                    value={themePreference}
+                    onChange={setThemePreference}
+                    options={[
+                      {
+                        value: 'light',
+                        icon: <IconSun aria-hidden />,
+                        label: <span className="sr-only">Claro</span>,
+                        tooltip: 'Claro',
+                      },
+                      {
+                        value: 'dark',
+                        icon: <IconMoon aria-hidden />,
+                        label: <span className="sr-only">Escuro</span>,
+                        tooltip: 'Escuro',
+                      },
+                      {
+                        value: 'system',
+                        icon: <IconSystemTheme aria-hidden />,
+                        label: <span className="sr-only">Sistema</span>,
+                        tooltip: 'Sistema',
+                      },
+                    ]}
+                  />
+                </div>
+              ),
+            },
+          ]),
       // Below 1100px the Colaborar and Métricas buttons leave the bar, so they live here too.
       ...(!isSidebarOpen
         ? [
@@ -342,7 +345,7 @@ function TopBar(props) {
 
           <div className="nav-links font-white">
             {!embedMode ? (
-              <div className="hidden sm:flex gap-2 items-center">
+              <div className="flex gap-2 items-center ml-2">
                 <div className="topbar-nav-expanded">
                   <Dropdown
                     menu={{ ...collaborateMenu, className: 'topbar-collaborate-menu' }}
@@ -376,6 +379,7 @@ function TopBar(props) {
                   <Button
                     className="glass-bg topbar-nav-overflow"
                     shape="circle"
+                    size={IS_MOBILE ? 'large' : 'middle'}
                     aria-label="Mais opções"
                   >
                     <IconMore aria-hidden />
