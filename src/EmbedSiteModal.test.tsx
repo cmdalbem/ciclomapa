@@ -96,7 +96,7 @@ describe('EmbedSiteModal', () => {
       )
     ).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Médio' })).toBeChecked();
-    expect(screen.getByRole('switch', { name: 'Legenda do mapa' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Legenda' })).toBeChecked();
     expect(screen.queryByLabelText('Largura')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Altura')).not.toBeInTheDocument();
     expect(screen.getByText('Código para copiar')).toBeInTheDocument();
@@ -146,7 +146,7 @@ describe('EmbedSiteModal', () => {
       expect(screen.getByTestId('embed-snippet')).toHaveTextContent('embed=true')
     );
     expect(screen.getByTestId('embed-snippet')).not.toHaveTextContent('legend=false');
-    fireEvent.click(screen.getByRole('switch', { name: 'Legenda do mapa' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Legenda' }));
     expect(screen.getByTitle('Prévia do mapa incorporado').getAttribute('src')).toContain(
       'legend=false'
     );
@@ -209,7 +209,7 @@ describe('EmbedSiteModal', () => {
     });
     expect(preview.getAttribute('src')).toBe(srcBefore);
 
-    fireEvent.click(screen.getByRole('switch', { name: 'Legenda do mapa' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Legenda' }));
     const srcAfterLegend = preview.getAttribute('src') || '';
     expect(srcAfterLegend).toContain('legend=false');
     expect(srcAfterLegend).toContain('lat=-25.1000000');
