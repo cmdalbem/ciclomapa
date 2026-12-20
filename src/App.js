@@ -48,6 +48,7 @@ import {
   ABOUT_MODAL_ALWAYS_AUTO_OPEN_IN_NON_PROD,
   THRESHOLD_NEW_VS_OLD_DATA_TOLERANCE,
   IS_MOBILE,
+  MOBILE_MAX_WIDTH,
   PMTILES_FALLBACK_MISSING_LAYER_NAMES,
   PMTILES_FILENAME,
   USE_PMTILES_SOURCE,
@@ -667,9 +668,11 @@ export class App extends Component {
       layersStates: layersStates,
       isDarkMode: this.state.isDarkMode,
       // Mobile still follows the OS and must not overwrite a desktop Claro/Escuro/Sistema choice.
-      themePreference: IS_MOBILE
-        ? this.getStateFromLocalStorage().themePreference
-        : this.state.themePreference,
+      // Check the current width: the page may have been resized since load.
+      themePreference:
+        window.matchMedia && window.matchMedia(`(max-width: ${MOBILE_MAX_WIDTH})`).matches
+          ? this.getStateFromLocalStorage().themePreference
+          : this.state.themePreference,
       isTrackingUserLocation: this.state.isTrackingUserLocation,
     };
 
