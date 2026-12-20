@@ -16,6 +16,8 @@ import {
   HiOutlineMenu as IconMore,
   HiOutlineBookOpen as IconTutorials,
   HiOutlineExternalLink as IconExternal,
+  HiOutlineUsers as IconCollaborate,
+  HiOutlineChartPie as IconMetrics,
 } from 'react-icons/hi';
 
 import { IconContext } from 'react-icons';
@@ -158,6 +160,24 @@ function TopBar(props) {
 
   const overflowMenu = {
     items: [
+      // Below 1100px the Colaborar and Métricas buttons leave the bar, so they live here too.
+      ...(!isSidebarOpen
+        ? [
+            {
+              key: 'metrics',
+              icon: <IconMetrics />,
+              label: 'Métricas',
+              className: 'topbar-overflow-narrow-only',
+            },
+          ]
+        : []),
+      {
+        key: 'collaborate',
+        icon: <IconCollaborate />,
+        label: 'Colaborar',
+        className: 'topbar-overflow-narrow-only',
+        children: collaborateMenu.items,
+      },
       {
         key: 'theme',
         className: 'topbar-theme-item',
@@ -219,6 +239,8 @@ function TopBar(props) {
     onClick: ({ key }) => {
       if (key === 'legend') openLayersLegendModal();
       else if (key === 'about') openAboutModal();
+      else if (key === 'metrics') toggleSidebar(true);
+      else if (key !== 'theme') handleMenuClick({ key });
     },
   };
 
@@ -324,6 +346,7 @@ function TopBar(props) {
 
                 <Dropdown
                   menu={{ ...overflowMenu, className: 'topbar-nav-overflow-menu' }}
+                  trigger={['hover', 'click']}
                   placement="bottomRight"
                   transitionName=""
                   classNames={{ root: 'topbar-menu-dropdown topbar-nav-overflow-dropdown' }}
