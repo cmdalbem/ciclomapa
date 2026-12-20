@@ -447,4 +447,13 @@ describe('MapPopups POI address helpers', () => {
       expect(formatNominatimReverseLine({ display_name: 'Only display' })).toBeNull();
     });
   });
+
+  it('leaves the favorite button out of embed popups', () => {
+    const normal = createPopups({});
+    const embed = createPopups({}, false, false, '', false, true);
+    expect(normal.getSearchResultFooter('white', [-49.2, -25.4], 'Praça')).toContain('Favoritar');
+    expect(embed.getSearchResultFooter('white', [-49.2, -25.4], 'Praça')).not.toContain(
+      'Favoritar'
+    );
+  });
 });

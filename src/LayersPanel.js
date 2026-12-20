@@ -149,13 +149,13 @@ class LayersPanel extends Component {
           id="layersPanel"
           className={`
                         fixed text-white rounded-xl
-                        ${embedMode ? 'left-2 bottom-2 p-0 sm:left-6' : 'p-2'}
+                        ${embedMode ? 'left-2 top-3 p-0' : 'p-2'}
                         ${IS_MOBILE && 'bg-black rounded-xl border border-white border-opacity-20 shadow-lg divide-y divide-white divide-opacity-10'}
                         ${IS_MOBILE && this.state.collapsed ? 'hidden ' : ''}
                         ${embedMode ? 'pointer-events-none ' : 'cursor-pointer '}
                     `}
           style={{
-            // Normal map keeps the old inline inset. Embed uses the same side gap as the topbar.
+            // Normal map keeps the old inline inset. Embed sits in the top-left, with the topbar gap.
             ...(embedMode
               ? {}
               : {

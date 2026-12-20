@@ -192,27 +192,6 @@ a {
   }
 }
 
-#gradient-backdrop {
-  position: absolute;
-  width: 100%;
-  top: 0;
-  bottom: 0;
-  right: 0;
-  left: 0;
-  pointer-events: none;
-  transition: box-shadow var(--motion-duration-normal, 0.3s) ease;
-
-  opacity: 0.5;
-}
-
-.theme-light #gradient-backdrop {
-  background: radial-gradient(circle, transparent 60%, var(--color-bg-light) 100%);
-}
-
-.theme-dark #gradient-backdrop {
-  background: radial-gradient(circle, transparent 60%, var(--color-bg-dark) 100%);
-}
-
 .loader-container {
   /* Colors and sizes come from design tokens (injected on :root) */
   display: block;
@@ -409,9 +388,6 @@ body.theme-dark .cm-favorite-heart {
 
 /* Respect user preference for reduced motion */
 @media (prefers-reduced-motion: reduce) {
-  #gradient-backdrop {
-    transition: none;
-  }
   #spinnersvg,
   #spinnersvg .path {
     animation-duration: 0.01ms;
