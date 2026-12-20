@@ -1,31 +1,28 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, Input, Modal, Segmented, Spin, Switch } from 'antd';
+import { Button, Input, InputNumber, Modal, Select, Spin } from 'antd';
+import { HiOutlineDesktopComputer, HiOutlineMoon, HiOutlineSun } from 'react-icons/hi';
 import { HiOutlineCheck, HiOutlineClipboard } from 'react-icons/hi2';
 
 import { EMBED_DIALOG_QUERY_PARAM, searchWithEmbedDialog } from './config/routes.js';
 import { SITE_URL } from './utils/documentMeta.js';
+import { isThemePreference, type ThemePreference } from './utils/themeUtils';
 
 // react-icons types the icon as returning ReactNode, which React 19 JSX rejects.
 const HiOutlineClipboardIcon = HiOutlineClipboard as unknown as React.FC<
   React.SVGProps<SVGElement>
 >;
 const HiOutlineCheckIcon = HiOutlineCheck as unknown as React.FC<React.SVGProps<SVGElement>>;
+const HiOutlineSunIcon = HiOutlineSun as unknown as React.FC<React.SVGProps<SVGElement>>;
+const HiOutlineMoonIcon = HiOutlineMoon as unknown as React.FC<React.SVGProps<SVGElement>>;
+const HiOutlineDesktopComputerIcon = HiOutlineDesktopComputer as unknown as React.FC<
+  React.SVGProps<SVGElement>
+>;
 
 export const DEFAULT_EMBED_WIDTH = '100%';
-export const DEFAULT_EMBED_HEIGHT = '320';
+export const DEFAULT_EMBED_HEIGHT = '400';
 export const EMBED_DIALOG_WIDTH = 640;
 
-export type EmbedSize = 'small' | 'medium' | 'large' | 'custom';
-
-const EMBED_SIZE_PRESETS: Record<
-  Exclude<EmbedSize, 'custom'>,
-  { width: string; height: string }
-> = {
-  small: { width: '100%', height: '240' },
-  medium: { width: DEFAULT_EMBED_WIDTH, height: DEFAULT_EMBED_HEIGHT },
-  large: { width: '100%', height: '480' },
-};
 // The preview is smaller than the app map, so the same zoom looks tighter.
 // One level out is a rough stand-in for that size gap.
 const EMBED_ZOOM_OUT = 2;
@@ -126,7 +123,9 @@ export function buildEmbedSrc(
   origin: string,
   pathname: string,
   viewport: Viewport,
-  legend = true
+  legend = true,
+  theme: ThemePreference = 'system',
+  preview = false
 ): string {
   const path = pathname && pathname.startsWith('/') ? pathname : `/${pathname || ''}`;
   const params = new URLSearchParams();
@@ -135,6 +134,8 @@ export function buildEmbedSrc(
   params.set('lng', viewport.lng.toFixed(7));
   params.set('z', viewport.zoom.toFixed(2));
   if (!legend) params.set('legend', 'false');
+  params.set('theme', isThemePreference(theme) ? theme : 'system');
+  if (preview) params.set('preview', 'true');
   const base = origin.replace(/\/$/, '');
   return `${base}${path}?${params.toString()}`;
 }
@@ -146,6 +147,7 @@ export function buildEmbedSnippet({
   width,
   height,
   legend = true,
+  theme = 'system',
 }: {
   pathname: string;
   area?: string;
@@ -153,8 +155,9 @@ export function buildEmbedSnippet({
   width: string;
   height: string;
   legend?: boolean;
+  theme?: ThemePreference;
 }): string {
-  const src = buildEmbedSrc(SITE_URL, pathname, viewport, legend);
+  const src = buildEmbedSrc(SITE_URL, pathname, viewport, legend, theme);
   const label = shortAreaLabel(area);
   const title = label ? `Mapa cicloviário de ${label}` : 'Mapa cicloviário';
   return `<iframe src="${escapeAttr(src)}" width="${width}" height="${height}" style="border:0;max-width:100%" loading="lazy" title="${escapeAttr(title)}"></iframe>`;
@@ -228,8 +231,8 @@ type BodyProps = {
   lat: number | null;
   lng: number | null;
   zoom: number | null;
-  size: EmbedSize;
   legendOn: boolean;
+  theme: ThemePreference;
   widthInput: string;
   heightInput: string;
   width: string | null;
@@ -244,8 +247,8 @@ type BodyProps = {
   onZoom: (value: string) => void;
   onCameraFocus: (field: CameraField) => void;
   onCameraBlur: (field: CameraField) => void;
-  onSize: (value: EmbedSize) => void;
   onLegend: (value: boolean) => void;
+  onTheme: (value: ThemePreference) => void;
   onWidth: (value: string) => void;
   onHeight: (value: string) => void;
   onCopy: () => void;
@@ -258,8 +261,8 @@ function EmbedDialogBody({
   lat,
   lng,
   zoom,
-  size,
   legendOn,
+  theme,
   widthInput,
   heightInput,
   width,
@@ -274,13 +277,18 @@ function EmbedDialogBody({
   onZoom,
   onCameraFocus,
   onCameraBlur,
-  onSize,
   onLegend,
+  onTheme,
   onWidth,
   onHeight,
   onCopy,
 }: BodyProps) {
   const muted = 'opacity-60';
+  const widthTypedRef = useRef('');
+  const widthIsPercent = widthInput.includes('%');
+  const widthNumberMatch = widthInput.replace(',', '.').match(/\d+(?:\.\d+)?/);
+  const widthNumber = widthNumberMatch ? Number(widthNumberMatch[0]) : null;
+  const heightNumber = heightInput.trim() === '' ? null : Number(heightInput.replace(',', '.'));
 
   return (
     <div>
@@ -290,66 +298,7 @@ function EmbedDialogBody({
         atualizado de ciclovias, bicicletários e muito mais.
       </p>
 
-      <div className="flex items-start gap-5 mb-4">
-        <div className="min-w-0 flex-1">
-          <span className={`block text-xs font-medium mb-1 ${muted}`}>Tamanho</span>
-          <Segmented
-            block
-            size="small"
-            aria-label="Tamanho"
-            value={size}
-            onChange={(value) => onSize(value as EmbedSize)}
-            options={[
-              { label: 'Pequeno', value: 'small' },
-              { label: 'Médio', value: 'medium' },
-              { label: 'Grande', value: 'large' },
-              { label: 'Personalizado', value: 'custom' },
-            ]}
-          />
-          {size === 'custom' ? (
-            <div className="mt-2 flex gap-2">
-              <label className="min-w-0 flex-1">
-                <span className={`block text-xs font-medium mb-1 ${muted}`}>Largura</span>
-                <Input
-                  variant="filled"
-                  size="small"
-                  value={widthInput}
-                  onChange={(event) => onWidth(event.target.value)}
-                  aria-label="Largura"
-                  status={width ? undefined : 'error'}
-                />
-              </label>
-              <label className="min-w-0 flex-1">
-                <span className={`block text-xs font-medium mb-1 ${muted}`}>Altura</span>
-                <Input
-                  variant="filled"
-                  size="small"
-                  value={heightInput}
-                  onChange={(event) => onHeight(event.target.value)}
-                  aria-label="Altura"
-                  status={height ? undefined : 'error'}
-                  suffix={<span className="opacity-40">px</span>}
-                />
-              </label>
-            </div>
-          ) : null}
-          {size === 'custom' && (!width || !height) ? (
-            <p className="mt-1 mb-0 text-xs text-red-500">
-              Largura em % ou px, altura em px. Por exemplo 100% e 600.
-            </p>
-          ) : null}
-        </div>
-        <label className="flex flex-shrink-0 flex-col items-start">
-          <span className={`block text-xs font-medium mb-1 ${muted}`}>Legenda</span>
-          <span className="flex h-6 items-center gap-2">
-            <Switch size="small" checked={legendOn} onChange={onLegend} aria-label="Legenda" />
-            <span className={`text-xs ${muted}`}>{legendOn ? 'Mostrar' : 'Esconder'}</span>
-          </span>
-        </label>
-      </div>
-
       <div>
-        <span className={`block text-xs font-medium mb-1 ${muted}`}>Prévia</span>
         <div className="overflow-hidden rounded-xl border border-black border-opacity-10">
           {previewSrc && height ? (
             <iframe
@@ -366,48 +315,170 @@ function EmbedDialogBody({
         </div>
       </div>
 
-      <div className="mt-3 flex gap-2">
+      <div className="mt-3 flex items-end gap-2">
         <label className="min-w-0 flex-1">
-          <span className={`block text-xs font-medium mb-1 ${muted}`}>Latitude</span>
-          <Input
-            variant="filled"
+          <span className={`block text-xs font-medium mb-1 ${muted}`}>Legenda</span>
+          <Select
+            className="w-full"
             size="small"
-            value={latInput}
-            onChange={(event) => onLat(event.target.value)}
-            onFocus={() => onCameraFocus('lat')}
-            onBlur={() => onCameraBlur('lat')}
-            aria-label="Latitude"
-            inputMode="decimal"
-            disabled={cameraPending}
-            status={lat == null ? 'error' : undefined}
+            variant="filled"
+            aria-label="Legenda"
+            value={legendOn}
+            onChange={onLegend}
+            options={[
+              { value: true, label: 'Mostrar' },
+              { value: false, label: 'Esconder' },
+            ]}
           />
         </label>
         <label className="min-w-0 flex-1">
-          <span className={`block text-xs font-medium mb-1 ${muted}`}>Longitude</span>
-          <Input
-            variant="filled"
+          <span className={`block text-xs font-medium mb-1 ${muted}`}>Tema</span>
+          <Select
+            className="w-full"
             size="small"
-            value={lngInput}
-            onChange={(event) => onLng(event.target.value)}
-            onFocus={() => onCameraFocus('lng')}
-            onBlur={() => onCameraBlur('lng')}
-            aria-label="Longitude"
-            inputMode="decimal"
-            disabled={cameraPending}
-            status={lng == null ? 'error' : undefined}
+            variant="filled"
+            aria-label="Tema"
+            value={theme}
+            onChange={onTheme}
+            options={[
+              {
+                value: 'system',
+                title: 'Sistema',
+                label: (
+                  <span className="flex items-center gap-1.5">
+                    <HiOutlineDesktopComputerIcon aria-hidden />
+                    Sistema
+                  </span>
+                ),
+              },
+              {
+                value: 'light',
+                title: 'Claro',
+                label: (
+                  <span className="flex items-center gap-1.5">
+                    <HiOutlineSunIcon aria-hidden />
+                    Claro
+                  </span>
+                ),
+              },
+              {
+                value: 'dark',
+                title: 'Escuro',
+                label: (
+                  <span className="flex items-center gap-1.5">
+                    <HiOutlineMoonIcon aria-hidden />
+                    Escuro
+                  </span>
+                ),
+              },
+            ]}
           />
         </label>
-        <label className="min-w-0" style={{ width: '4.75rem' }}>
+        <label className="min-w-0 flex-1">
+          <span className={`block text-xs font-medium mb-1 ${muted}`}>Largura</span>
+          <InputNumber
+            className="w-full"
+            variant="filled"
+            size="small"
+            value={widthNumber}
+            formatter={(value) =>
+              value == null ? '' : widthIsPercent ? `${value}%` : String(value)
+            }
+            parser={(display) => {
+              const text = String(display ?? '');
+              widthTypedRef.current = text;
+              const match = text.replace(',', '.').match(/\d+(?:\.\d+)?/);
+              return match ? Number(match[0]) : ('' as unknown as number);
+            }}
+            onChange={(value) => {
+              if (value == null) {
+                onWidth('');
+                return;
+              }
+              const typed = widthTypedRef.current;
+              const nextPercent = typed.includes('%')
+                ? true
+                : /px/i.test(typed)
+                  ? false
+                  : widthIsPercent && Number(value) <= 100;
+              widthTypedRef.current = '';
+              onWidth(nextPercent ? `${value}%` : String(value));
+            }}
+            aria-label="Largura"
+            status={width ? undefined : 'error'}
+            suffix={widthIsPercent ? undefined : <span className="opacity-40">px</span>}
+          />
+        </label>
+        <label className="min-w-0 flex-1">
+          <span className={`block text-xs font-medium mb-1 ${muted}`}>Altura</span>
+          <InputNumber
+            className="w-full"
+            variant="filled"
+            size="small"
+            value={Number.isFinite(heightNumber) ? heightNumber : null}
+            min={200}
+            max={2000}
+            onChange={(value) => onHeight(value == null ? '' : String(value))}
+            aria-label="Altura"
+            status={height ? undefined : 'error'}
+            suffix={<span className="opacity-40">px</span>}
+          />
+        </label>
+      </div>
+      {!width || !height ? (
+        <p className="mt-1 mb-0 text-xs text-red-500">
+          Largura em % ou px, altura em px. Por exemplo 100% e 600.
+        </p>
+      ) : null}
+
+      <div className="mt-3 grid grid-cols-4 gap-2">
+        <div className="col-span-3 flex min-w-0 gap-2">
+          <label className="min-w-0 flex-1">
+            <span className={`block text-xs font-medium mb-1 ${muted}`}>Latitude</span>
+            <Input
+              variant="filled"
+              size="small"
+              value={latInput}
+              onChange={(event) => onLat(event.target.value)}
+              onFocus={() => onCameraFocus('lat')}
+              onBlur={() => onCameraBlur('lat')}
+              aria-label="Latitude"
+              inputMode="decimal"
+              disabled={cameraPending}
+              status={lat == null ? 'error' : undefined}
+            />
+          </label>
+          <label className="min-w-0 flex-1">
+            <span className={`block text-xs font-medium mb-1 ${muted}`}>Longitude</span>
+            <Input
+              variant="filled"
+              size="small"
+              value={lngInput}
+              onChange={(event) => onLng(event.target.value)}
+              onFocus={() => onCameraFocus('lng')}
+              onBlur={() => onCameraBlur('lng')}
+              aria-label="Longitude"
+              inputMode="decimal"
+              disabled={cameraPending}
+              status={lng == null ? 'error' : undefined}
+            />
+          </label>
+        </div>
+        <label className="min-w-0">
           <span className={`block text-xs font-medium mb-1 ${muted}`}>Zoom</span>
-          <Input
+          <InputNumber
+            className="w-full"
             variant="filled"
             size="small"
-            value={zoomInput}
-            onChange={(event) => onZoom(event.target.value)}
+            value={parseEmbedZoom(zoomInput)}
+            min={0}
+            max={22}
+            step={1}
+            precision={2}
+            onChange={(value) => onZoom(value == null ? '' : String(value))}
             onFocus={() => onCameraFocus('zoom')}
             onBlur={() => onCameraBlur('zoom')}
             aria-label="Zoom"
-            inputMode="decimal"
             disabled={cameraPending}
             status={zoom == null ? 'error' : undefined}
           />
@@ -415,7 +486,7 @@ function EmbedDialogBody({
       </div>
 
       <div className="mt-4">
-        <span className={`block text-xs font-medium mb-1 ${muted}`}>Código para copiar</span>
+        <div className="mb-3" style={{ borderTop: '1px solid var(--ant-color-split)' }} />
         <div
           className={`rounded-lg relative transition-colors group${snippet && !cameraPending ? ' cursor-pointer' : ''}`}
           style={{ background: 'var(--ant-color-fill-tertiary)' }}
@@ -465,7 +536,7 @@ function EmbedDialogBody({
                   )
                 }
               >
-                {copied ? 'Copiado' : 'Copiar'}
+                {copied ? 'Copiado' : 'Copiar código'}
               </Button>
             </div>
           )}
@@ -512,18 +583,16 @@ export default function EmbedSiteModal({
     previewCameraRef.current = next;
     setPreviewCamera(next);
   };
-  const [size, setSize] = useState<EmbedSize>('medium');
   const [legendOn, setLegendOn] = useState(true);
+  const [theme, setTheme] = useState<ThemePreference>('system');
   const [widthInput, setWidthInput] = useState(DEFAULT_EMBED_WIDTH);
   const [heightInput, setHeightInput] = useState(DEFAULT_EMBED_HEIGHT);
   const [copied, setCopied] = useState(false);
   const copiedTimerRef = useRef<number | null>(null);
   const [cameraPending, setCameraPending] = useState(false);
 
-  const sizeChoice =
-    size === 'custom' ? { width: widthInput, height: heightInput } : EMBED_SIZE_PRESETS[size];
-  const width = normalizeEmbedWidth(sizeChoice.width);
-  const height = normalizeEmbedHeight(sizeChoice.height);
+  const width = normalizeEmbedWidth(widthInput);
+  const height = normalizeEmbedHeight(heightInput);
   const parsedLat = parseEmbedLat(latInput);
   const parsedLng = parseEmbedLng(lngInput);
   const parsedZoom = parseEmbedZoom(zoomInput);
@@ -550,8 +619,8 @@ export default function EmbedSiteModal({
       setLngInput('');
       setZoomInput('');
       syncedCameraRef.current = null;
-      setSize('medium');
       setLegendOn(true);
+      setTheme('system');
       setWidthInput(DEFAULT_EMBED_WIDTH);
       setHeightInput(DEFAULT_EMBED_HEIGHT);
       setCopied(false);
@@ -678,12 +747,20 @@ export default function EmbedSiteModal({
           width,
           height,
           legend: legendOn,
+          theme,
         })
       : '';
 
   const previewSrc =
     previewCamera && typeof window !== 'undefined'
-      ? buildEmbedSrc(window.location.origin, location.pathname, previewCamera, legendOn)
+      ? buildEmbedSrc(
+          window.location.origin,
+          location.pathname,
+          previewCamera,
+          legendOn,
+          theme,
+          true
+        )
       : '';
 
   const copySnippet = async () => {
@@ -711,8 +788,8 @@ export default function EmbedSiteModal({
       lat={parsedLat}
       lng={parsedLng}
       zoom={parsedZoom}
-      size={size}
       legendOn={legendOn}
+      theme={theme}
       widthInput={widthInput}
       heightInput={heightInput}
       width={width}
@@ -738,12 +815,13 @@ export default function EmbedSiteModal({
         setViewport(next);
         aimPreview(next);
       }}
-      onSize={(next) => {
-        setSize(next);
-        if (next !== 'custom') {
-          setWidthInput(EMBED_SIZE_PRESETS[next].width);
-          setHeightInput(EMBED_SIZE_PRESETS[next].height);
-        }
+      onTheme={(value) => {
+        setTheme(value);
+        // Same as the legend toggle: reload from the camera now on screen.
+        const next = readPreviewMapCamera(previewRef.current) || viewportRef.current;
+        if (!next) return;
+        setViewport(next);
+        aimPreview(next);
       }}
       onWidth={setWidthInput}
       onHeight={setHeightInput}
@@ -756,7 +834,22 @@ export default function EmbedSiteModal({
       title="Incorporar no seu site"
       open
       onCancel={close}
-      footer={null}
+      footer={[
+        <Button key="close" type="text" onClick={close}>
+          Fechar
+        </Button>,
+        <Button
+          key="copy"
+          type="primary"
+          disabled={!snippet || cameraPending}
+          onClick={copySnippet}
+          icon={
+            copied ? <HiOutlineCheckIcon aria-hidden /> : <HiOutlineClipboardIcon aria-hidden />
+          }
+        >
+          {copied ? 'Copiado' : 'Copiar código'}
+        </Button>,
+      ]}
       centered
       destroyOnHidden
       width={

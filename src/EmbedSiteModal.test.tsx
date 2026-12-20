@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 import EmbedSiteModal, {
@@ -11,6 +11,28 @@ import EmbedSiteModal, {
   parseEmbedZoom,
   viewportFromEmbedSearch,
 } from './EmbedSiteModal';
+
+// Ant Select schedules open/close with MessageChannel, which this jsdom setup lacks.
+if (typeof global.MessageChannel === 'undefined') {
+  class FakePort {
+    onmessage: ((event: { data: unknown }) => void) | null = null;
+    other: FakePort | null = null;
+    postMessage(data: unknown) {
+      queueMicrotask(() => this.other?.onmessage?.({ data }));
+    }
+    close() {}
+    start() {}
+  }
+  // @ts-expect-error test polyfill
+  global.MessageChannel = class {
+    port1 = new FakePort();
+    port2 = new FakePort();
+    constructor() {
+      this.port1.other = this.port2;
+      this.port2.other = this.port1;
+    }
+  };
+}
 
 const viewport = { lat: -25.4284, lng: -49.2733, zoom: 12 };
 
@@ -59,6 +81,8 @@ describe('embed snippet helpers', () => {
     expect(snippet).toContain('max-width:100%');
     expect(snippet).toContain('title="Mapa cicloviário de Curitiba, Paraná"');
     expect(snippet).not.toContain('incorporar');
+    expect(snippet).not.toContain('preview=');
+    expect(snippet).toContain('theme=system');
     expect(snippet).not.toContain('dark=');
   });
 });
@@ -95,23 +119,29 @@ describe('EmbedSiteModal', () => {
         'Leve o mapa cicloviário da sua cidade para o seu site! Ajuste a posição do mapa e o zoom, e aí é só copiar código abaixo e colar no seu site para exibir um mapa interativo e sempre atualizado de ciclovias, bicicletários e muito mais.'
       )
     ).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: 'Médio' })).toBeChecked();
-    expect(screen.getByRole('switch', { name: 'Legenda' })).toBeChecked();
-    expect(screen.queryByLabelText('Largura')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Altura')).not.toBeInTheDocument();
-    expect(screen.getByText('Código para copiar')).toBeInTheDocument();
+    expect(screen.getByLabelText('Largura')).toHaveValue('100%');
+    expect(screen.getByLabelText('Altura')).toHaveValue('400');
+    expect(screen.getByRole('combobox', { name: 'Tema' })).toBeInTheDocument();
+    expect(screen.getByTitle('Sistema')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Legenda' })).toBeInTheDocument();
+    expect(screen.getByTitle('Mostrar')).toBeInTheDocument();
+    expect(screen.queryByText('Prévia')).not.toBeInTheDocument();
+    expect(screen.queryByText('Código para copiar')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Fechar' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Copiar código' }).length).toBeGreaterThan(0);
 
     const preview = screen.getByTitle('Prévia do mapa incorporado');
-    expect(preview).toHaveAttribute('height', '320');
+    expect(preview).toHaveAttribute('height', '400');
     expect(preview).toHaveAttribute('src', expect.stringContaining('embed=true'));
     expect(preview.getAttribute('src')).toContain('/curitiba?');
+    expect(preview.getAttribute('src')).toContain('preview=true');
     expect(preview.getAttribute('src')).not.toContain('incorporar');
 
     const snippet = screen.getByTestId('embed-snippet');
     return waitFor(() => {
       expect(snippet).toHaveTextContent('https://ciclomapa.app/curitiba?embed=true');
       expect(snippet).toHaveTextContent('width="100%"');
-      expect(snippet).toHaveTextContent('height="320"');
+      expect(snippet).toHaveTextContent('height="400"');
     });
   });
 
@@ -120,7 +150,6 @@ describe('EmbedSiteModal', () => {
     await waitFor(() =>
       expect(screen.getByTestId('embed-snippet')).toHaveTextContent('embed=true')
     );
-    fireEvent.click(screen.getByRole('radio', { name: 'Personalizado' }));
     fireEvent.change(screen.getByLabelText('Largura'), { target: { value: '480' } });
     fireEvent.change(screen.getByLabelText('Altura'), { target: { value: '420' } });
     const snippet = screen.getByTestId('embed-snippet');
@@ -132,12 +161,19 @@ describe('EmbedSiteModal', () => {
     fireEvent.change(screen.getByLabelText('Largura'), { target: { value: '900' } });
     expect(screen.getByTitle('Prévia do mapa incorporado')).toHaveAttribute('width', '900');
     expect(screen.getByRole('dialog')).toHaveStyle({ width: '948px' });
+  });
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Grande' }));
-    expect(screen.queryByLabelText('Largura')).not.toBeInTheDocument();
-    expect(snippet).toHaveTextContent('width="100%"');
-    expect(snippet).toHaveTextContent('height="480"');
-    expect(screen.getByTitle('Prévia do mapa incorporado')).toHaveAttribute('height', '480');
+  it('puts the chosen theme in the preview and snippet', async () => {
+    renderModal();
+    await waitFor(() =>
+      expect(screen.getByTestId('embed-snippet')).toHaveTextContent('theme=system')
+    );
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Tema' }));
+    fireEvent.click(await screen.findByTitle('Escuro'));
+    expect(screen.getByTitle('Prévia do mapa incorporado').getAttribute('src')).toContain(
+      'theme=dark'
+    );
+    expect(screen.getByTestId('embed-snippet')).toHaveTextContent('theme=dark');
   });
 
   it('puts legend=false in the preview and snippet when the legend is off', async () => {
@@ -146,7 +182,8 @@ describe('EmbedSiteModal', () => {
       expect(screen.getByTestId('embed-snippet')).toHaveTextContent('embed=true')
     );
     expect(screen.getByTestId('embed-snippet')).not.toHaveTextContent('legend=false');
-    fireEvent.click(screen.getByRole('switch', { name: 'Legenda' }));
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Legenda' }));
+    fireEvent.click(await screen.findByTitle('Esconder'));
     expect(screen.getByTitle('Prévia do mapa incorporado').getAttribute('src')).toContain(
       'legend=false'
     );
@@ -209,14 +246,14 @@ describe('EmbedSiteModal', () => {
     });
     expect(preview.getAttribute('src')).toBe(srcBefore);
 
-    fireEvent.click(screen.getByRole('switch', { name: 'Legenda' }));
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Legenda' }));
+    fireEvent.click(await screen.findByTitle('Esconder'));
     const srcAfterLegend = preview.getAttribute('src') || '';
     expect(srcAfterLegend).toContain('legend=false');
     expect(srcAfterLegend).toContain('lat=-25.1000000');
     expect(srcAfterLegend).toContain('z=13.50');
     expect(screen.queryByLabelText('Atualizando o código')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Personalizado' }));
     fireEvent.change(screen.getByLabelText('Altura'), { target: { value: '420' } });
     const snippet = screen.getByTestId('embed-snippet').textContent || '';
     expect(snippet).toContain('height="420"');
@@ -235,7 +272,25 @@ describe('EmbedSiteModal', () => {
     fireEvent.click(screen.getByTestId('embed-snippet'));
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
     expect(writeText.mock.calls[0][0]).toContain('https://ciclomapa.app/curitiba?embed=true');
-    expect(await screen.findByRole('button', { name: 'Copiado' })).toBeInTheDocument();
+    expect(await screen.findAllByRole('button', { name: 'Copiado' })).not.toHaveLength(0);
+  });
+
+  it('copies from the footer button and closes with Fechar', async () => {
+    const writeText = jest.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+    renderModal();
+    await waitFor(() =>
+      expect(screen.getByTestId('embed-snippet')).toHaveTextContent('embed=true')
+    );
+    const footer = screen.getByRole('dialog').querySelector('.ant-modal-footer') as HTMLElement;
+    fireEvent.click(within(footer).getByRole('button', { name: 'Copiar código' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    fireEvent.click(within(footer).getByRole('button', { name: 'Fechar' }));
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('dialog', { name: 'Incorporar no seu site' })
+      ).not.toBeInTheDocument();
+    });
   });
 
   it('does not open inside an embed', () => {
