@@ -358,7 +358,7 @@ it('shows favorite names without their addresses', async () => {
   expect(favoritesSection).not.toHaveTextContent('Av. Pedro Álvares Cabral');
 });
 
-it('shows Recentes up to the stored max and expands Favoritos with a +N pill', async () => {
+it('shows Recentes up to the display max and expands Favoritos with a +N pill', async () => {
   const extra = 2;
   const recents = Array.from({ length: MAX_RECENT_ITEMS_STORED + extra }, (_, i) => ({
     id: `place:recent-${i}`,
@@ -385,9 +385,9 @@ it('shows Recentes up to the stored max and expands Favoritos with a +N pill', a
 
   const recentList = await screen.findByTestId('city-switcher-recent-list');
   const favoritesList = await screen.findByTestId('city-switcher-favorites-list');
-  expect(recentList.querySelectorAll('[role="listitem"]')).toHaveLength(MAX_RECENT_ITEMS_STORED);
-  expect(screen.getByText(`Recente ${MAX_RECENT_ITEMS_STORED}`)).toBeInTheDocument();
-  expect(screen.queryByText(`Recente ${MAX_RECENT_ITEMS_STORED + 1}`)).toBeNull();
+  expect(recentList.querySelectorAll('[role="listitem"]')).toHaveLength(MAX_RECENT_ITEMS_DISPLAY);
+  expect(screen.getByText(`Recente ${MAX_RECENT_ITEMS_DISPLAY}`)).toBeInTheDocument();
+  expect(screen.queryByText(`Recente ${MAX_RECENT_ITEMS_DISPLAY + 1}`)).toBeNull();
   expect(screen.queryByTestId('city-switcher-recent-more')).toBeNull();
 
   expect(favoritesList.querySelectorAll('[role="listitem"]')).toHaveLength(

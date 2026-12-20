@@ -102,10 +102,17 @@ export const ROUTE_INFRASTRUCTURE_QUALITY_WEIGHTS = Object.freeze({
 /*
  * City picker
  */
+/**
+ * Older cities-only recent list. Used when picking catalog stat candidates.
+ * The Recentes section shows unified recent items instead.
+ */
 export const MAX_RECENT_CITIES = IS_MOBILE ? 3 : 6;
-/** Max unified recent rows (cities + places) persisted in `localStorage`. */
+/** Unified recent cities and places kept in `localStorage`. */
 export const MAX_RECENT_ITEMS_STORED = 10;
-/** Collapsed preview size for Favoritos in the city picker. Recentes show up to the stored max. */
+/**
+ * Recentes shown in the city picker, and Favoritos shown before the +N pill.
+ * Extra stored recents stay hidden. Recentes have no expand control.
+ */
 export const MAX_RECENT_ITEMS_DISPLAY = IS_MOBILE ? 3 : 5;
 export const ENABLE_MAP_CLICK_TO_SET_POINTS = false;
 export const ENABLE_AUTO_AREA_CHANGE_ON_POINT = true;
