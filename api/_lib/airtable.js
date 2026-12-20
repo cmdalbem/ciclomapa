@@ -1,4 +1,26 @@
 const AIRTABLE_API_BASE = 'https://api.airtable.com/v0';
+const TABLE_CACHE_TTL_MS = 60 * 60 * 1000;
+const tableCache = new Map();
+
+function tableCacheKey(tableName, { view, filterByFormula, fields, pageSize } = {}) {
+  return JSON.stringify({
+    tableName,
+    view: view || null,
+    filterByFormula: filterByFormula || null,
+    fields: fields || null,
+    pageSize: pageSize || 100,
+  });
+}
+
+function clearAirtableTableCache(tableName) {
+  if (!tableName) {
+    tableCache.clear();
+    return;
+  }
+  for (const key of [...tableCache.keys()]) {
+    if (JSON.parse(key).tableName === tableName) tableCache.delete(key);
+  }
+}
 
 function getAirtableConfig() {
   const apiKey = process.env.AIRTABLE_API_KEY;
@@ -28,7 +50,7 @@ async function readAirtableJson(response) {
   }
 }
 
-async function fetchAirtableTable(
+async function fetchAirtableTableUncached(
   tableName,
   { view, filterByFormula, fields, pageSize = 100 } = {}
 ) {
@@ -65,6 +87,34 @@ async function fetchAirtableTable(
   return records;
 }
 
+async function fetchAirtableTable(tableName, options = {}) {
+  const { bypassCache = false, cacheTtlMs = TABLE_CACHE_TTL_MS, ...query } = options;
+  if (bypassCache || cacheTtlMs <= 0) {
+    return fetchAirtableTableUncached(tableName, query);
+  }
+
+  const key = tableCacheKey(tableName, query);
+  const now = Date.now();
+  const hit = tableCache.get(key);
+  if (hit) {
+    if (hit.records && hit.expiresAt > now) return hit.records;
+    if (hit.inflight) return hit.inflight;
+  }
+
+  const inflight = fetchAirtableTableUncached(tableName, query)
+    .then((records) => {
+      tableCache.set(key, { records, expiresAt: Date.now() + cacheTtlMs });
+      return records;
+    })
+    .catch((err) => {
+      const current = tableCache.get(key);
+      if (current && current.inflight === inflight) tableCache.delete(key);
+      throw err;
+    });
+  tableCache.set(key, { inflight, expiresAt: 0 });
+  return inflight;
+}
+
 async function createAirtableRecord(tableName, fields) {
   const { apiKey, baseId } = getAirtableConfig();
   const url = `${AIRTABLE_API_BASE}/${encodeURIComponent(baseId)}/${encodeURIComponent(tableName)}`;
@@ -76,7 +126,9 @@ async function createAirtableRecord(tableName, fields) {
     },
     body: JSON.stringify({ records: [{ fields }] }),
   });
-  return readAirtableJson(response);
+  const data = await readAirtableJson(response);
+  clearAirtableTableCache(tableName);
+  return data;
 }
 
 function sendJson(res, status, body, headers = {}) {
@@ -113,6 +165,7 @@ function methodNotAllowed(res, allow) {
 module.exports = {
   fetchAirtableTable,
   createAirtableRecord,
+  clearAirtableTableCache,
   sendJson,
   sendError,
   methodNotAllowed,

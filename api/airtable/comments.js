@@ -12,8 +12,10 @@ const DEFAULT_STATUS = 'Aberta';
 const HONEYPOT_FIELD = 'website';
 const PRIVATE_FIELDS = ['email'];
 // Shared CDN cache for normal map loads. After a user posts, the client
-// refetches with ?fresh=1 so that one request bypasses the edge cache.
-const GET_CACHE_CONTROL = 'public, s-maxage=300, stale-while-revalidate=3600';
+// refetches with ?fresh=1 so that one request bypasses the edge and
+// in-function caches. 5 minutes was too short: STALE still revalidates
+// origin, and each Vercel region has its own CDN cache.
+const GET_CACHE_CONTROL = 'public, s-maxage=3600, stale-while-revalidate=86400';
 const FRESH_CACHE_CONTROL = 'no-store';
 // Public map loads pull recent open rows plus the magic tags-list row (id=44).
 // Mapper mode uses ?all=1 to skip age/status so old reports still show.
@@ -206,6 +208,7 @@ async function handleGet(req, res) {
   const records = await fetchAirtableTable(COMMENTS_TABLE_NAME, {
     filterByFormula: includeAll ? COMMENTS_ALL_FILTER_FORMULA : COMMENTS_FILTER_FORMULA,
     fields: COMMENTS_FIELDS,
+    bypassCache: wantsFreshComments(req),
   });
   const payload = buildCommentsResponse(records, { includeAll });
   const cacheControl = wantsFreshComments(req) ? FRESH_CACHE_CONTROL : GET_CACHE_CONTROL;
