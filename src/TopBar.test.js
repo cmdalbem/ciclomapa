@@ -251,13 +251,15 @@ describe('TopBar (mobile)', () => {
     expect(more).toHaveClass('ant-btn-lg');
   });
 
-  it('lists the full menu but no theme control, since mobile follows the system theme', async () => {
-    renderTopBar();
+  it('lists the theme control and the rest of the menu', async () => {
+    renderTopBar({ themePreference: 'system' });
     fireEvent.mouseEnter(screen.getByRole('button', { name: 'Mais opções' }));
-    expect(await screen.findByText('Legenda do mapa')).toBeInTheDocument();
-    expect(screen.queryByRole('radiogroup', { name: 'Tema' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('radiogroup', { name: 'Tema' })).toBeInTheDocument();
+    expect(screen.getByText('Legenda do mapa')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Comunidade no Telegram/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Aviso de Privacidade' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Escuro' }));
+    expect(baseProps.setThemePreference).toHaveBeenCalledWith('dark');
   });
 });
 
