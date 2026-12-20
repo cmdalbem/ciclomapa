@@ -4,10 +4,18 @@ import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 
 import TopBar from './TopBar.js';
 
-// Desktop, non-prod, comments on: exercises the widest set of controls.
+// Desktop by default, non-prod, comments on: exercises the widest set of controls.
+let mockIsMobile = false;
 jest.mock('./config/constants.js', () => {
   const actual = jest.requireActual('./config/constants.js');
-  return { ...actual, IS_MOBILE: false, IS_PROD: false, ENABLE_COMMENTS: true };
+  return {
+    ...actual,
+    get IS_MOBILE() {
+      return mockIsMobile;
+    },
+    IS_PROD: false,
+    ENABLE_COMMENTS: true,
+  };
 });
 
 // The real EditModal is an antd Modal whose Tailwind `hover:` classes trip jsdom's
@@ -225,6 +233,31 @@ describe('TopBar (desktop)', () => {
     expect(screen.queryByRole('menuitem', { name: 'Claro' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('radio', { name: 'Sistema' }));
     expect(baseProps.setThemePreference).toHaveBeenCalledWith('system');
+  });
+});
+
+describe('TopBar (mobile)', () => {
+  beforeEach(() => {
+    mockIsMobile = true;
+  });
+  afterEach(() => {
+    mockIsMobile = false;
+  });
+
+  it('keeps the overflow menu on the narrow layout at the search field height', () => {
+    renderTopBar();
+    const more = screen.getByRole('button', { name: 'Mais opções' });
+    expect(more.closest('.hidden')).toBeNull();
+    expect(more).toHaveClass('ant-btn-lg');
+  });
+
+  it('lists the full menu but no theme control, since mobile follows the system theme', async () => {
+    renderTopBar();
+    fireEvent.mouseEnter(screen.getByRole('button', { name: 'Mais opções' }));
+    expect(await screen.findByText('Legenda do mapa')).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: 'Tema' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Comunidade no Telegram/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Aviso de Privacidade' })).toBeInTheDocument();
   });
 });
 
