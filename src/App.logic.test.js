@@ -724,24 +724,14 @@ describe('App UI handlers', () => {
     expect(JSON.parse(window.localStorage.getItem('appstate')).themePreference).toBe('system');
 
     const originalMatchMedia = window.matchMedia;
-    window.localStorage.setItem(
-      'appstate',
-      JSON.stringify({
-        ...JSON.parse(window.localStorage.getItem('appstate')),
-        themePreference: 'light',
-      })
-    );
     window.matchMedia = (query) => ({
       ...originalMatchMedia(query),
-      matches: String(query).includes('max-width'),
+      matches: String(query).includes('max-width') || originalMatchMedia(query).matches,
       media: query,
     });
     try {
-      act(() => {
-        app.state.themePreference = 'dark';
-        app.saveStateToLocalStorage();
-      });
-      expect(JSON.parse(window.localStorage.getItem('appstate')).themePreference).toBe('light');
+      act(() => app.setThemePreference('dark'));
+      expect(JSON.parse(window.localStorage.getItem('appstate')).themePreference).toBe('dark');
     } finally {
       window.matchMedia = originalMatchMedia;
     }

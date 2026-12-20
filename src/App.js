@@ -15,11 +15,7 @@ import Storage from './Storage.js';
 import AirtableDatabase from './AirtableDatabase.js';
 import { downloadObjectAsJson } from './utils/utils.js';
 import { updateDocumentMeta } from './utils/documentMeta.js';
-import {
-  getSystemThemePreference,
-  resolveThemePreference,
-  themePreferenceFromSavedState,
-} from './utils/themeUtils';
+import { resolveThemePreference, themePreferenceFromSavedState } from './utils/themeUtils';
 import { computeTypologies, cleanUpOSMTags, calculateLayersLengths } from './utils/geojsonUtils.js';
 import {
   getCanonicalCitySlug,
@@ -48,7 +44,6 @@ import {
   ABOUT_MODAL_ALWAYS_AUTO_OPEN_IN_NON_PROD,
   THRESHOLD_NEW_VS_OLD_DATA_TOLERANCE,
   IS_MOBILE,
-  MOBILE_MAX_WIDTH,
   PMTILES_FALLBACK_MISSING_LAYER_NAMES,
   PMTILES_FILENAME,
   USE_PMTILES_SOURCE,
@@ -241,20 +236,13 @@ export class App extends Component {
     const urlFlagEnabled = (raw) =>
       Boolean(raw) && String(raw).toLowerCase() !== 'false' && String(raw) !== '0';
 
-    // On mobile, always use system theme preference since toggle isn't available
-    // On desktop, use saved Claro / Escuro / Sistema, migrating older pinned booleans
+    // Saved Claro / Escuro / Sistema, migrating older pinned booleans
     // ?dark=true in the URL always takes precedence over everything else
-    const themePreference = IS_MOBILE ? 'system' : themePreferenceFromSavedState(prev);
+    const themePreference = themePreferenceFromSavedState(prev);
     const isDarkMode = urlFlagEnabled(urlParams.dark)
       ? true
-      : IS_MOBILE
-        ? getSystemThemePreference()
-        : resolveThemePreference(themePreference);
-    console.log(
-      'Theme preference:',
-      isDarkMode ? 'dark' : 'light',
-      IS_MOBILE ? '(mobile - system preference)' : `(${themePreference})`
-    );
+      : resolveThemePreference(themePreference);
+    console.log('Theme preference:', isDarkMode ? 'dark' : 'light', `(${themePreference})`);
 
     // Parse route data from URL
     let fromPoint = null;
@@ -667,12 +655,7 @@ export class App extends Component {
       isSidebarOpen: this.state.isSidebarOpen,
       layersStates: layersStates,
       isDarkMode: this.state.isDarkMode,
-      // Mobile still follows the OS and must not overwrite a desktop Claro/Escuro/Sistema choice.
-      // Check the current width: the page may have been resized since load.
-      themePreference:
-        window.matchMedia && window.matchMedia(`(max-width: ${MOBILE_MAX_WIDTH})`).matches
-          ? this.getStateFromLocalStorage().themePreference
-          : this.state.themePreference,
+      themePreference: this.state.themePreference,
       isTrackingUserLocation: this.state.isTrackingUserLocation,
     };
 

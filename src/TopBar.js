@@ -161,48 +161,44 @@ function TopBar(props) {
 
   const overflowMenu = {
     items: [
-      ...(IS_MOBILE
-        ? []
-        : [
-            {
-              key: 'theme',
-              className: 'topbar-theme-item',
-              label: (
-                <div
-                  onClick={(event) => event.stopPropagation()}
-                  onMouseDown={(event) => event.stopPropagation()}
-                >
-                  <Segmented
-                    block
-                    size="small"
-                    aria-label="Tema"
-                    value={themePreference}
-                    onChange={setThemePreference}
-                    options={[
-                      {
-                        value: 'light',
-                        icon: <IconSun aria-hidden />,
-                        label: <span className="sr-only">Claro</span>,
-                        tooltip: 'Claro',
-                      },
-                      {
-                        value: 'dark',
-                        icon: <IconMoon aria-hidden />,
-                        label: <span className="sr-only">Escuro</span>,
-                        tooltip: 'Escuro',
-                      },
-                      {
-                        value: 'system',
-                        icon: <IconSystemTheme aria-hidden />,
-                        label: <span className="sr-only">Sistema</span>,
-                        tooltip: 'Sistema',
-                      },
-                    ]}
-                  />
-                </div>
-              ),
-            },
-          ]),
+      {
+        key: 'theme',
+        className: 'topbar-theme-item',
+        label: (
+          <div
+            onClick={(event) => event.stopPropagation()}
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <Segmented
+              block
+              size="small"
+              aria-label="Tema"
+              value={themePreference}
+              onChange={setThemePreference}
+              options={[
+                {
+                  value: 'light',
+                  icon: <IconSun aria-hidden />,
+                  label: <span className="sr-only">Claro</span>,
+                  tooltip: 'Claro',
+                },
+                {
+                  value: 'dark',
+                  icon: <IconMoon aria-hidden />,
+                  label: <span className="sr-only">Escuro</span>,
+                  tooltip: 'Escuro',
+                },
+                {
+                  value: 'system',
+                  icon: <IconSystemTheme aria-hidden />,
+                  label: <span className="sr-only">Sistema</span>,
+                  tooltip: 'Sistema',
+                },
+              ]}
+            />
+          </div>
+        ),
+      },
       // Below 1100px the Colaborar and Métricas buttons leave the bar, so they live here too.
       ...(!isSidebarOpen
         ? [
