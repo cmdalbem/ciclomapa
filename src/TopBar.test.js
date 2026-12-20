@@ -261,6 +261,16 @@ describe('TopBar (mobile)', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Escuro' }));
     expect(baseProps.setThemePreference).toHaveBeenCalledWith('dark');
   });
+
+  it('leaves out Colaborar and Métricas, which the mobile layout does not offer', async () => {
+    renderTopBar();
+    fireEvent.mouseEnter(screen.getByRole('button', { name: 'Mais opções' }));
+    expect(await screen.findByText('Legenda do mapa')).toBeInTheDocument();
+    const menu = document.querySelector('.topbar-nav-overflow-menu');
+    expect(menu).toHaveTextContent('Legenda do mapa');
+    expect(menu).not.toHaveTextContent('Colaborar');
+    expect(menu).not.toHaveTextContent('Métricas');
+  });
 });
 
 describe('TopBar (embed mode)', () => {
