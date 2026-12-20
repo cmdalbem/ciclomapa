@@ -229,3 +229,11 @@
 .theme-dark .ant-switch-checked .ant-switch-handle::before {
   background-color: #000000;
 }
+
+.theme-dark .embed-snippet {
+  color: var(--color-logo-dark);
+}
+
+.theme-light .embed-snippet {
+  color: var(--color-logo-light);
+}

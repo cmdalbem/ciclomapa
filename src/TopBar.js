@@ -16,6 +16,7 @@ import {
   HiOutlineMenu as IconMore,
   HiOutlineBookOpen as IconTutorials,
   HiOutlineExternalLink as IconExternal,
+  HiOutlineCode as IconEmbed,
 } from 'react-icons/hi';
 import { HiOutlineUsers as IconCollaborate } from 'react-icons/hi2';
 import { RiDonutChartLine as IconMetrics } from 'react-icons/ri';
@@ -26,7 +27,11 @@ import { MdOutlineMyLocation } from 'react-icons/md';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { getOsmUrl } from './utils/utils.js';
-import { PRIVACY_POLICY_PATH, searchWithCityPicker } from './config/routes.js';
+import {
+  PRIVACY_POLICY_PATH,
+  searchWithCityPicker,
+  searchWithEmbedDialog,
+} from './config/routes.js';
 
 import {
   TOPBAR_HEIGHT,
@@ -81,6 +86,10 @@ function TopBar(props) {
     // Read the live address bar, not React Router's location.search. Pan/zoom
     // writes lat/lng via replaceState, so RR's search is often stale.
     navigate({ search: searchWithCityPicker(window.location.search, true) });
+  }, [navigate]);
+
+  const showEmbedDialog = useCallback(() => {
+    navigate({ search: searchWithEmbedDialog(window.location.search, true) });
   }, [navigate]);
 
   const newComment = useCallback(() => {
@@ -235,6 +244,11 @@ function TopBar(props) {
         icon: <IconMap />,
         label: 'Legenda do mapa',
       },
+      {
+        key: 'embed',
+        icon: <IconEmbed />,
+        label: 'Incorporar no seu site',
+      },
       { type: 'divider' },
       {
         key: 'privacy',
@@ -263,6 +277,7 @@ function TopBar(props) {
       if (key === 'legend') openLayersLegendModal();
       else if (key === 'about') openAboutModal();
       else if (key === 'metrics') toggleSidebar(true);
+      else if (key === 'embed') showEmbedDialog();
       else if (key !== 'theme') handleMenuClick({ key });
     },
   };

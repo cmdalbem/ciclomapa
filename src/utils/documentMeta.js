@@ -1,6 +1,6 @@
 /** Default SEO copy (aligned with in-app "Sobre" messaging). Keep in sync with public/index.html defaults. */
 export const DEFAULT_PAGE_TITLE = 'CicloMapa';
-const SITE_URL = 'https://ciclomapa.app';
+export const SITE_URL = 'https://ciclomapa.app';
 
 export const DEFAULT_META_DESCRIPTION =
   'O mapa do ciclista urbano: encontre ciclovias, escolha rotas mais seguras no dia a dia e veja bicicletários e oficinas por perto.';

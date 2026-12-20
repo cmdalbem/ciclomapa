@@ -16,6 +16,7 @@ const AnalyticsSidebar = React.lazy(() => import('./AnalyticsSidebar.js'));
 const DirectionsPanel = React.lazy(() => import('./DirectionsPanel.js'));
 const CitySwitcherModal = React.lazy(() => import('./CitySwitcherModal'));
 const LayersLegendModal = React.lazy(() => import('./LayersLegendModal.js'));
+const EmbedSiteModal = React.lazy(() => import('./EmbedSiteModal'));
 const ApiDebugOverlay = React.lazy(() => import('./dev/ApiDebugOverlay.jsx'));
 
 export default function AppLayout({
@@ -167,16 +168,18 @@ export default function AppLayout({
         />
       </nav>
 
-      <aside aria-label="Painel de camadas">
-        <LayersPanel
-          layers={state.layers}
-          lengths={state.lengths}
-          onLayersChange={handlers.onLayersChange}
-          embedMode={state.embedMode}
-          isDarkMode={state.isDarkMode}
-          openLayersLegendModal={handlers.openLayersLegendModal}
-        />
-      </aside>
+      {!(state.embedMode && state.embedLegend === false) && (
+        <aside aria-label="Painel de camadas">
+          <LayersPanel
+            layers={state.layers}
+            lengths={state.lengths}
+            onLayersChange={handlers.onLayersChange}
+            embedMode={state.embedMode}
+            isDarkMode={state.isDarkMode}
+            openLayersLegendModal={handlers.openLayersLegendModal}
+          />
+        </aside>
+      )}
 
       {!state.embedMode && (
         <aside aria-label="Painel de rotas">
@@ -229,6 +232,19 @@ export default function AppLayout({
         />
       </Suspense>
 
+      {!state.embedMode && (
+        <Suspense fallback={null}>
+          <EmbedSiteModal
+            area={state.area}
+            lat={state.lat}
+            lng={state.lng}
+            zoom={state.zoom}
+            getViewport={handlers.getMapViewport}
+            embedMode={state.embedMode}
+          />
+        </Suspense>
+      )}
+
       <PrivacyPolicyModal
         visible={state.privacyPolicyModal}
         onClose={handlers.closePrivacyPolicyModal}
@@ -257,6 +273,7 @@ AppLayout.propTypes = {
     lng: PropTypes.number,
     zoom: PropTypes.number,
     embedMode: PropTypes.bool,
+    embedLegend: PropTypes.bool,
     isDarkMode: PropTypes.bool,
     themePreference: PropTypes.oneOf(['light', 'dark', 'system']),
     loading: PropTypes.bool,

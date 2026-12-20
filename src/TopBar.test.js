@@ -192,8 +192,9 @@ describe('TopBar (desktop)', () => {
     expect(overflowLabels[2]).toContain('Colaborar');
     expect(overflowLabels[3]).toContain('Sobre');
     expect(overflowLabels[4]).toContain('Legenda do mapa');
-    expect(overflowLabels[5]).toContain('Aviso de Privacidade');
-    expect(overflowLabels[6]).toContain('Comunidade no Telegram');
+    expect(overflowLabels[5]).toContain('Incorporar no seu site');
+    expect(overflowLabels[6]).toContain('Aviso de Privacidade');
+    expect(overflowLabels[7]).toContain('Comunidade no Telegram');
     expect(
       screen.getByRole('menuitem', { name: 'Aviso de Privacidade' }).querySelector('.react-icon')
     ).toBeNull();
@@ -213,6 +214,9 @@ describe('TopBar (desktop)', () => {
 
     await clickEntry('Legenda do mapa');
     expect(baseProps.openLayersLegendModal).toHaveBeenCalledTimes(1);
+
+    await clickEntry('Incorporar no seu site');
+    expect(screen.getByTestId('location')).toHaveTextContent('/porto-alegre?incorporar');
 
     fireEvent.mouseEnter(more);
     fireEvent.click(await screen.findByRole('link', { name: 'Aviso de Privacidade' }));
