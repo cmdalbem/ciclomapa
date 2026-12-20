@@ -39,11 +39,16 @@ test.describe('CicloMapa smoke', () => {
     await page.goto(basePath);
 
     await page.getByRole('button', { name: 'Mais opções' }).hover();
-    await page.getByRole('radio', { name: 'Escuro' }).click();
+    // The Segmented radio input is 0x0 with pointer-events: none, so click its visible label.
+    await page
+      .locator('label.ant-segmented-item', { has: page.getByRole('radio', { name: 'Escuro' }) })
+      .click();
     await expect(page.locator('body')).toHaveClass(/theme-dark/);
 
     await page.getByRole('button', { name: 'Mais opções' }).hover();
-    await page.getByRole('radio', { name: 'Claro' }).click();
+    await page
+      .locator('label.ant-segmented-item', { has: page.getByRole('radio', { name: 'Claro' }) })
+      .click();
     await expect(page.locator('body')).toHaveClass(/theme-light/);
   });
 
@@ -55,4 +60,3 @@ test.describe('CicloMapa smoke', () => {
     await expect(page.getByPlaceholder('Destino')).toBeVisible();
   });
 });
-
