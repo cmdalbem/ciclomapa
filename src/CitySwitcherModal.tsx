@@ -24,6 +24,7 @@ import {
   LENGTH_COUNTED_LAYER_IDS,
   MAX_RECENT_CITIES,
   MAX_RECENT_ITEMS_DISPLAY,
+  MAX_RECENT_ITEMS_STORED,
   SUPPORTED_COUNTRIES,
   SUPPORTED_COUNTRY_CODES,
   SUPPORTED_COUNTRY_LABEL_PT_BY_CODE,
@@ -92,9 +93,12 @@ function staggerEnterStyle(index: number, enabled: boolean): React.CSSProperties
   return enabled ? ({ '--city-content-stagger': index } as React.CSSProperties) : undefined;
 }
 
-/** Responsive columns for catalog cities, favorites, and recents (mobile: single column via CSS). */
+/** Responsive columns for catalog cities (mobile: single column via CSS). */
 const CITY_SWITCHER_CARD_GRID_CLASS =
-  'city-switcher-modal__citiesGrid grid grid-cols-2 gap-2.5 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-3';
+  'city-switcher-modal__citiesGrid grid grid-cols-2 gap-2.5 lg:grid-cols-3';
+
+/** Recents and favorites: wrapping pills on desktop, stacked rows on mobile. */
+const CITY_SWITCHER_HOME_LIST_CLASS = 'city-switcher-modal__homeList';
 
 type StatsTotalsCacheEntry = {
   value: number | null;
@@ -1067,10 +1071,25 @@ function CitySwitcherModal({
   const [recentItems, setRecentItems] = useState<RecentItem[]>(() => readRecentItems());
   const [favorites, setFavorites] = useState<FavoriteItem[]>(() => readFavorites());
 
-  const recentItemsDisplayed = useMemo(
-    () => recentItems.slice(0, MAX_RECENT_ITEMS_DISPLAY),
-    [recentItems]
-  );
+  const [favoritesExpanded, setFavoritesExpanded] = useState(false);
+
+  const recentItemsDisplayed = recentItems.slice(0, MAX_RECENT_ITEMS_STORED);
+  const favoritesSorted = useMemo(() => {
+    if (!mapCenter || !Number.isFinite(mapCenter.lat) || !Number.isFinite(mapCenter.lng)) {
+      return favorites;
+    }
+    const cosLat = Math.cos((mapCenter.lat * Math.PI) / 180);
+    return [...favorites].sort((a, b) => {
+      const dLatA = a.lat - mapCenter.lat;
+      const dLngA = (a.lng - mapCenter.lng) * cosLat;
+      const dLatB = b.lat - mapCenter.lat;
+      const dLngB = (b.lng - mapCenter.lng) * cosLat;
+      return dLatA * dLatA + dLngA * dLngA - (dLatB * dLatB + dLngB * dLngB);
+    });
+  }, [favorites, mapCenter]);
+  const favoritesDisplayed = favoritesExpanded
+    ? favoritesSorted
+    : favoritesSorted.slice(0, MAX_RECENT_ITEMS_DISPLAY);
 
   const [globalSearchValue, setGlobalSearchValue] = useState('');
 
@@ -1099,6 +1118,7 @@ function CitySwitcherModal({
   useEffect(() => {
     if (!isCityPickerOpen) {
       shouldStaggerEnterRef.current = null;
+      setFavoritesExpanded(false);
     }
   }, [isCityPickerOpen]);
 
@@ -1439,13 +1459,13 @@ function CitySwitcherModal({
               data-testid="city-switcher-place-results"
             >
               {placesSearchLoading ? (
-                <p className="city-switcher-modal__placeSearchStatus px-3.5 py-4 text-sm opacity-75">
+                <p className="city-switcher-modal__placeSearchStatus px-3.5 py-4 text-sm">
                   Buscando…
                 </p>
               ) : placeSuggestionList.length === 0 ? (
                 <p
                   className={`city-switcher-modal__placeSearchStatus px-3.5 py-4 text-sm ${
-                    placesSearchError ? 'text-amber-200/90' : 'opacity-75'
+                    placesSearchError ? 'text-amber-200/90' : ''
                   }`}
                 >
                   {placesSearchError || 'Nenhum resultado'}
@@ -1552,89 +1572,6 @@ function CitySwitcherModal({
             </section>
           ) : null}
 
-          {!showPlaceSearchResults && favorites.length > 0 && (
-            <section
-              className="city-switcher-modal__section mt-5"
-              aria-label="Favoritos"
-              data-testid="city-switcher-favorites"
-            >
-              <div
-                className={shouldStaggerEnter ? STAGGER_ENTER_CLASS : undefined}
-                style={staggerEnterStyle(contentStaggerIndex++, shouldStaggerEnter)}
-              >
-                <div className="city-switcher-modal__sectionTitle flex items-center gap-1 px-3.5 py-4 text-xs tracking-wide text-white opacity-75">
-                  {/* <HiHeartIcon
-                    className="h-4 w-4 flex-shrink-0 city-switcher-modal__favoriteHeart"
-                    aria-hidden="true"
-                  /> */}
-                  Favoritos
-                </div>
-              </div>
-              <div
-                className={CITY_SWITCHER_CARD_GRID_CLASS}
-                role="list"
-                data-testid="city-switcher-favorites-list"
-              >
-                {favorites.map((fav) => (
-                  <div
-                    key={fav.id}
-                    className={withStaggerEnterClass(
-                      'city-switcher-modal__cityCardWrap',
-                      shouldStaggerEnter
-                    )}
-                    style={staggerEnterStyle(contentStaggerIndex++, shouldStaggerEnter)}
-                    role="listitem"
-                  >
-                    <button
-                      type="button"
-                      className="city-switcher-modal__cityBtn city-switcher-modal__placeSearchBtn"
-                      onClick={() => {
-                        onPlacesResultSelected?.({
-                          lng: fav.lng,
-                          lat: fav.lat,
-                          areaContext: fav.areaContext || '',
-                          title: fav.title,
-                          address: fav.subtitle,
-                          placeTypes: fav.placeTypes,
-                          placeId: fav.placeId || '',
-                        });
-                        recordRecentPlace({
-                          lng: fav.lng,
-                          lat: fav.lat,
-                          title: fav.title,
-                          subtitle: fav.subtitle,
-                          placeId: fav.placeId,
-                          placeTypes: fav.placeTypes,
-                          areaContext: fav.areaContext,
-                        });
-                        dismissCityPicker();
-                      }}
-                    >
-                      <div className="city-switcher-modal__placeSearchRow">
-                        <div
-                          className="city-switcher-modal__placeSearchIconWrap"
-                          aria-hidden="true"
-                        >
-                          <HiHeartIcon className="city-switcher-modal__placeSearchIcon city-switcher-modal__placeSearchIcon--matched city-switcher-modal__favoriteHeart h-[1.125rem] w-[1.125rem]" />
-                        </div>
-                        <div className="city-switcher-modal__cityNameWrap">
-                          <div className="city-switcher-modal__cityName city-switcher-modal__placeSearchPrimary">
-                            {fav.title}
-                          </div>
-                          {fav.subtitle ? (
-                            <div className="city-switcher-modal__cityMeta city-switcher-modal__placeSearchSecondary">
-                              {fav.subtitle}
-                            </div>
-                          ) : null}
-                        </div>
-                      </div>
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
-
           {!showPlaceSearchResults && recentItemsDisplayed.length > 0 && (
             <section
               className="city-switcher-modal__section mt-5"
@@ -1645,7 +1582,7 @@ function CitySwitcherModal({
                 className={shouldStaggerEnter ? STAGGER_ENTER_CLASS : undefined}
                 style={staggerEnterStyle(contentStaggerIndex++, shouldStaggerEnter)}
               >
-                <div className="city-switcher-modal__sectionTitle flex items-center gap-1 px-3.5 py-4 text-xs tracking-wide text-white opacity-75">
+                <div className="city-switcher-modal__sectionTitle flex items-center gap-1 px-3.5 py-4 text-xs tracking-wide">
                   {/* <HiMiniClockIcon
                     className="h-4 w-4 flex-shrink-0 opacity-75 text-white"
                     aria-hidden="true"
@@ -1654,7 +1591,7 @@ function CitySwitcherModal({
                 </div>
               </div>
               <div
-                className={CITY_SWITCHER_CARD_GRID_CLASS}
+                className={CITY_SWITCHER_HOME_LIST_CLASS}
                 role="list"
                 data-testid="city-switcher-recent-list"
               >
@@ -1757,6 +1694,113 @@ function CitySwitcherModal({
             </section>
           )}
 
+          {!showPlaceSearchResults && favorites.length > 0 && (
+            <section
+              className="city-switcher-modal__section mt-5"
+              aria-label="Favoritos"
+              data-testid="city-switcher-favorites"
+            >
+              <div
+                className={shouldStaggerEnter ? STAGGER_ENTER_CLASS : undefined}
+                style={staggerEnterStyle(contentStaggerIndex++, shouldStaggerEnter)}
+              >
+                <div className="city-switcher-modal__sectionTitle flex items-center gap-1 px-3.5 py-4 text-xs tracking-wide">
+                  {/* <HiHeartIcon
+                    className="h-4 w-4 flex-shrink-0 city-switcher-modal__favoriteHeart"
+                    aria-hidden="true"
+                  /> */}
+                  Favoritos
+                </div>
+              </div>
+              <div
+                className={CITY_SWITCHER_HOME_LIST_CLASS}
+                role="list"
+                data-testid="city-switcher-favorites-list"
+              >
+                {favoritesDisplayed.map((fav, index) => {
+                  // Expanded favorites mount after the first-open stagger, so they should show immediately.
+                  const staggerFavorite = shouldStaggerEnter && index < MAX_RECENT_ITEMS_DISPLAY;
+                  return (
+                    <div
+                      key={fav.id}
+                      className={withStaggerEnterClass(
+                        'city-switcher-modal__cityCardWrap',
+                        staggerFavorite
+                      )}
+                      style={staggerEnterStyle(
+                        staggerFavorite ? contentStaggerIndex++ : 0,
+                        staggerFavorite
+                      )}
+                      role="listitem"
+                    >
+                      <button
+                        type="button"
+                        className="city-switcher-modal__cityBtn city-switcher-modal__placeSearchBtn"
+                        onClick={() => {
+                          onPlacesResultSelected?.({
+                            lng: fav.lng,
+                            lat: fav.lat,
+                            areaContext: fav.areaContext || '',
+                            title: fav.title,
+                            address: fav.subtitle,
+                            placeTypes: fav.placeTypes,
+                            placeId: fav.placeId || '',
+                          });
+                          recordRecentPlace({
+                            lng: fav.lng,
+                            lat: fav.lat,
+                            title: fav.title,
+                            subtitle: fav.subtitle,
+                            placeId: fav.placeId,
+                            placeTypes: fav.placeTypes,
+                            areaContext: fav.areaContext,
+                          });
+                          dismissCityPicker();
+                        }}
+                      >
+                        <div className="city-switcher-modal__placeSearchRow">
+                          <div
+                            className="city-switcher-modal__placeSearchIconWrap"
+                            aria-hidden="true"
+                          >
+                            <HiHeartIcon className="city-switcher-modal__placeSearchIcon city-switcher-modal__placeSearchIcon--matched city-switcher-modal__favoriteHeart h-[1.125rem] w-[1.125rem]" />
+                          </div>
+                          <div className="city-switcher-modal__cityNameWrap">
+                            <div className="city-switcher-modal__cityName city-switcher-modal__placeSearchPrimary">
+                              {fav.title}
+                            </div>
+                          </div>
+                        </div>
+                      </button>
+                    </div>
+                  );
+                })}
+                {favorites.length > MAX_RECENT_ITEMS_DISPLAY ? (
+                  <button
+                    type="button"
+                    className={withStaggerEnterClass(
+                      'city-switcher-modal__moreBtn',
+                      shouldStaggerEnter
+                    )}
+                    style={staggerEnterStyle(contentStaggerIndex++, shouldStaggerEnter)}
+                    aria-expanded={favoritesExpanded}
+                    aria-label={
+                      favoritesExpanded
+                        ? 'Mostrar menos favoritos'
+                        : `Mostrar mais ${favorites.length - MAX_RECENT_ITEMS_DISPLAY} favoritos`
+                    }
+                    data-testid="city-switcher-favorites-more"
+                    onClick={() => setFavoritesExpanded((open) => !open)}
+                  >
+                    {favoritesExpanded
+                      ? 'menos'
+                      : `+${favorites.length - MAX_RECENT_ITEMS_DISPLAY}`}
+                  </button>
+                ) : null}
+              </div>
+            </section>
+          )}
+
           {!showPlaceSearchResults &&
             topCitiesByCountry.map((group) => {
               const cities = group.cities;
@@ -1772,7 +1816,7 @@ function CitySwitcherModal({
                     className={shouldStaggerEnter ? STAGGER_ENTER_CLASS : undefined}
                     style={staggerEnterStyle(contentStaggerIndex++, shouldStaggerEnter)}
                   >
-                    <div className="city-switcher-modal__sectionTitle px-3.5 py-4 text-xs tracking-wide text-white opacity-75">
+                    <div className="city-switcher-modal__sectionTitle px-3.5 py-4 text-xs tracking-wide">
                       {group.countryLabel}
                     </div>
                   </div>
@@ -1854,4 +1898,4 @@ function citySwitcherModalPropsAreEqual(
   );
 }
 
-export default memo(CitySwitcherModal, citySwitcherModalPropsAreEqual);
+export default memo<CitySwitcherModalProps>(CitySwitcherModal, citySwitcherModalPropsAreEqual);
