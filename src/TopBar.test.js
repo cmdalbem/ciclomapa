@@ -35,8 +35,9 @@ function LocationProbe() {
 
 const baseProps = {
   title: 'Porto Alegre, Rio Grande do Sul, Brasil',
-  toggleTheme: jest.fn(),
+  setThemePreference: jest.fn(),
   openAboutModal: jest.fn(),
+  openLayersLegendModal: jest.fn(),
   toggleSidebar: jest.fn(),
   toggleDirectionsPanel: jest.fn(),
   triggerGeolocate: jest.fn(),
@@ -92,13 +93,14 @@ describe('TopBar (desktop)', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/porto-alegre?buscar');
   });
 
-  it('theme, Sobre and Métricas buttons call their handlers', () => {
-    renderTopBar({ isDarkMode: true });
-    fireEvent.click(screen.getByRole('button', { name: 'Usar tema claro' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Usar tema escuro' }));
-    expect(baseProps.toggleTheme).toHaveBeenCalledTimes(2);
-    fireEvent.click(screen.getByRole('button', { name: 'Sobre' }));
-    expect(baseProps.openAboutModal).toHaveBeenCalledTimes(1);
+  it('keeps Colaborar and Métricas on the bar, and hides the old theme/Sobre buttons', () => {
+    renderTopBar();
+    expect(screen.getByRole('button', { name: /Colaborar/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Métricas' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mais opções' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sobre' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Usar tema claro' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Usar tema escuro' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Métricas' }));
     expect(baseProps.toggleSidebar).toHaveBeenCalledWith(true);
   });
@@ -106,6 +108,15 @@ describe('TopBar (desktop)', () => {
   it('hides Métricas while the sidebar is open', () => {
     renderTopBar({ isSidebarOpen: true });
     expect(screen.queryByRole('button', { name: 'Métricas' })).not.toBeInTheDocument();
+  });
+
+  it('Colaborar > Tutoriais is an external link', async () => {
+    renderTopBar();
+    fireEvent.mouseEnter(screen.getByRole('button', { name: /Colaborar/ }));
+    const link = await screen.findByRole('link', { name: /Tutoriais OSM/ });
+    expect(link).toHaveAttribute('href', 'https://www.uniaodeciclistas.org.br/atuacao/ciclomapa/');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
   it('Colaborar > Adicionar comentário dispatches the newComment event', async () => {
@@ -152,31 +163,56 @@ describe('TopBar (desktop)', () => {
     open.mockRestore();
   });
 
-  it('overflow menu routes every entry to the right handler', async () => {
-    renderTopBar({ isDarkMode: false });
+  it('overflow menu routes Sobre, Legenda do mapa and theme choices', async () => {
+    renderTopBar({ themePreference: 'system' });
     const more = screen.getByRole('button', { name: 'Mais opções' });
 
     const clickEntry = async (label) => {
-      fireEvent.click(more);
+      fireEvent.mouseEnter(more);
       const entries = await screen.findAllByText(label);
       const inMenu = entries.find((el) => el.closest('.topbar-nav-overflow-menu'));
       fireEvent.click(inMenu);
     };
 
-    await clickEntry('Tema escuro');
-    expect(baseProps.toggleTheme).toHaveBeenCalledTimes(1);
+    fireEvent.mouseEnter(more);
+    const menuItems = await screen.findAllByRole('menuitem');
+    const overflowLabels = menuItems
+      .filter((el) => el.closest('.topbar-nav-overflow-menu'))
+      .map((el) => el.textContent);
+    expect(overflowLabels[0]).toContain('Claro');
+    expect(overflowLabels[1]).toContain('Sobre');
+    expect(overflowLabels[2]).toContain('Legenda do mapa');
+    expect(overflowLabels[3]).toContain('Aviso de Privacidade');
+    expect(
+      screen.getByRole('menuitem', { name: 'Aviso de Privacidade' }).querySelector('.react-icon')
+    ).toBeNull();
+    expect(screen.getByRole('radiogroup', { name: 'Tema' })).toBeInTheDocument();
+    fireEvent.mouseLeave(more);
 
     await clickEntry('Sobre');
     expect(baseProps.openAboutModal).toHaveBeenCalledTimes(1);
 
-    await clickEntry('Métricas');
-    expect(baseProps.toggleSidebar).toHaveBeenCalledWith(true);
+    await clickEntry('Legenda do mapa');
+    expect(baseProps.openLayersLegendModal).toHaveBeenCalledTimes(1);
+
+    fireEvent.mouseEnter(more);
+    fireEvent.click(await screen.findByRole('link', { name: 'Aviso de Privacidade' }));
+    expect(screen.getByTestId('location')).toHaveTextContent('/privacidade');
+
+    fireEvent.mouseEnter(more);
+    fireEvent.click(await screen.findByRole('radio', { name: 'Escuro' }));
+    expect(baseProps.setThemePreference).toHaveBeenCalledWith('dark');
   });
 
-  it('overflow menu shows the light-theme label when dark', async () => {
-    renderTopBar({ isDarkMode: true });
-    fireEvent.click(screen.getByRole('button', { name: 'Mais opções' }));
-    expect(await screen.findByText('Tema claro')).toBeInTheDocument();
+  it('overflow menu groups theme as one control', async () => {
+    renderTopBar({ themePreference: 'dark' });
+    fireEvent.mouseEnter(screen.getByRole('button', { name: 'Mais opções' }));
+    expect(await screen.findByRole('radio', { name: 'Claro' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Escuro' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Sistema' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Claro' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Sistema' }));
+    expect(baseProps.setThemePreference).toHaveBeenCalledWith('system');
   });
 });
 

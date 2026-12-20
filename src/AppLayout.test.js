@@ -35,7 +35,7 @@ const handlers = {
   getMapViewport: jest.fn(() => ({ lat: -30.03, lng: -51.23, zoom: 12 })),
   toggleSidebar: jest.fn(),
   openAboutModal: jest.fn(),
-  toggleTheme: jest.fn(),
+  setThemePreference: jest.fn(),
   toggleDirectionsPanel: jest.fn(),
   triggerGeolocate: jest.fn(),
   setMapComponentRef: jest.fn(),
