@@ -118,7 +118,8 @@ body.theme-light
 }
 
 @media (min-width: 1101px) {
-  .topbar-overflow-narrow-only {
+  /* The menu item rule below sets display:flex, which beats a one-class hide. */
+  .topbar-menu-dropdown .ant-dropdown-menu .topbar-overflow-narrow-only {
     display: none;
   }
 }
