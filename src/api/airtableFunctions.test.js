@@ -147,6 +147,7 @@ describe('Airtable Vercel functions', () => {
     expect(requestUrl).toContain('filterByFormula=');
     expect(decodeURIComponent(requestUrl)).toContain("{status}='Aberta'");
     expect(decodeURIComponent(requestUrl)).toContain('IS_AFTER({createdAt}');
+    expect(decodeURIComponent(requestUrl)).toContain("DATEADD(TODAY(),-12,'months')");
     expect(decodeURIComponent(requestUrl)).toContain('{id}=44');
     expect(requestUrl).toContain('fields');
   });
@@ -217,9 +218,9 @@ describe('Airtable Vercel functions', () => {
     expect(formula).not.toContain('IS_AFTER({createdAt}');
   });
 
-  it('GET comments keeps a Nov 20 2024 comment under the 24-month calendar cutoff', async () => {
-    // Fixed clock: under the old 720-day ms window this comment would be dropped,
-    // but DATEADD(TODAY(), -24, 'months') from 2026-11-15 keeps it.
+  it('GET comments keeps a Nov 17 2025 comment under the 12-month calendar cutoff', async () => {
+    // Fixed clock: under a 360-day ms window this comment would be dropped,
+    // but DATEADD(TODAY(), -12, 'months') from 2026-11-15 keeps it.
     jest.useFakeTimers({ advanceTimers: true });
     jest.setSystemTime(new Date('2026-11-15T12:00:00.000Z'));
 
@@ -232,8 +233,8 @@ describe('Airtable Vercel functions', () => {
             fields: {
               status: 'Aberta',
               latlong: '-30.03,-51.21',
-              text: 'ainda dentro da janela de 24 meses',
-              createdAt: '2024-11-20T00:00:00.000Z',
+              text: 'ainda dentro da janela de 12 meses',
+              createdAt: '2025-11-17T00:00:00.000Z',
             },
           },
         ],
@@ -245,7 +246,7 @@ describe('Airtable Vercel functions', () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.body.comments).toHaveLength(1);
-    expect(res.body.comments[0].fields.text).toBe('ainda dentro da janela de 24 meses');
+    expect(res.body.comments[0].fields.text).toBe('ainda dentro da janela de 12 meses');
 
     jest.useRealTimers();
   });

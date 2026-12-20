@@ -19,7 +19,7 @@ const GET_CACHE_CONTROL = 'public, s-maxage=3600, stale-while-revalidate=86400';
 const FRESH_CACHE_CONTROL = 'no-store';
 // Public map loads pull recent open rows plus the magic tags-list row (id=44).
 // Mapper mode uses ?all=1 to skip age/status so old reports still show.
-const MAX_COMMENT_AGE_MONTHS = 24;
+const MAX_COMMENT_AGE_MONTHS = 12;
 // Airtable filter and local post-filter share this calendar-month cutoff
 // (DATEADD(..., 'months') / commentAgeCutoffMs), not a fixed 30-day*N ms window.
 const COMMENTS_FILTER_FORMULA = `OR({id}=${TAGS_LIST_COMMENT_ID},AND({status}='Aberta',{latlong}!='',IS_AFTER({createdAt},DATEADD(TODAY(),-${MAX_COMMENT_AGE_MONTHS},'months'))))`;
