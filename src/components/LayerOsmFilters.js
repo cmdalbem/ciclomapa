@@ -1,7 +1,7 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import { Collapse, Tag, List, Flex, Space, Typography } from 'antd';
-import { HiInformationCircle as IconInfoCircle } from 'react-icons/hi';
+import { HiOutlineInformationCircle as IconInfoCircle } from 'react-icons/hi';
 
 const { Text } = Typography;
 

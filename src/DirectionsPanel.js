@@ -7,7 +7,7 @@ import { HiX as IconClose, HiOutlineArrowLeft as IconBack } from 'react-icons/hi
 import { HiOutlineArrowsUpDown as IconSwap, HiTrash as IconTrash } from 'react-icons/hi2';
 import { LuBike } from 'react-icons/lu';
 import { HiCog as IconCog } from 'react-icons/hi';
-import { HiInformationCircle as IconInfoCircle } from 'react-icons/hi';
+import { HiOutlineInformationCircle as IconInfoCircle } from 'react-icons/hi';
 import mapboxgl from 'mapbox-gl';
 import { Popover } from 'antd';
 
