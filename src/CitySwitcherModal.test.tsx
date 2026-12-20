@@ -336,6 +336,38 @@ it('orders favorites by distance from the map center', async () => {
   expect(titles).toEqual(['Jardim Botânico', 'Farol da Barra']);
 });
 
+it('orders favorites the same way when the map center longitude is unwrapped', async () => {
+  window.localStorage.setItem(
+    FAVORITES_KEY,
+    JSON.stringify([
+      {
+        id: 'place:far',
+        title: 'Null Island',
+        subtitle: 'Atlantic',
+        lng: 0,
+        lat: 0,
+        addedAt: 2,
+      },
+      {
+        id: 'place:near',
+        title: 'Antimeridian',
+        subtitle: 'Pacific',
+        lng: -179,
+        lat: 0,
+        addedAt: 1,
+      },
+    ])
+  );
+
+  renderOpenPicker('/curitiba', { lat: 0, lng: 540 });
+
+  const favoritesList = await screen.findByTestId('city-switcher-favorites-list');
+  const titles = [...favoritesList.querySelectorAll('.city-switcher-modal__cityName')].map(
+    (el) => el.textContent
+  );
+  expect(titles).toEqual(['Antimeridian', 'Null Island']);
+});
+
 it('shows favorite names without their addresses', async () => {
   window.localStorage.setItem(
     FAVORITES_KEY,
