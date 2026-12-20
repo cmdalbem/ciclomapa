@@ -75,6 +75,9 @@ function wrapHandler(handler, { cacheName } = {}) {
     if (!isLive() && cacheName) {
       console.info(`[airtable-dev] cache miss, fetching Airtable for ${cacheName}`);
     }
+    // Disk hit never reaches here. Live mode and first miss must not reuse
+    // the in-function 1h cache, or AIRTABLE_LIVE / deleting the files would lie.
+    req.bypassAirtableCache = true;
     await handler(req, res);
   };
 }

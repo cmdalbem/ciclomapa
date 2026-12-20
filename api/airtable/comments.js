@@ -208,7 +208,7 @@ async function handleGet(req, res) {
   const records = await fetchAirtableTable(COMMENTS_TABLE_NAME, {
     filterByFormula: includeAll ? COMMENTS_ALL_FILTER_FORMULA : COMMENTS_FILTER_FORMULA,
     fields: COMMENTS_FIELDS,
-    bypassCache: wantsFreshComments(req),
+    bypassCache: wantsFreshComments(req) || Boolean(req.bypassAirtableCache),
   });
   const payload = buildCommentsResponse(records, { includeAll });
   const cacheControl = wantsFreshComments(req) ? FRESH_CACHE_CONTROL : GET_CACHE_CONTROL;

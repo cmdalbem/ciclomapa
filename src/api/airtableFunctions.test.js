@@ -312,6 +312,61 @@ describe('Airtable Vercel functions', () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
+  it('skips the in-function cache when bypassAirtableCache is set', async () => {
+    fetch.mockResolvedValue(
+      jsonResponse(200, {
+        records: [{ id: 'tags', fields: { id: 44, tags: ['Infraestrutura'] } }],
+      })
+    );
+
+    await commentsHandler({ method: 'GET', url: '/api/airtable/comments' }, createRes());
+    await commentsHandler(
+      { method: 'GET', url: '/api/airtable/comments', bypassAirtableCache: true },
+      createRes()
+    );
+
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not restore cache after POST clears an in-flight GET', async () => {
+    let resolveGet;
+    fetch.mockImplementation((_url, options) => {
+      if (options && options.method === 'POST') {
+        return Promise.resolve(jsonResponse(200, { records: [{ id: 'created' }] }));
+      }
+      return new Promise((resolve) => {
+        resolveGet = () =>
+          resolve(
+            jsonResponse(200, {
+              records: [{ id: 'tags', fields: { id: 44, tags: ['Infraestrutura'] } }],
+            })
+          );
+      });
+    });
+
+    const pendingGet = commentsHandler(
+      { method: 'GET', url: '/api/airtable/comments' },
+      createRes()
+    );
+    await commentsHandler({ method: 'POST', body: validComment }, createRes());
+    resolveGet();
+    await pendingGet;
+
+    fetch.mockImplementation((_url, options) => {
+      if (options && options.method === 'POST') {
+        return Promise.resolve(jsonResponse(200, { records: [{ id: 'created' }] }));
+      }
+      return Promise.resolve(
+        jsonResponse(200, {
+          records: [{ id: 'tags', fields: { id: 44, tags: ['Infraestrutura'] } }],
+        })
+      );
+    });
+
+    await commentsHandler({ method: 'GET', url: '/api/airtable/comments' }, createRes());
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
   it('POST invalidates the comments in-function cache', async () => {
     fetch
       .mockResolvedValueOnce(
