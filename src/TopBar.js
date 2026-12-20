@@ -345,7 +345,12 @@ function TopBar(props) {
                 </div>
 
                 <Dropdown
-                  menu={{ ...overflowMenu, className: 'topbar-nav-overflow-menu' }}
+                  menu={{
+                    ...overflowMenu,
+                    className: 'topbar-nav-overflow-menu',
+                    // The Colaborar flyout is portaled outside the dropdown, so it needs the same class.
+                    classNames: { root: 'topbar-menu-dropdown' },
+                  }}
                   trigger={['hover', 'click']}
                   placement="bottomRight"
                   transitionName=""
