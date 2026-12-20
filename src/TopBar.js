@@ -1,30 +1,31 @@
 import React, { useState, useCallback } from 'react';
 import PropTypes from 'prop-types';
 
-import { Space, Button, Dropdown, Tooltip } from 'antd';
+import { Button, Dropdown, Segmented, Tooltip } from 'antd';
 
 import {
   HiOutlineMap as IconMap,
   HiOutlineChevronDown as IconCaret,
-  HiPencil as IconEdit,
-  HiChatAlt as IconComment,
-  HiSun as IconSun,
-  HiMoon as IconMoon,
+  HiOutlinePencil as IconEdit,
+  HiOutlineChatAlt as IconComment,
+  HiOutlineSun as IconSun,
+  HiOutlineMoon as IconMoon,
+  HiOutlineDesktopComputer as IconSystemTheme,
   HiSearch as IconSearch,
-  HiInformationCircle as IconAbout,
-  HiUsers as IconCollaborate,
-  HiChartPie as IconMetrics,
-  HiDotsVertical as IconMore,
+  HiOutlineInformationCircle as IconAbout,
+  HiOutlineMenu as IconMore,
+  HiOutlineBookOpen as IconTutorials,
+  HiOutlineExternalLink as IconExternal,
 } from 'react-icons/hi';
 
 import { IconContext } from 'react-icons';
 import { LuBike } from 'react-icons/lu';
-import { MdMyLocation } from 'react-icons/md';
+import { MdOutlineMyLocation } from 'react-icons/md';
 
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 import { getOsmUrl } from './utils/utils.js';
-import { searchWithCityPicker } from './config/routes.js';
+import { PRIVACY_POLICY_PATH, searchWithCityPicker } from './config/routes.js';
 
 import { TOPBAR_HEIGHT, IS_MOBILE, ENABLE_COMMENTS, IS_PROD } from './config/constants.js';
 
@@ -37,13 +38,14 @@ function TopBar(props) {
   const {
     title,
     embedMode,
-    isDarkMode,
-    toggleTheme,
+    themePreference,
+    setThemePreference,
     lat,
     lng,
     z,
     getViewport,
     openAboutModal,
+    openLayersLegendModal,
     isSidebarOpen,
     toggleSidebar,
     toggleDirectionsPanel,
@@ -135,44 +137,88 @@ function TopBar(props) {
         icon: <IconEdit />,
         label: 'Editar mapa',
       },
+      {
+        key: 'tutorials',
+        icon: <IconTutorials />,
+        label: (
+          <a
+            href="https://www.uniaodeciclistas.org.br/atuacao/ciclomapa/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-between gap-4 w-full text-inherit"
+          >
+            <span>Tutoriais OSM</span>
+            <IconExternal aria-hidden />
+          </a>
+        ),
+      },
     ],
     onClick: handleMenuClick,
   };
 
   const overflowMenu = {
     items: [
-      ...(!isSidebarOpen
-        ? [
-            {
-              key: 'metrics',
-              icon: <IconMetrics />,
-              label: 'Métricas',
-            },
-          ]
-        : []),
       {
-        key: 'collaborate',
-        icon: <IconCollaborate />,
-        label: 'Colaborar',
-        children: collaborateMenu.items,
+        key: 'theme',
+        className: 'topbar-theme-item',
+        label: (
+          <div
+            onClick={(event) => event.stopPropagation()}
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <Segmented
+              block
+              size="small"
+              aria-label="Tema"
+              value={themePreference}
+              onChange={setThemePreference}
+              options={[
+                {
+                  value: 'light',
+                  icon: <IconSun aria-hidden />,
+                  label: <span className="sr-only">Claro</span>,
+                  tooltip: 'Claro',
+                },
+                {
+                  value: 'dark',
+                  icon: <IconMoon aria-hidden />,
+                  label: <span className="sr-only">Escuro</span>,
+                  tooltip: 'Escuro',
+                },
+                {
+                  value: 'system',
+                  icon: <IconSystemTheme aria-hidden />,
+                  label: <span className="sr-only">Sistema</span>,
+                  tooltip: 'Sistema',
+                },
+              ]}
+            />
+          </div>
+        ),
       },
       {
         key: 'about',
         icon: <IconAbout />,
         label: 'Sobre',
       },
+      {
+        key: 'legend',
+        icon: <IconMap />,
+        label: 'Legenda do mapa',
+      },
       { type: 'divider' },
       {
-        key: 'theme',
-        icon: isDarkMode ? <IconSun /> : <IconMoon />,
-        label: isDarkMode ? 'Tema claro' : 'Tema escuro',
+        key: 'privacy',
+        label: (
+          <Link to={PRIVACY_POLICY_PATH} className="text-inherit">
+            Aviso de Privacidade
+          </Link>
+        ),
       },
     ],
     onClick: ({ key }) => {
-      if (key === 'theme') toggleTheme();
+      if (key === 'legend') openLayersLegendModal();
       else if (key === 'about') openAboutModal();
-      else if (key === 'metrics') toggleSidebar(true);
-      else handleMenuClick({ key });
     },
   };
 
@@ -231,7 +277,7 @@ function TopBar(props) {
                         onClick={triggerGeolocate}
                         aria-label="Mostrar minha localização"
                       >
-                        <MdMyLocation aria-hidden />
+                        <MdOutlineMyLocation aria-hidden />
                       </Button>
                     </Tooltip>
                   )}
@@ -259,36 +305,10 @@ function TopBar(props) {
             {!embedMode ? (
               <div className="hidden sm:flex gap-2 items-center">
                 <div className="topbar-nav-expanded">
-                  <Space.Compact className="glass-bg rounded-full overflow-hidden">
-                    <Button
-                      type={!isDarkMode ? 'default' : 'text'}
-                      className={
-                        !isDarkMode ? 'border border-opacity-10 border-white' : 'opacity-50'
-                      }
-                      shape="circle"
-                      onClick={() => toggleTheme()}
-                      aria-label="Usar tema claro"
-                    >
-                      <IconSun />
-                    </Button>
-                    <Button
-                      type={isDarkMode ? 'default' : 'text'}
-                      className={
-                        isDarkMode ? 'border border-opacity-10 border-white' : 'opacity-50'
-                      }
-                      shape="circle"
-                      onClick={() => toggleTheme()}
-                      aria-label="Usar tema escuro"
-                    >
-                      <IconMoon />
-                    </Button>
-                  </Space.Compact>
-
-                  <Button className="glass-bg" onClick={openAboutModal}>
-                    Sobre
-                  </Button>
-
-                  <Dropdown menu={collaborateMenu}>
+                  <Dropdown
+                    menu={{ ...collaborateMenu, className: 'topbar-collaborate-menu' }}
+                    classNames={{ root: 'topbar-menu-dropdown' }}
+                  >
                     <Button className="glass-bg">
                       <span> Colaborar </span>
                       <IconCaret className="text-green-300" style={{ marginRight: '-3px' }} />
@@ -304,19 +324,17 @@ function TopBar(props) {
 
                 <Dropdown
                   menu={{ ...overflowMenu, className: 'topbar-nav-overflow-menu' }}
-                  trigger={['click']}
                   placement="bottomRight"
-                  classNames={{ root: 'topbar-nav-overflow-dropdown' }}
+                  transitionName=""
+                  classNames={{ root: 'topbar-menu-dropdown topbar-nav-overflow-dropdown' }}
                 >
-                  <Tooltip title="Mais opções">
-                    <Button
-                      className="glass-bg topbar-nav-overflow"
-                      shape="circle"
-                      aria-label="Mais opções"
-                    >
-                      <IconMore aria-hidden />
-                    </Button>
-                  </Tooltip>
+                  <Button
+                    className="glass-bg topbar-nav-overflow"
+                    shape="circle"
+                    aria-label="Mais opções"
+                  >
+                    <IconMore aria-hidden />
+                  </Button>
                 </Dropdown>
               </div>
             ) : (
@@ -345,13 +363,14 @@ export default TopBar;
 TopBar.propTypes = {
   title: PropTypes.string.isRequired,
   embedMode: PropTypes.bool,
-  isDarkMode: PropTypes.bool,
-  toggleTheme: PropTypes.func.isRequired,
+  themePreference: PropTypes.oneOf(['light', 'dark', 'system']),
+  setThemePreference: PropTypes.func.isRequired,
   lat: PropTypes.number,
   lng: PropTypes.number,
   z: PropTypes.number,
   getViewport: PropTypes.func,
   openAboutModal: PropTypes.func.isRequired,
+  openLayersLegendModal: PropTypes.func.isRequired,
   isSidebarOpen: PropTypes.bool,
   toggleSidebar: PropTypes.func.isRequired,
   toggleDirectionsPanel: PropTypes.func,
@@ -360,7 +379,7 @@ TopBar.propTypes = {
 
 TopBar.defaultProps = {
   embedMode: false,
-  isDarkMode: false,
+  themePreference: 'system',
   lat: null,
   lng: null,
   z: null,

@@ -63,8 +63,9 @@ export default function AppLayout({
               toggleSidebar={handlers.toggleSidebar}
               embedMode={state.embedMode}
               openAboutModal={handlers.openAboutModal}
-              isDarkMode={state.isDarkMode}
-              toggleTheme={handlers.toggleTheme}
+              themePreference={state.themePreference}
+              setThemePreference={handlers.setThemePreference}
+              openLayersLegendModal={handlers.openLayersLegendModal}
               toggleDirectionsPanel={handlers.toggleDirectionsPanel}
               triggerGeolocate={handlers.triggerGeolocate}
             />
@@ -257,6 +258,7 @@ AppLayout.propTypes = {
     zoom: PropTypes.number,
     embedMode: PropTypes.bool,
     isDarkMode: PropTypes.bool,
+    themePreference: PropTypes.oneOf(['light', 'dark', 'system']),
     loading: PropTypes.bool,
     mapKey: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
     debugMode: PropTypes.bool,
@@ -290,7 +292,7 @@ AppLayout.propTypes = {
     cancelDataLoad: PropTypes.func,
     toggleSidebar: PropTypes.func,
     openAboutModal: PropTypes.func,
-    toggleTheme: PropTypes.func,
+    setThemePreference: PropTypes.func,
     updateLengths: PropTypes.func,
     setMapRef: PropTypes.func,
     setMapComponentRef: PropTypes.func,

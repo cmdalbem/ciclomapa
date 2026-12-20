@@ -15,7 +15,11 @@ import Storage from './Storage.js';
 import AirtableDatabase from './AirtableDatabase.js';
 import { downloadObjectAsJson } from './utils/utils.js';
 import { updateDocumentMeta } from './utils/documentMeta.js';
-import { getSystemThemePreference } from './utils/themeUtils';
+import {
+  getSystemThemePreference,
+  resolveThemePreference,
+  themePreferenceFromSavedState,
+} from './utils/themeUtils';
 import { computeTypologies, cleanUpOSMTags, calculateLayersLengths } from './utils/geojsonUtils.js';
 import {
   getCanonicalCitySlug,
@@ -184,7 +188,8 @@ export class App extends Component {
     this.setMapRef = this.setMapRef.bind(this);
     this.setMapComponentRef = this.setMapComponentRef.bind(this);
     this.triggerGeolocate = this.triggerGeolocate.bind(this);
-    this.toggleTheme = this.toggleTheme.bind(this);
+    this.setThemePreference = this.setThemePreference.bind(this);
+    this.applyDarkMode = this.applyDarkMode.bind(this);
     this.forceMapReinitialization = this.forceMapReinitialization.bind(this);
     this.setDirectionsPanelRef = this.setDirectionsPanelRef.bind(this);
     this.onDirectionsPanelToggle = this.onDirectionsPanelToggle.bind(this);
@@ -236,23 +241,18 @@ export class App extends Component {
       Boolean(raw) && String(raw).toLowerCase() !== 'false' && String(raw) !== '0';
 
     // On mobile, always use system theme preference since toggle isn't available
-    // On desktop, use saved preference if available, otherwise fallback to system theme preference
+    // On desktop, use saved Claro / Escuro / Sistema, migrating older pinned booleans
     // ?dark=true in the URL always takes precedence over everything else
+    const themePreference = IS_MOBILE ? 'system' : themePreferenceFromSavedState(prev);
     const isDarkMode = urlFlagEnabled(urlParams.dark)
       ? true
       : IS_MOBILE
         ? getSystemThemePreference()
-        : prev.isDarkMode !== undefined
-          ? prev.isDarkMode
-          : getSystemThemePreference();
+        : resolveThemePreference(themePreference);
     console.log(
       'Theme preference:',
       isDarkMode ? 'dark' : 'light',
-      IS_MOBILE
-        ? '(mobile - system preference)'
-        : prev.isDarkMode !== undefined
-          ? '(saved preference)'
-          : '(system preference)'
+      IS_MOBILE ? '(mobile - system preference)' : `(${themePreference})`
     );
 
     // Parse route data from URL
@@ -362,6 +362,7 @@ export class App extends Component {
       lengthCalculationStrategy: DEFAULT_LENGTH_CALCULATE_STRATEGIES,
       map: null,
       isDarkMode: isDarkMode,
+      themePreference,
       mapKey: 0,
       fromPoint: fromPoint,
       toPoint: toPoint,
@@ -400,41 +401,43 @@ export class App extends Component {
     this.setState({ lengthCalculationStrategy: strategy });
   }
 
-  toggleTheme(newIsDark) {
+  applyDarkMode(newIsDark, extraState = {}) {
     const currentIsDark = this.state.isDarkMode;
+    const darkChanged = newIsDark !== currentIsDark;
+    const extraKeys = Object.keys(extraState);
 
-    if (newIsDark !== undefined && newIsDark === currentIsDark) {
+    if (!darkChanged && extraKeys.length === 0) {
       return;
     }
 
-    if (newIsDark === undefined) {
-      newIsDark = !currentIsDark;
+    if (darkChanged) {
+      document.body.className = newIsDark ? 'theme-dark' : 'theme-light';
     }
-
-    // Apply theme class to body
-    document.body.className = newIsDark ? 'theme-dark' : 'theme-light';
-
-    // // Update map style if default style is selected (not satellite)
-    // if (!this.state.showSatellite) {
-    //     const newMapStyle = newIsDark
-    //         ? MAP_STYLES.DARK
-    //         : MAP_STYLES.LIGHT;
-    //     this.setState({ mapStyle: newMapStyle });
-    // }
 
     this.setState(
       {
-        layers: this.initLayers(this.state.layers, newIsDark, this.state.debugMode),
-        isDarkMode: newIsDark,
+        ...extraState,
+        ...(darkChanged
+          ? {
+              layers: this.initLayers(this.state.layers, newIsDark, this.state.debugMode),
+              isDarkMode: newIsDark,
+            }
+          : {}),
       },
       () => {
-        // TEMP while we don't update everything dynamically
-        // window.location.reload();
-        this.forceMapReinitialization();
-        // Save preference to localStorage
+        if (darkChanged) {
+          this.forceMapReinitialization();
+        }
         this.saveStateToLocalStorage();
       }
     );
+  }
+
+  setThemePreference(preference) {
+    if (IS_MOBILE) return;
+    if (preference !== 'light' && preference !== 'dark' && preference !== 'system') return;
+    if (preference === this.state.themePreference) return;
+    this.applyDarkMode(resolveThemePreference(preference), { themePreference: preference });
   }
 
   toggleSidebar(state) {
@@ -664,6 +667,10 @@ export class App extends Component {
       isSidebarOpen: this.state.isSidebarOpen,
       layersStates: layersStates,
       isDarkMode: this.state.isDarkMode,
+      // Mobile still follows the OS and must not overwrite a desktop Claro/Escuro/Sistema choice.
+      themePreference: IS_MOBILE
+        ? this.getStateFromLocalStorage().themePreference
+        : this.state.themePreference,
       isTrackingUserLocation: this.state.isTrackingUserLocation,
     };
 
@@ -1962,6 +1969,7 @@ export class App extends Component {
     if (this.props.location !== prevProps.location) {
       this.onRouteChanged();
       this.syncPrivacyPolicyFromRoute();
+      this.syncLayersLegendFromUrl();
     }
 
     const prevCityParam = prevProps.router?.params?.city;
@@ -2169,8 +2177,8 @@ export class App extends Component {
     if (window.matchMedia) {
       const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
       const handleThemeChange = (e) => {
-        const newTheme = e.matches;
-        this.toggleTheme(newTheme);
+        if (!IS_MOBILE && this.state.themePreference !== 'system') return;
+        this.applyDarkMode(e.matches);
       };
       mediaQuery.addEventListener('change', handleThemeChange);
 
@@ -2461,7 +2469,7 @@ export class App extends Component {
       cancelDataLoad: this.cancelDataLoad,
       toggleSidebar: this.toggleSidebar,
       openAboutModal: this.openAboutModal,
-      toggleTheme: this.toggleTheme,
+      setThemePreference: this.setThemePreference,
       updateLengths: this.updateLengths,
       setMapRef: this.setMapRef,
       setMapComponentRef: this.setMapComponentRef,

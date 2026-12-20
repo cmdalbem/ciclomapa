@@ -1,4 +1,8 @@
-import { getSystemThemePreference } from './themeUtils';
+import {
+  getSystemThemePreference,
+  resolveThemePreference,
+  themePreferenceFromSavedState,
+} from './themeUtils';
 
 describe('getSystemThemePreference', () => {
   const originalMatchMedia = window.matchMedia;
@@ -43,5 +47,35 @@ describe('getSystemThemePreference', () => {
     expect(getSystemThemePreference()).toBe(false);
 
     window.matchMedia = saved;
+  });
+});
+
+describe('resolveThemePreference', () => {
+  it('pins light and dark regardless of the system value', () => {
+    expect(resolveThemePreference('light', true)).toBe(false);
+    expect(resolveThemePreference('dark', false)).toBe(true);
+  });
+
+  it('follows the system value when preference is system', () => {
+    expect(resolveThemePreference('system', true)).toBe(true);
+    expect(resolveThemePreference('system', false)).toBe(false);
+  });
+});
+
+describe('themePreferenceFromSavedState', () => {
+  it('reads a saved three-way preference', () => {
+    expect(themePreferenceFromSavedState({ themePreference: 'system', isDarkMode: true })).toBe(
+      'system'
+    );
+  });
+
+  it('migrates an older pinned isDarkMode boolean', () => {
+    expect(themePreferenceFromSavedState({ isDarkMode: true })).toBe('dark');
+    expect(themePreferenceFromSavedState({ isDarkMode: false })).toBe('light');
+  });
+
+  it('defaults to system when nothing usable is saved', () => {
+    expect(themePreferenceFromSavedState({})).toBe('system');
+    expect(themePreferenceFromSavedState({ themePreference: 'nope' })).toBe('system');
   });
 });

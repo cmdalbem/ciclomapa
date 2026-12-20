@@ -11,7 +11,8 @@ test.describe('CicloMapa smoke', () => {
 
   test('opens and closes About modal (Escape)', async ({ page }) => {
     await page.goto(basePath);
-    await page.getByRole('button', { name: 'Sobre' }).click();
+    await page.getByRole('button', { name: 'Mais opções' }).hover();
+    await page.getByRole('menuitem', { name: 'Sobre' }).click();
     const aboutDialog = page.getByRole('dialog', { name: /sobre o ciclomapa/i });
     await expect(aboutDialog).toBeVisible();
     await page.keyboard.press('Escape');
@@ -37,10 +38,12 @@ test.describe('CicloMapa smoke', () => {
   test('toggles theme', async ({ page }) => {
     await page.goto(basePath);
 
-    await page.getByRole('button', { name: 'Usar tema escuro' }).click();
+    await page.getByRole('button', { name: 'Mais opções' }).hover();
+    await page.getByRole('radio', { name: 'Escuro' }).click();
     await expect(page.locator('body')).toHaveClass(/theme-dark/);
 
-    await page.getByRole('button', { name: 'Usar tema claro' }).click();
+    await page.getByRole('button', { name: 'Mais opções' }).hover();
+    await page.getByRole('radio', { name: 'Claro' }).click();
     await expect(page.locator('body')).toHaveClass(/theme-light/);
   });
 

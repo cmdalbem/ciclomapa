@@ -708,12 +708,18 @@ describe('App layers and PMTiles metadata', () => {
 });
 
 describe('App UI handlers', () => {
-  it('toggles theme, sidebar, about, legend and privacy', () => {
+  it('sets theme preference, sidebar, about, legend and privacy', () => {
     const app = mountApp().current;
-    act(() => app.toggleTheme(true));
+    expect(app.state.themePreference).toBe('system');
+    act(() => app.setThemePreference('dark'));
+    expect(app.state.themePreference).toBe('dark');
     expect(app.state.isDarkMode).toBe(true);
-    act(() => app.toggleTheme(true)); // no-op
-    act(() => app.toggleTheme());
+    act(() => app.setThemePreference('dark')); // no-op
+    act(() => app.setThemePreference('light'));
+    expect(app.state.themePreference).toBe('light');
+    expect(app.state.isDarkMode).toBe(false);
+    act(() => app.setThemePreference('system'));
+    expect(app.state.themePreference).toBe('system');
     expect(app.state.isDarkMode).toBe(false);
 
     act(() => app.openAboutModal());
