@@ -773,6 +773,24 @@ describe('App UI handlers', () => {
     expect(app.state.layersLegendScrollToSection).toBe('routes-section');
   });
 
+  it('lets an embed theme override the saved preference', () => {
+    window.localStorage.setItem('appstate', JSON.stringify({ themePreference: 'dark' }));
+    const light = mountApp('/sao-paulo?embed=true&theme=light').current;
+    expect(light.state.themeFromUrl).toBe('light');
+    expect(light.state.isDarkMode).toBe(false);
+
+    const system = mountApp('/sao-paulo?embed=true&theme=system').current;
+    expect(system.state.themeFromUrl).toBe('system');
+    expect(system.state.isDarkMode).toBe(false);
+  });
+
+  it('keeps the dialog preview flag in the embed URL', () => {
+    const app = mountApp('/sao-paulo?embed=true&preview=true').current;
+    expect(app.state.embedPreview).toBe(true);
+    act(() => app.updateURL());
+    expect(window.location.search).toContain('preview=true');
+  });
+
   it('pushes the legend into history and closes it on back', async () => {
     window.history.replaceState(null, '', '/sao-paulo');
     const app = mountApp('/sao-paulo').current;

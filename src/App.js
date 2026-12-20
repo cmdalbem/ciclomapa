@@ -15,7 +15,11 @@ import Storage from './Storage.js';
 import AirtableDatabase from './AirtableDatabase.js';
 import { downloadObjectAsJson } from './utils/utils.js';
 import { updateDocumentMeta } from './utils/documentMeta.js';
-import { resolveThemePreference, themePreferenceFromSavedState } from './utils/themeUtils';
+import {
+  isThemePreference,
+  resolveThemePreference,
+  themePreferenceFromSavedState,
+} from './utils/themeUtils';
 import { computeTypologies, cleanUpOSMTags, calculateLayersLengths } from './utils/geojsonUtils.js';
 import {
   getCanonicalCitySlug,
@@ -239,9 +243,12 @@ export class App extends Component {
     // Saved Claro / Escuro / Sistema, migrating older pinned booleans
     // ?dark=true in the URL always takes precedence over everything else
     const themePreference = themePreferenceFromSavedState(prev);
+    const themeFromUrl = isThemePreference(urlParams.theme) ? urlParams.theme : null;
     const isDarkMode = urlFlagEnabled(urlParams.dark)
       ? true
-      : resolveThemePreference(themePreference);
+      : themeFromUrl
+        ? resolveThemePreference(themeFromUrl)
+        : resolveThemePreference(themePreference);
     console.log('Theme preference:', isDarkMode ? 'dark' : 'light', `(${themePreference})`);
 
     // Parse route data from URL
@@ -337,6 +344,7 @@ export class App extends Component {
       lengths: {},
       isTrackingUserLocation: IS_MOBILE && prev.isTrackingUserLocation === true ? true : false,
       embedMode,
+      embedPreview: embedMode && urlFlagEnabled(urlParams.preview),
       embedLegend:
         urlParams.legend == null || urlParams.legend === ''
           ? true
@@ -352,6 +360,7 @@ export class App extends Component {
       mapBootReady: !deferMapBootForWelcome,
       cleanMode: urlFlagEnabled(urlParams.clean),
       darkModeFromUrl: urlFlagEnabled(urlParams.dark),
+      themeFromUrl,
       layersLegendModal: legendOpenFromUrl(urlParams.legenda).open,
       layersLegendScrollToSection: legendOpenFromUrl(urlParams.legenda).section,
       lengthCalculationStrategy: DEFAULT_LENGTH_CALCULATE_STRATEGIES,
@@ -689,6 +698,8 @@ export class App extends Component {
       'legenda',
       'legend',
       'dark',
+      'theme',
+      'preview',
       'flyto',
     ];
     const urlParams = new URLSearchParams(this.props.location.search);
@@ -1235,6 +1246,18 @@ export class App extends Component {
       currentParams.set('dark', 'true');
     } else {
       currentParams.delete('dark');
+    }
+
+    if (this.state.themeFromUrl) {
+      currentParams.set('theme', this.state.themeFromUrl);
+    } else {
+      currentParams.delete('theme');
+    }
+
+    if (this.state.embedMode && this.state.embedPreview) {
+      currentParams.set('preview', 'true');
+    } else {
+      currentParams.delete('preview');
     }
 
     if (this.state.hideUIFromUrl) {
@@ -2176,7 +2199,9 @@ export class App extends Component {
     if (window.matchMedia) {
       const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
       const handleThemeChange = (e) => {
-        if (this.state.themePreference !== 'system') return;
+        if (this.state.darkModeFromUrl) return;
+        if (this.state.themeFromUrl === 'light' || this.state.themeFromUrl === 'dark') return;
+        if (this.state.themeFromUrl !== 'system' && this.state.themePreference !== 'system') return;
         this.applyDarkMode(e.matches);
       };
       mediaQuery.addEventListener('change', handleThemeChange);
