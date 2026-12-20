@@ -1,5 +1,5 @@
 import { computeTypologies } from './utils/geojsonUtils.js';
-import layersDefinitions from './config/layers.json';
+import layersDefinitions from './config/layers.v2.json';
 
 const feature = (properties) => ({
   type: 'Feature',
@@ -57,12 +57,12 @@ describe('computeTypologies regular layers', () => {
     expect(classify({ highway: 'footway' }, layersDefinitions)).not.toBe('Calçada compartilhada');
   });
 
-  it('keeps segregated pedestrian ways as Calçada compartilhada', () => {
+  it('does not count a segregated pedestrian way as Calçada compartilhada', () => {
     expect(
       classify(
         { highway: 'pedestrian', bicycle: 'designated', segregated: 'yes' },
         layersDefinitions
       )
-    ).toBe('Calçada compartilhada');
+    ).toBeUndefined();
   });
 });
