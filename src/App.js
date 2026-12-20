@@ -434,7 +434,6 @@ export class App extends Component {
   }
 
   setThemePreference(preference) {
-    if (IS_MOBILE) return;
     if (preference !== 'light' && preference !== 'dark' && preference !== 'system') return;
     if (preference === this.state.themePreference) return;
     this.applyDarkMode(resolveThemePreference(preference), { themePreference: preference });
@@ -2175,7 +2174,7 @@ export class App extends Component {
     if (window.matchMedia) {
       const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
       const handleThemeChange = (e) => {
-        if (!IS_MOBILE && this.state.themePreference !== 'system') return;
+        if (this.state.themePreference !== 'system') return;
         this.applyDarkMode(e.matches);
       };
       mediaQuery.addEventListener('change', handleThemeChange);
