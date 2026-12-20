@@ -290,8 +290,8 @@ function TopBar(props) {
         style={{ height: TOPBAR_HEIGHT, zIndex: 1 }}
       >
         <div className="flex items-start justify-between text-white w-full">
-          {!IS_MOBILE && (
-            <div className={`flex items-center gap-2 mt-2${embedMode ? ' opacity-20' : ''}`}>
+          {!IS_MOBILE && !embedMode && (
+            <div className="flex items-center gap-2 mt-2">
               <a href="/">
                 <Logo className="text-sm" />
               </a>
@@ -361,7 +361,7 @@ function TopBar(props) {
             </div>
           )}
 
-          <div className="nav-links font-white">
+          <div className={`nav-links font-white${embedMode ? ' ml-auto' : ''}`}>
             {!embedMode ? (
               <div className={`flex gap-2 items-center ${IS_MOBILE ? 'ml-1' : 'ml-2'}`}>
                 <div className="topbar-nav-expanded">
@@ -405,8 +405,13 @@ function TopBar(props) {
                 </Dropdown>
               </div>
             ) : (
-              <Button target="_blank" href={window.location.href.replace(/&embed=true/g, '')}>
-                <IconMap /> Ver mapa completo
+              <Button
+                size="small"
+                icon={<IconMap aria-hidden />}
+                target="_blank"
+                href={window.location.href.replace(/&embed=true/g, '')}
+              >
+                Ver mapa completo
               </Button>
             )}
           </div>

@@ -154,6 +154,7 @@ describe('AppLayout', () => {
     await waitFor(() => expect(screen.queryByTestId('directions')).not.toBeInTheDocument());
     expect(screen.queryByTestId('analytics')).not.toBeInTheDocument();
     expect(screen.queryByTestId('embed-site-modal')).not.toBeInTheDocument();
+    expect(document.getElementById('gradient-backdrop')).toBeInTheDocument();
     expect(screen.getByTestId('layers-panel')).toBeInTheDocument();
 
     rerender(

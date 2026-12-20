@@ -5,7 +5,8 @@ import { Popover, Button, Flex, Typography } from 'antd';
 import { HiEye as IconVisible, HiEyeOff as IconHidden } from 'react-icons/hi';
 
 import InfrastructureBadge from './components/InfrastructureBadge';
-import { getLayerLegendImageSrc } from './utils/utils.js';
+import { adjustColorBrightness, getLayerLegendImageSrc } from './utils/utils.js';
+import { MAP_COLORS } from './config/design-tokens.js';
 import { IconSignal1, IconSignal2, IconSignal3 } from './components/ProtectionSignalIcons';
 
 import './LayersPanel.css';
@@ -136,7 +137,7 @@ class LayersPanel extends Component {
   }
 
   render() {
-    const { layers, embedMode } = this.props;
+    const { layers, embedMode, isDarkMode } = this.props;
 
     if (!layers || (embedMode && IS_MOBILE)) {
       return null;
@@ -148,14 +149,19 @@ class LayersPanel extends Component {
           id="layersPanel"
           className={`
                         fixed text-white rounded-xl
-                        p-2
+                        ${embedMode ? 'left-2 bottom-2 p-0 sm:left-6' : 'p-2'}
                         ${IS_MOBILE && 'bg-black rounded-xl border border-white border-opacity-20 shadow-lg divide-y divide-white divide-opacity-10'}
                         ${IS_MOBILE && this.state.collapsed ? 'hidden ' : ''}
                         ${embedMode ? 'pointer-events-none ' : 'cursor-pointer '}
                     `}
           style={{
-            bottom: IS_MOBILE ? 100 : 16,
-            left: 8,
+            // Normal map keeps the old inline inset. Embed uses the same side gap as the topbar.
+            ...(embedMode
+              ? {}
+              : {
+                  bottom: IS_MOBILE ? 100 : 16,
+                  left: 8,
+                }),
             zIndex: IS_MOBILE ? 1000 : 1,
           }}
           onMouseEnter={() => this.setState({ hover: true })}
@@ -176,12 +182,14 @@ class LayersPanel extends Component {
                 content={this.renderPopoverContent(l)}
               >
                 <div
-                  className="flex rounded-md items-center justify-between px-2 py-1 hover:bg-black hover:bg-opacity-70"
+                  className={`flex rounded-md items-center justify-between hover:bg-black hover:bg-opacity-70 ${embedMode ? 'py-0.5' : 'py-1 px-2'}`}
                   onClick={this.onChange.bind(this, l.id, !l.isActive)}
                   style={{ opacity: l.isActive ? 1 : 0.5 }}
                 >
                   <div className="layer-panel-name flex items-center">
-                    <span className="w-6 mr-2 inline-block flex justify-center">
+                    <span
+                      className={`${embedMode ? 'w-3 mr-1' : 'w-6 mr-2'} inline-block flex justify-center items-center`}
+                    >
                       {l.type === 'way' ? (
                         <span
                           className="w-full"
@@ -199,6 +207,19 @@ class LayersPanel extends Component {
                             borderRight: 'none',
                           }}
                         ></span>
+                      ) : embedMode ? (
+                        <span
+                          aria-hidden
+                          className="inline-block rounded-full"
+                          style={{
+                            width: 8,
+                            height: 8,
+                            background: adjustColorBrightness(l.style.textColor, 0.2),
+                            border: `1px solid ${
+                              isDarkMode ? MAP_COLORS.DARK.STROKE : MAP_COLORS.LIGHT.STROKE
+                            }`,
+                          }}
+                        />
                       ) : (
                         <img
                           className="h-4"
@@ -209,7 +230,7 @@ class LayersPanel extends Component {
                       )}
                     </span>
 
-                    <span className={`font-semibold ${embedMode ? 'text-xs' : ''}`}>
+                    <span className={embedMode ? 'text-xs font-normal' : 'font-semibold'}>
                       {l.displayName || l.name}
                     </span>
                   </div>

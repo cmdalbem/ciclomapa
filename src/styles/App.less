@@ -203,18 +203,14 @@ a {
   transition: box-shadow var(--motion-duration-normal, 0.3s) ease;
 
   opacity: 0.5;
-  // display: none;
-
-  // background: linear-gradient(90deg, #1a1a1a 0%, transparent 30%, transparent 70%, #282622 100%);
-  // background: radial-gradient(circle, transparent 60%, #1a1a1a 100%);
 }
 
 .theme-light #gradient-backdrop {
-  box-shadow: inset 0px 60px 50px 0px var(--color-bg-light);
+  background: radial-gradient(circle, transparent 60%, var(--color-bg-light) 100%);
 }
 
 .theme-dark #gradient-backdrop {
-  box-shadow: inset 0px 60px 50px 0px var(--color-bg-dark);
+  background: radial-gradient(circle, transparent 60%, var(--color-bg-dark) 100%);
 }
 
 .loader-container {

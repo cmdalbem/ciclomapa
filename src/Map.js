@@ -2554,6 +2554,7 @@ class Map extends Component {
         center: [this.props.lng, this.props.lat],
         zoom: this.props.zoom,
         attributionControl: false,
+        logoPosition: this.props.embedMode ? 'bottom-left' : 'bottom-right',
         // dragRotate: false,
         // pitchWithRotate: false
       }).addControl(

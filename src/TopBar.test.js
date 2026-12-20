@@ -290,6 +290,7 @@ describe('TopBar (embed mode)', () => {
     renderTopBar({ embedMode: true });
     expect(screen.queryByRole('button', { name: /Buscar/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sobre' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /ciclomapa/i })).not.toBeInTheDocument();
     const full = screen.getByRole('link', { name: /Ver mapa completo/ });
     expect(full).toHaveAttribute('target', '_blank');
     expect(full.getAttribute('href')).not.toContain('embed=true');
