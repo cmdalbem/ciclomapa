@@ -200,7 +200,8 @@ function TopBar(props) {
         ),
       },
       // Below 1100px the Colaborar and Métricas buttons leave the bar, so they live here too.
-      ...(!isSidebarOpen
+      // On mobile neither exists: the metrics panel isn't rendered, and Colaborar is desktop-only.
+      ...(!IS_MOBILE && !isSidebarOpen
         ? [
             {
               key: 'metrics',
@@ -210,13 +211,17 @@ function TopBar(props) {
             },
           ]
         : []),
-      {
-        key: 'collaborate',
-        icon: <IconCollaborate />,
-        label: 'Colaborar',
-        className: 'topbar-overflow-narrow-only',
-        children: collaborateMenu.items,
-      },
+      ...(!IS_MOBILE
+        ? [
+            {
+              key: 'collaborate',
+              icon: <IconCollaborate />,
+              label: 'Colaborar',
+              className: 'topbar-overflow-narrow-only',
+              children: collaborateMenu.items,
+            },
+          ]
+        : []),
       {
         key: 'about',
         icon: <IconAbout />,

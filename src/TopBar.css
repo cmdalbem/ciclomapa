@@ -102,7 +102,7 @@ body.theme-light
 }
 
 /* Desktop nav: Colaborar / Métricas stay labeled; Legenda, Sobre and theme live in ⋮.
-   Nav is already hidden below Tailwind `sm` (640px); mobile chrome is ≤480px. */
+   Below 640px only the ⋮ button remains. Mobile (≤480px) has no Colaborar or Métricas. */
 .topbar-nav-expanded {
   display: flex;
   align-items: center;
