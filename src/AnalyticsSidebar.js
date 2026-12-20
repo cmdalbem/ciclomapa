@@ -18,7 +18,7 @@ import {
 
 import {
   HiX as IconClose,
-  HiInformationCircle as IconInfo,
+  HiOutlineInformationCircle as IconInfo,
   HiOutlineRefresh as IconUpdate,
   HiOutlineChevronDown as IconCaret,
   HiDownload as IconDownload,
@@ -304,7 +304,7 @@ const layerShape = PropTypes.shape({
 });
 
 const OpenStreetMapDisclaimer = () => (
-  <p className="m-0 italic opacity-50">
+  <p className="m-0">
     Estes números se baseiam no estado atual do mapeamento colaborativo no OpenStreetMap e podem não
     refletir a realidade com precisão.
   </p>
@@ -325,9 +325,7 @@ const OSM_CAPITALS_DESCRIPTION =
 const OSM_CAPITALS_DISCLAIMER =
   'Estes números se baseiam no estado atual do mapeamento colaborativo no OpenStreetMap e podem não refletir a realidade com precisão.';
 
-const PrefeituraDisclaimer = () => (
-  <p className="m-0 italic opacity-50">{PREFEITURA_KM_DISCLAIMER}</p>
-);
+const PrefeituraDisclaimer = () => <p className="m-0">{PREFEITURA_KM_DISCLAIMER}</p>;
 
 function comparableAliancaKm(lengths) {
   return CITY_SWITCHER_MINI_CHART_LAYER_IDS.reduce(
@@ -1970,7 +1968,7 @@ const CitiesRankingModal = ({
             </div>
           </div>
           {disclaimer ? (
-            <p className="m-0 mt-3 px-3 text-xs italic leading-snug opacity-50">{disclaimer}</p>
+            <p className="m-0 mt-3 px-3 text-xs leading-snug opacity-50">{disclaimer}</p>
           ) : null}
         </div>
       )}
