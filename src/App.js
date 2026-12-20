@@ -91,6 +91,34 @@ function approxDistanceKm(lat1, lng1, lat2, lng2) {
 /** Comparison dialogs that can be opened from the URL (`?comparativo=`). */
 const RANKING_URL_KEYS = ['pnb', 'prefeitura', 'osm'];
 
+/** Legend sections that can be opened from the URL (`?legenda=`). */
+const LEGEND_SECTION_BY_URL = {
+  vias: 'vias-ciclaveis-section',
+  'vias-ciclaveis': 'vias-ciclaveis-section',
+  'vias-ciclaveis-section': 'vias-ciclaveis-section',
+  pontos: 'pontos-section',
+  'pontos-section': 'pontos-section',
+  rotas: 'routes-section',
+  routes: 'routes-section',
+  'routes-section': 'routes-section',
+};
+const LEGEND_URL_BY_SECTION = {
+  'vias-ciclaveis-section': 'vias',
+  'pontos-section': 'pontos',
+  'routes-section': 'rotas',
+};
+
+function legendOpenFromUrl(raw) {
+  if (raw == null || raw === '') return { open: false, section: null };
+  const key = String(raw).toLowerCase();
+  if (key === 'false' || key === '0') return { open: false, section: null };
+  return { open: true, section: LEGEND_SECTION_BY_URL[key] || null };
+}
+
+function legendUrlValue(sectionId) {
+  return LEGEND_URL_BY_SECTION[sectionId] || 'true';
+}
+
 export class App extends Component {
   geoJson;
   _storage = null;
@@ -148,6 +176,7 @@ export class App extends Component {
     this.openCityPicker = this.openCityPicker.bind(this);
     this.openLayersLegendModal = this.openLayersLegendModal.bind(this);
     this.closeLayersLegendModal = this.closeLayersLegendModal.bind(this);
+    this.syncLayersLegendFromUrl = this.syncLayersLegendFromUrl.bind(this);
     this.openPrivacyPolicyModal = this.openPrivacyPolicyModal.bind(this);
     this.closePrivacyPolicyModal = this.closePrivacyPolicyModal.bind(this);
     this.syncPrivacyPolicyFromRoute = this.syncPrivacyPolicyFromRoute.bind(this);
@@ -328,8 +357,8 @@ export class App extends Component {
       mapBootReady: !deferMapBootForWelcome,
       cleanMode: urlFlagEnabled(urlParams.clean),
       darkModeFromUrl: urlFlagEnabled(urlParams.dark),
-      layersLegendModal: false,
-      layersLegendScrollToSection: null,
+      layersLegendModal: legendOpenFromUrl(urlParams.legenda).open,
+      layersLegendScrollToSection: legendOpenFromUrl(urlParams.legenda).section,
       lengthCalculationStrategy: DEFAULT_LENGTH_CALCULATE_STRATEGIES,
       map: null,
       isDarkMode: isDarkMode,
@@ -447,21 +476,64 @@ export class App extends Component {
     });
   }
 
+  legendUrlWithParam(sectionId) {
+    const params = new URLSearchParams(window.location.search);
+    params.set('legenda', legendUrlValue(sectionId));
+    const search = params.toString();
+    return `${window.location.pathname}${search ? `?${search}` : ''}`;
+  }
+
   openLayersLegendModal(scrollToSection = null) {
     const sectionId =
       typeof scrollToSection === 'string' || typeof scrollToSection === 'number'
         ? scrollToSection
         : null;
+    const alreadyOpen = this.state.layersLegendModal;
     this.setState({
       layersLegendModal: true,
       layersLegendScrollToSection: sectionId,
     });
+    const nextUrl = this.legendUrlWithParam(sectionId);
+    if (!alreadyOpen) {
+      window.history.pushState(null, '', nextUrl);
+      this._legendHistoryPushed = true;
+    } else if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
+      window.history.replaceState(null, '', nextUrl);
+    }
   }
 
   closeLayersLegendModal() {
+    this.debouncedUpdateURL?.cancel();
+    const pushed = this._legendHistoryPushed;
+    this._legendHistoryPushed = false;
+    this.setState(
+      {
+        layersLegendModal: false,
+        layersLegendScrollToSection: null,
+      },
+      () => {
+        if (pushed) {
+          window.history.back();
+          return;
+        }
+        this.updateURL();
+      }
+    );
+  }
+
+  syncLayersLegendFromUrl() {
+    const params = new URLSearchParams(window.location.search);
+    const { open, section } = legendOpenFromUrl(params.get('legenda'));
+    if (
+      open === this.state.layersLegendModal &&
+      (section || null) === (this.state.layersLegendScrollToSection || null)
+    ) {
+      return;
+    }
+    if (!open) this._legendHistoryPushed = false;
     this.setState({
-      layersLegendModal: false,
-      layersLegendScrollToSection: null,
+      layersLegendModal: open,
+      layersLegendScrollToSection: open ? section : null,
     });
   }
 
@@ -613,6 +685,7 @@ export class App extends Component {
       'hideui',
       'metricas',
       'comparativo',
+      'legenda',
       'dark',
       'flyto',
     ];
@@ -1172,6 +1245,12 @@ export class App extends Component {
       currentParams.set('comparativo', this.state.rankingKey);
     } else {
       currentParams.delete('comparativo');
+    }
+
+    if (this.state.layersLegendModal) {
+      currentParams.set('legenda', legendUrlValue(this.state.layersLegendScrollToSection));
+    } else {
+      currentParams.delete('legenda');
     }
 
     if (this.state.fromPoint && this.state.toPoint) {
@@ -2024,7 +2103,9 @@ export class App extends Component {
 
     if (
       this.state.isSidebarOpen !== prevState.isSidebarOpen ||
-      this.state.rankingKey !== prevState.rankingKey
+      this.state.rankingKey !== prevState.rankingKey ||
+      this.state.layersLegendModal !== prevState.layersLegendModal ||
+      this.state.layersLegendScrollToSection !== prevState.layersLegendScrollToSection
     ) {
       this.debouncedUpdateURL();
     }
@@ -2108,6 +2189,7 @@ export class App extends Component {
     window.addEventListener('beforeunload', (e) => {
       this.saveStateToLocalStorage();
     });
+    window.addEventListener('popstate', this.syncLayersLegendFromUrl);
 
     this.reverseGeocodeURLPoints();
 
@@ -2164,6 +2246,8 @@ export class App extends Component {
     if (this.debouncedUpdateURL) {
       this.debouncedUpdateURL.cancel();
     }
+
+    window.removeEventListener('popstate', this.syncLayersLegendFromUrl);
 
     if (this._mapReadyFallbackTimer) {
       clearTimeout(this._mapReadyFallbackTimer);

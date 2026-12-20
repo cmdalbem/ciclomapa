@@ -95,8 +95,12 @@ describe('LayersPanel (desktop)', () => {
     expect(openLayersLegendModal).toHaveBeenLastCalledWith('pontos-section');
 
     // The popover title repeats the layer name, so target the row span.
-    fireEvent.mouseLeave(screen.getByText('Bicicletários', { selector: '.font-semibold' }));
-    fireEvent.mouseEnter(screen.getByText('Baixa velocidade', { selector: '.font-semibold' }));
+    fireEvent.mouseLeave(
+      screen.getByText('Bicicletários', { selector: '.layer-panel-name .font-semibold' })
+    );
+    fireEvent.mouseEnter(
+      screen.getByText('Baixa velocidade', { selector: '.layer-panel-name .font-semibold' })
+    );
     await screen.findByText('Baixa velocidade desc');
     const buttons = screen.getAllByTestId('layers-panel-popover-full-legend');
     fireEvent.click(buttons[buttons.length - 1]);
