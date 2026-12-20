@@ -13,7 +13,7 @@ import { HiOutlineXMark } from 'react-icons/hi2';
 import {
   ENABLE_COMMENTS,
   IS_MOBILE,
-  OUTRAS_VIAS_LAYER_NAMES,
+  // OUTRAS_VIAS_LAYER_NAMES,
   ROUTE_COLORS,
   ROUTE_INFRASTRUCTURE_QUALITY_WEIGHTS,
 } from './config/constants.js';
@@ -45,7 +45,15 @@ class LayersLegendModal extends Component {
 
   componentDidMount() {
     if (this.props.visible) {
+      setupModalFocus(this.modalRef, getModalFocusRestoreRef(this));
+      this._boundKeyDown = (e) => handleModalKeyDown(e, this.modalRef, this.props.onClose);
+      document.addEventListener('keydown', this._boundKeyDown);
       this.setupScrollspy();
+      if (this.props.scrollToSection) {
+        setTimeout(() => {
+          this.scrollToSection(this.props.scrollToSection, { instant: true });
+        }, 100);
+      }
     }
   }
 
@@ -104,7 +112,7 @@ class LayersLegendModal extends Component {
       const sections = [
         'pontos-section',
         'vias-ciclaveis-section',
-        'outras-vias-section',
+        // 'outras-vias-section',
         'routes-section',
       ];
 
@@ -117,7 +125,7 @@ class LayersLegendModal extends Component {
 
       this.observer = new IntersectionObserver((entries) => {
         entries.forEach((entry) => {
-          if (entry.isIntersecting) {
+          if (entry.isIntersecting && entry.target.id !== this.state.activeSection) {
             this.setState({ activeSection: entry.target.id });
           }
         });
@@ -181,9 +189,9 @@ class LayersLegendModal extends Component {
           l.name === 'Ciclofaixa' ||
           l.name === 'Ciclorrota')
     );
-    const outrasViasLayers = activeLayers.filter(
-      (l) => l.type === 'way' && OUTRAS_VIAS_LAYER_NAMES.has(l.name)
-    );
+    // const outrasViasLayers = activeLayers.filter(
+    //   (l) => l.type === 'way' && OUTRAS_VIAS_LAYER_NAMES.has(l.name)
+    // );
 
     const categoryContainerClasses = 'grid grid-cols-1 items-stretch gap-4 md:grid-cols-2';
     const sectionHeadingClass = 'text-2xl mt-8 mb-4 font-heading-display';
@@ -234,21 +242,27 @@ class LayersLegendModal extends Component {
           </div>
 
           <div className="min-w-0 flex-1">
-            {layer.type === 'way' && layer.style && (
-              <div
-                className="w-full h-1 my-3 rounded flex-shrink-0"
-                style={{
-                  background:
-                    layer.style.lineStyle === 'solid'
-                      ? layer.style.lineColor
-                      : `repeating-linear-gradient(90deg, ${layer.style.lineColor}, ${layer.style.lineColor} 6px, transparent 6px, transparent 12px)`,
-                  borderColor: layer.style.borderColor,
-                  borderStyle: layer.style.borderStyle,
-                  borderWidth: layer.style.borderWidth ? 1 : 0,
-                }}
-              />
-            )}
-            <div className="flex justify-between gap-2 items-start">
+            <div className="flex flex-wrap items-center gap-2">
+              {layer.type === 'way' && layer.style && (
+                <span className="w-6 inline-flex justify-center flex-shrink-0">
+                  <span
+                    className="w-full"
+                    style={{
+                      height: 4,
+                      background:
+                        layer.style.lineStyle === 'solid'
+                          ? layer.style.lineColor
+                          : `repeating-linear-gradient(90deg, ${layer.style.lineColor}, ${layer.style.lineColor} 3px, transparent 3px, transparent 6px)`,
+                      borderColor: layer.style.borderColor,
+                      borderStyle: layer.style.borderStyle,
+                      borderWidth: layer.style.borderWidth ? 1 : 0,
+                      borderRadius: '2px',
+                      borderLeft: 'none',
+                      borderRight: 'none',
+                    }}
+                  />
+                </span>
+              )}
               <h3 className={layerTitleClass}>{layer.displayName || layer.name}</h3>
               {layer.protectionLevel && layer.style && (
                 <InfrastructureBadge
@@ -287,21 +301,21 @@ class LayersLegendModal extends Component {
         aria-modal="true"
         aria-label="Legenda do mapa"
         className={`
-                    app-modal-root fixed bg-gray-800 text-gray-100 antialiased overflow-hidden
+                    app-modal-root fixed isolate bg-gray-800 text-gray-100 antialiased overflow-hidden
                     bottom-0 left-0 right-0 top-3 rounded-tl-2xl rounded-tr-2xl
-                    transform will-change-transform
+                    transform
                     ${
                       visible
                         ? 'opacity-100 translate-y-0'
                         : 'opacity-0 translate-y-12 pointer-events-none'
                     } 
-                    transition-all duration-500 ease-out
+                    transition-[opacity,transform] duration-500 ease-out
                     md:inset-0 md:rounded-none md:translate-y-0
                 `}
       >
         <div
           id="layers-legend-scroll"
-          className="absolute inset-x-0 top-0 bottom-0 overflow-y-auto"
+          className="absolute inset-x-0 top-0 bottom-0 overflow-y-auto bg-gray-800"
         >
           <div className="max-w-2xl mx-auto">
             {/* Sticky Header */}
@@ -347,7 +361,7 @@ class LayersLegendModal extends Component {
                     Pontos de interesse
                   </Button>
                 )}
-                {outrasViasLayers.length > 0 && (
+                {/* {outrasViasLayers.length > 0 && (
                   <Button
                     type="text"
                     size="small"
@@ -358,7 +372,7 @@ class LayersLegendModal extends Component {
                   >
                     Outras vias
                   </Button>
-                )}
+                )} */}
                 <Button
                   type="text"
                   size="small"
@@ -413,14 +427,14 @@ class LayersLegendModal extends Component {
                 )}
 
                 {/* Outras vias */}
-                {outrasViasLayers.length > 0 && (
+                {/* {outrasViasLayers.length > 0 && (
                   <div id="outras-vias-section">
                     <h3 className={sectionHeadingClass}>Outras vias</h3>
                     <div className={categoryContainerClasses}>
                       {outrasViasLayers.map(renderLayer)}
                     </div>
                   </div>
-                )}
+                )} */}
               </div>
 
               {/* Route Coverage & Protection Scores Section */}

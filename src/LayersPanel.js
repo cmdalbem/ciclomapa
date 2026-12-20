@@ -104,7 +104,7 @@ class LayersPanel extends Component {
 
         <div className="flex flex-col gap-1 min-w-0">
           <Flex align="center" gap="small" wrap="wrap">
-            <span className="text-lg font-heading-display mt-2 mb-1">
+            <span className="text-lg font-semibold leading-snug">
               {layer.displayName || layer.name}
             </span>
             {layer.protectionLevel && layer.style && (

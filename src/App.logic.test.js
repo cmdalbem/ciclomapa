@@ -724,11 +724,35 @@ describe('App UI handlers', () => {
     act(() => app.openLayersLegendModal('vias-ciclaveis-section'));
     expect(app.state.layersLegendModal).toBe(true);
     expect(app.state.layersLegendScrollToSection).toBe('vias-ciclaveis-section');
+    expect(window.location.search).toContain('legenda=vias');
     act(() => app.closeLayersLegendModal());
     expect(app.state.layersLegendModal).toBe(false);
 
     act(() => app.openPrivacyPolicyModal());
     act(() => app.closePrivacyPolicyModal());
+  });
+
+  it('opens the legend from the URL', () => {
+    const app = mountApp('/sao-paulo?legenda=rotas').current;
+    expect(app.state.layersLegendModal).toBe(true);
+    expect(app.state.layersLegendScrollToSection).toBe('routes-section');
+  });
+
+  it('pushes the legend into history and closes it on back', async () => {
+    window.history.replaceState(null, '', '/sao-paulo');
+    const app = mountApp('/sao-paulo').current;
+    const before = window.location.href;
+    act(() => app.openLayersLegendModal());
+    expect(app.state.layersLegendModal).toBe(true);
+    expect(window.location.search).toContain('legenda=true');
+
+    act(() => {
+      window.history.back();
+    });
+    await waitFor(() => {
+      expect(window.location.href).toBe(before);
+      expect(app.state.layersLegendModal).toBe(false);
+    });
   });
 
   it('downloadData notifies when GeoJSON is not ready, otherwise tracks a purchase', () => {
