@@ -16,9 +16,9 @@ import {
   HiOutlineMenu as IconMore,
   HiOutlineBookOpen as IconTutorials,
   HiOutlineExternalLink as IconExternal,
-  HiOutlineUsers as IconCollaborate,
-  HiOutlineChartPie as IconMetrics,
 } from 'react-icons/hi';
+import { HiOutlineUsers as IconCollaborate } from 'react-icons/hi2';
+import { RiDonutChartLine as IconMetrics } from 'react-icons/ri';
 
 import { IconContext } from 'react-icons';
 import { LuBike } from 'react-icons/lu';
