@@ -346,7 +346,7 @@ function TopBar(props) {
 
           <div className="nav-links font-white">
             {!embedMode ? (
-              <div className="flex gap-2 items-center ml-2">
+              <div className={`flex gap-2 items-center ${IS_MOBILE ? 'ml-1' : 'ml-2'}`}>
                 <div className="topbar-nav-expanded">
                   <Dropdown
                     menu={{ ...collaborateMenu, className: 'topbar-collaborate-menu' }}
