@@ -81,6 +81,9 @@ class DirectionsPanel extends Component {
     // typed in the origin field or selected something in the meantime.
     this.geolocationRequestId = 0;
     this.placesSearchSeq = 0;
+    // Lets a late directions response be ignored after the points or city data change.
+    this.directionsRequestId = 0;
+    this.loadedGeoJsonArea = props.geoJson ? props.area : null;
 
     this.runPlacesSearch = this.runPlacesSearch.bind(this);
     this.debouncedRunPlacesSearch = debounce(this.runPlacesSearch, PLACES_AUTOCOMPLETE_DEBOUNCE_MS);
@@ -132,6 +135,16 @@ class DirectionsPanel extends Component {
     if (!fromCity || !toCity || fromCity === toCity) return null;
 
     return { fromCity, toCity };
+  }
+
+  invalidateDirectionsCalculation() {
+    this.directionsRequestId += 1;
+  }
+
+  isGeoJsonReadyForCurrentArea() {
+    if (!this.props.geoJson) return false;
+    if (!this.loadedGeoJsonArea || !this.props.area) return true;
+    return this.loadedGeoJsonArea === this.props.area;
   }
 
   componentDidMount() {
@@ -206,18 +219,36 @@ class DirectionsPanel extends Component {
       }
     }
 
+    if (this.props.geoJson !== prevProps.geoJson) {
+      this.loadedGeoJsonArea = this.props.geoJson ? this.props.area : null;
+    }
+
     // Calculate directions only when both points exist and either:
     // 1. Points changed, or
     // 2. GeoJson reference changed (initial load OR area auto-switched and new
     //    city's data finished loading)
+    // Area can flip before App clears the previous city's GeoJSON, so wait until
+    // the loaded file belongs to the current area.
+    const geoJsonReady = this.isGeoJsonReadyForCurrentArea();
     const shouldCalculateDirections =
       this.props.fromPoint &&
       this.props.toPoint &&
-      this.props.geoJson &&
-      (pointsChanged || this.props.geoJson !== prevProps.geoJson);
+      geoJsonReady &&
+      (pointsChanged ||
+        this.props.geoJson !== prevProps.geoJson ||
+        this.props.area !== prevProps.area);
 
     if (pointsChanged && this.getRouteCityMismatch()) {
       this.clearDirectionsOnly();
+    } else if (
+      this.props.fromPoint &&
+      this.props.toPoint &&
+      this.props.area !== prevProps.area &&
+      !geoJsonReady
+    ) {
+      this.clearDirectionsOnly();
+    } else if (!this.props.geoJson && prevProps.geoJson) {
+      this.invalidateDirectionsCalculation();
     } else if (shouldCalculateDirections) {
       console.debug('Conditions met for directions calculation');
       this.requestDirectionsCalculation();
@@ -232,6 +263,7 @@ class DirectionsPanel extends Component {
     if (this.debouncedRunPlacesSearch) {
       this.debouncedRunPlacesSearch.cancel();
     }
+    this.invalidateDirectionsCalculation();
     this.cleanup();
     this.removeMapClickListener();
   }
@@ -666,6 +698,9 @@ class DirectionsPanel extends Component {
   }
 
   async calculateDirections(fromCoords, toCoords, provider) {
+    this.directionsRequestId += 1;
+    const requestId = this.directionsRequestId;
+
     if (this.props.setLoading) {
       this.props.setLoading(true);
     }
@@ -683,8 +718,12 @@ class DirectionsPanel extends Component {
         this.props.isDarkMode
       );
 
+      if (requestId !== this.directionsRequestId) return;
+
       this.props.setDirectionsData(result);
     } catch (error) {
+      if (requestId !== this.directionsRequestId) return;
+
       if (this.props.setError) {
         this.props.setError(error.message);
       }
@@ -703,8 +742,10 @@ class DirectionsPanel extends Component {
         return;
       }
 
-      if (!this.props.geoJson) {
-        console.debug('GeoJson data not ready yet, deferring directions calculation');
+      if (!this.isGeoJsonReadyForCurrentArea()) {
+        console.debug(
+          'GeoJson data not ready for the current area, deferring directions calculation'
+        );
         return;
       }
 
@@ -728,6 +769,8 @@ class DirectionsPanel extends Component {
       this.setupMapClickListener();
     }
 
+    this.invalidateDirectionsCalculation();
+
     if (this.props.onDirectionsCleared) {
       this.props.onDirectionsCleared();
     }
@@ -735,6 +778,7 @@ class DirectionsPanel extends Component {
 
   clearDirectionsOnly() {
     // Only clear the calculated directions, keep origin/destination
+    this.invalidateDirectionsCalculation();
     if (this.props.onDirectionsCleared) {
       this.props.onDirectionsCleared();
     }
@@ -764,9 +808,7 @@ class DirectionsPanel extends Component {
 
     // Recalculate directions with the new provider if we have both points
     if (this.props.fromPoint && this.props.toPoint && !this.getRouteCityMismatch()) {
-      const fromCoords = this.props.fromPoint.result.center;
-      const toCoords = this.props.toPoint.result.center;
-      this.calculateDirections(fromCoords, toCoords, provider);
+      this.requestDirectionsCalculation();
     }
   }
 
