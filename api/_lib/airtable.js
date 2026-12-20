@@ -103,7 +103,10 @@ async function fetchAirtableTable(tableName, options = {}) {
 
   const inflight = fetchAirtableTableUncached(tableName, query)
     .then((records) => {
-      tableCache.set(key, { records, expiresAt: Date.now() + cacheTtlMs });
+      const current = tableCache.get(key);
+      if (current && current.inflight === inflight) {
+        tableCache.set(key, { records, expiresAt: Date.now() + cacheTtlMs });
+      }
       return records;
     })
     .catch((err) => {
