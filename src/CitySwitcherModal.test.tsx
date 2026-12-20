@@ -6,6 +6,7 @@ import Storage from './Storage.js';
 import { slugify } from './utils/utils.js';
 import { getCanonicalCitySlug } from './config/citySlugCatalog.js';
 import { TOP_CITY_SLUGS } from './config/topCitiesCatalog.js';
+import { MAX_RECENT_ITEMS_DISPLAY, MAX_RECENT_ITEMS_STORED } from './config/constants.js';
 import CitySwitcherModal, {
   replaceCitySwitcherStatsCacheForTest,
   resetCitySwitcherStatsCacheForTest,
@@ -35,6 +36,7 @@ jest.mock('./googlePlacesClient.js', () => {
 
 const RECENT_CITIES_STATS_KEY = 'ciclomapa_recent_cities_v1';
 const RECENT_ITEMS_KEY = 'ciclomapa_recent_items_v1';
+const FAVORITES_KEY = 'ciclomapa_favorites_v1';
 
 function cityLink(slug: string): HTMLElement {
   const el = document.querySelector(`a[data-city-slug="${slug}"]`);
@@ -60,24 +62,25 @@ afterEach(() => {
   resetCitySwitcherStatsCacheForTest();
   window.localStorage.removeItem(RECENT_CITIES_STATS_KEY);
   window.localStorage.removeItem(RECENT_ITEMS_KEY);
+  window.localStorage.removeItem(FAVORITES_KEY);
 });
 
-function CitySwitcherTestHost() {
+function CitySwitcherTestHost({ mapCenter }: { mapCenter?: { lat: number; lng: number } }) {
   const loc = useLocation();
 
   return (
     <>
       <div data-testid="pathname">{loc.pathname}</div>
-      <CitySwitcherModal />
+      <CitySwitcherModal mapCenter={mapCenter} />
     </>
   );
 }
 
-function renderOpenPicker(initialPath = '/curitiba') {
+function renderOpenPicker(initialPath = '/curitiba', mapCenter?: { lat: number; lng: number }) {
   return render(
     <MemoryRouter initialEntries={[initialPath, `${initialPath}?buscar`]}>
       <Routes>
-        <Route path="/:city" element={<CitySwitcherTestHost />} />
+        <Route path="/:city" element={<CitySwitcherTestHost mapCenter={mapCenter} />} />
       </Routes>
     </MemoryRouter>
   );
@@ -222,6 +225,185 @@ it('shows Recentes when localStorage has recent city items (favoritesStore)', as
     expect(link).toBeInstanceOf(HTMLAnchorElement);
   });
   expect(recentSection).toHaveTextContent('Rio de Janeiro');
+});
+
+it('lists Recentes before Favoritos', async () => {
+  window.localStorage.setItem(
+    RECENT_ITEMS_KEY,
+    JSON.stringify([
+      {
+        id: 'city:rio-de-janeiro',
+        type: 'city',
+        title: 'Rio de Janeiro',
+        subtitle: 'Rio de Janeiro, Brasil',
+        citySlug: 'rio-de-janeiro',
+        visitedAt: Date.now(),
+      },
+    ])
+  );
+  window.localStorage.setItem(
+    FAVORITES_KEY,
+    JSON.stringify([
+      {
+        id: 'place:test-fav',
+        title: 'Parque Ibirapuera',
+        subtitle: 'São Paulo',
+        lng: -46.657,
+        lat: -23.587,
+        addedAt: Date.now(),
+      },
+    ])
+  );
+
+  renderOpenPicker('/curitiba');
+
+  const recentSection = await screen.findByTestId('city-switcher-recent');
+  const favoritesSection = await screen.findByTestId('city-switcher-favorites');
+  expect(
+    recentSection.compareDocumentPosition(favoritesSection) & Node.DOCUMENT_POSITION_FOLLOWING
+  ).toBeTruthy();
+});
+
+it('keeps Recentes and Favoritos off the catalog city grid', async () => {
+  window.localStorage.setItem(
+    RECENT_ITEMS_KEY,
+    JSON.stringify([
+      {
+        id: 'city:rio-de-janeiro',
+        type: 'city',
+        title: 'Rio de Janeiro',
+        subtitle: 'Rio de Janeiro, Brasil',
+        citySlug: 'rio-de-janeiro',
+        visitedAt: Date.now(),
+      },
+    ])
+  );
+  window.localStorage.setItem(
+    FAVORITES_KEY,
+    JSON.stringify([
+      {
+        id: 'place:test-fav',
+        title: 'Parque Ibirapuera',
+        subtitle: 'São Paulo',
+        lng: -46.657,
+        lat: -23.587,
+        addedAt: Date.now(),
+      },
+    ])
+  );
+
+  renderOpenPicker('/curitiba');
+
+  const recentList = await screen.findByTestId('city-switcher-recent-list');
+  const favoritesList = await screen.findByTestId('city-switcher-favorites-list');
+  expect(recentList).toHaveClass('city-switcher-modal__homeList');
+  expect(recentList).not.toHaveClass('city-switcher-modal__citiesGrid');
+  expect(recentList).not.toHaveClass('city-switcher-modal__placeResultsList');
+  expect(favoritesList).toHaveClass('city-switcher-modal__homeList');
+  expect(favoritesList).not.toHaveClass('city-switcher-modal__citiesGrid');
+  expect(favoritesList).not.toHaveClass('city-switcher-modal__placeResultsList');
+});
+
+it('orders favorites by distance from the map center', async () => {
+  window.localStorage.setItem(
+    FAVORITES_KEY,
+    JSON.stringify([
+      {
+        id: 'place:far',
+        title: 'Farol da Barra',
+        subtitle: 'Salvador',
+        lng: -38.532,
+        lat: -13.01,
+        addedAt: 2,
+      },
+      {
+        id: 'place:near',
+        title: 'Jardim Botânico',
+        subtitle: 'Curitiba',
+        lng: -49.238,
+        lat: -25.442,
+        addedAt: 1,
+      },
+    ])
+  );
+
+  renderOpenPicker('/curitiba', { lat: -25.4284, lng: -49.2733 });
+
+  const favoritesList = await screen.findByTestId('city-switcher-favorites-list');
+  const titles = [...favoritesList.querySelectorAll('.city-switcher-modal__cityName')].map(
+    (el) => el.textContent
+  );
+  expect(titles).toEqual(['Jardim Botânico', 'Farol da Barra']);
+});
+
+it('shows favorite names without their addresses', async () => {
+  window.localStorage.setItem(
+    FAVORITES_KEY,
+    JSON.stringify([
+      {
+        id: 'place:test-fav',
+        title: 'Parque Ibirapuera',
+        subtitle: 'Av. Pedro Álvares Cabral, São Paulo',
+        lng: -46.657,
+        lat: -23.587,
+        addedAt: Date.now(),
+      },
+    ])
+  );
+
+  renderOpenPicker('/curitiba');
+
+  const favoritesSection = await screen.findByTestId('city-switcher-favorites');
+  expect(favoritesSection).toHaveTextContent('Parque Ibirapuera');
+  expect(favoritesSection).not.toHaveTextContent('Av. Pedro Álvares Cabral');
+});
+
+it('shows Recentes up to the stored max and expands Favoritos with a +N pill', async () => {
+  const extra = 2;
+  const recents = Array.from({ length: MAX_RECENT_ITEMS_STORED + extra }, (_, i) => ({
+    id: `place:recent-${i}`,
+    type: 'place',
+    title: `Recente ${i + 1}`,
+    subtitle: 'São Paulo',
+    lng: -46.63 - i * 0.01,
+    lat: -23.55,
+    visitedAt: Date.now() - i,
+  }));
+  const favorites = Array.from({ length: MAX_RECENT_ITEMS_DISPLAY + extra }, (_, i) => ({
+    id: `place:fav-${i}`,
+    title: `Favorito ${i + 1}`,
+    subtitle: 'São Paulo',
+    lng: -46.64 - i * 0.01,
+    lat: -23.56,
+    addedAt: Date.now() - i,
+  }));
+  window.localStorage.setItem(RECENT_ITEMS_KEY, JSON.stringify(recents));
+  window.localStorage.setItem(FAVORITES_KEY, JSON.stringify(favorites));
+
+  const user = userEvent.setup();
+  renderOpenPicker('/curitiba');
+
+  const recentList = await screen.findByTestId('city-switcher-recent-list');
+  const favoritesList = await screen.findByTestId('city-switcher-favorites-list');
+  expect(recentList.querySelectorAll('[role="listitem"]')).toHaveLength(MAX_RECENT_ITEMS_STORED);
+  expect(screen.getByText(`Recente ${MAX_RECENT_ITEMS_STORED}`)).toBeInTheDocument();
+  expect(screen.queryByText(`Recente ${MAX_RECENT_ITEMS_STORED + 1}`)).toBeNull();
+  expect(screen.queryByTestId('city-switcher-recent-more')).toBeNull();
+
+  expect(favoritesList.querySelectorAll('[role="listitem"]')).toHaveLength(
+    MAX_RECENT_ITEMS_DISPLAY
+  );
+  expect(screen.queryByText(`Favorito ${MAX_RECENT_ITEMS_DISPLAY + 1}`)).toBeNull();
+  expect(screen.getByTestId('city-switcher-favorites-more')).toHaveTextContent(`+${extra}`);
+
+  await user.click(screen.getByTestId('city-switcher-favorites-more'));
+  const expandedFavorites = favoritesList.querySelectorAll('[role="listitem"]');
+  expect(expandedFavorites).toHaveLength(MAX_RECENT_ITEMS_DISPLAY + extra);
+  expect(screen.getByText(`Favorito ${MAX_RECENT_ITEMS_DISPLAY + extra}`)).toBeInTheDocument();
+  expect(expandedFavorites[0]).toHaveClass('city-switcher-modal__staggerEnter');
+  expect(expandedFavorites[MAX_RECENT_ITEMS_DISPLAY]).not.toHaveClass(
+    'city-switcher-modal__staggerEnter'
+  );
 });
 
 describe('city stats totals from Storage', () => {

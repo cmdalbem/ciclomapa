@@ -105,6 +105,7 @@ export const ROUTE_INFRASTRUCTURE_QUALITY_WEIGHTS = Object.freeze({
 export const MAX_RECENT_CITIES = IS_MOBILE ? 3 : 6;
 /** Max unified recent rows (cities + places) persisted in `localStorage`. */
 export const MAX_RECENT_ITEMS_STORED = 10;
+/** Collapsed preview size for Favoritos in the city picker. Recentes show up to the stored max. */
 export const MAX_RECENT_ITEMS_DISPLAY = IS_MOBILE ? 3 : 5;
 export const ENABLE_MAP_CLICK_TO_SET_POINTS = false;
 export const ENABLE_AUTO_AREA_CHANGE_ON_POINT = true;
