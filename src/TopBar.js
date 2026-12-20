@@ -18,7 +18,7 @@ import {
   HiOutlineExternalLink as IconExternal,
 } from 'react-icons/hi';
 import { HiOutlineUsers as IconCollaborate } from 'react-icons/hi2';
-import { RiDonutChartLine as IconMetrics } from 'react-icons/ri';
+import { RiDonutChartLine as IconMetrics, RiTelegramLine as IconTelegram } from 'react-icons/ri';
 
 import { IconContext } from 'react-icons';
 import { LuBike } from 'react-icons/lu';
@@ -35,6 +35,8 @@ import EditModal from './EditModal.js';
 import Logo from './components/Logo';
 
 import './TopBar.css';
+
+const TELEGRAM_COMMUNITY_URL = 'https://t.me/+HS3ZDXjlI8FDSagW';
 
 function TopBar(props) {
   const {
@@ -225,6 +227,21 @@ function TopBar(props) {
         key: 'legend',
         icon: <IconMap />,
         label: 'Legenda do mapa',
+      },
+      {
+        key: 'telegram',
+        icon: <IconTelegram />,
+        label: (
+          <a
+            href={TELEGRAM_COMMUNITY_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-between gap-4 w-full text-inherit"
+          >
+            <span>Comunidade no Telegram</span>
+            <IconExternal aria-hidden />
+          </a>
+        ),
       },
       { type: 'divider' },
       {

@@ -184,7 +184,8 @@ describe('TopBar (desktop)', () => {
     expect(overflowLabels[2]).toContain('Colaborar');
     expect(overflowLabels[3]).toContain('Sobre');
     expect(overflowLabels[4]).toContain('Legenda do mapa');
-    expect(overflowLabels[5]).toContain('Aviso de Privacidade');
+    expect(overflowLabels[5]).toContain('Comunidade no Telegram');
+    expect(overflowLabels[6]).toContain('Aviso de Privacidade');
     expect(
       screen.getByRole('menuitem', { name: 'Aviso de Privacidade' }).querySelector('.react-icon')
     ).toBeNull();
@@ -204,6 +205,15 @@ describe('TopBar (desktop)', () => {
     fireEvent.mouseEnter(more);
     fireEvent.click(await screen.findByRole('radio', { name: 'Escuro' }));
     expect(baseProps.setThemePreference).toHaveBeenCalledWith('dark');
+  });
+
+  it('overflow menu links to the Telegram community in a new tab', async () => {
+    renderTopBar();
+    fireEvent.mouseEnter(screen.getByRole('button', { name: 'Mais opções' }));
+    const link = await screen.findByRole('link', { name: /Comunidade no Telegram/ });
+    expect(link).toHaveAttribute('href', 'https://t.me/+HS3ZDXjlI8FDSagW');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
   it('overflow menu groups theme as one control', async () => {
