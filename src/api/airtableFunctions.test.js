@@ -1,5 +1,6 @@
 import commentsHandler from '../../api/airtable/comments.js';
 import metadataHandler from '../../api/airtable/metadata.js';
+import { clearAirtableTableCache } from '../../api/_lib/airtable.js';
 
 function createRes() {
   return {
@@ -51,6 +52,7 @@ describe('Airtable Vercel functions', () => {
     else process.env.AIRTABLE_API_KEY = originalKey;
     if (originalBase === undefined) delete process.env.AIRTABLE_BASE_ID;
     else process.env.AIRTABLE_BASE_ID = originalBase;
+    clearAirtableTableCache();
     jest.useRealTimers();
     jest.restoreAllMocks();
   });
@@ -134,7 +136,7 @@ describe('Airtable Vercel functions', () => {
     await commentsHandler({ method: 'GET', url: '/api/airtable/comments' }, res);
 
     expect(res.statusCode).toBe(200);
-    expect(res.headers['Cache-Control']).toContain('s-maxage=300');
+    expect(res.headers['Cache-Control']).toContain('s-maxage=3600');
     expect(res.body.tagsList).toEqual(['Infraestrutura', 'Sinalização']);
     expect(res.body.comments).toHaveLength(1);
     expect(res.body.comments[0].fields.text).toBe('buraco');
@@ -260,6 +262,75 @@ describe('Airtable Vercel functions', () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.headers['Cache-Control']).toBe('no-store');
+  });
+
+  it('reuses an in-function Airtable result across GETs', async () => {
+    fetch.mockResolvedValue(
+      jsonResponse(200, {
+        records: [{ id: 'tags', fields: { id: 44, tags: ['Infraestrutura'] } }],
+      })
+    );
+
+    await commentsHandler({ method: 'GET', url: '/api/airtable/comments' }, createRes());
+    await commentsHandler({ method: 'GET', url: '/api/airtable/comments' }, createRes());
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('coalesces in-flight Airtable reads', async () => {
+    let resolveFetch;
+    fetch.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = () =>
+            resolve(
+              jsonResponse(200, {
+                records: [{ id: 'tags', fields: { id: 44, tags: ['Infraestrutura'] } }],
+              })
+            );
+        })
+    );
+
+    const first = commentsHandler({ method: 'GET', url: '/api/airtable/comments' }, createRes());
+    const second = commentsHandler({ method: 'GET', url: '/api/airtable/comments' }, createRes());
+    expect(fetch).toHaveBeenCalledTimes(1);
+    resolveFetch();
+    await Promise.all([first, second]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('GET comments?fresh=1 does not reuse the in-function cache', async () => {
+    fetch.mockResolvedValue(
+      jsonResponse(200, {
+        records: [{ id: 'tags', fields: { id: 44, tags: ['Infraestrutura'] } }],
+      })
+    );
+
+    await commentsHandler({ method: 'GET', url: '/api/airtable/comments' }, createRes());
+    await commentsHandler({ method: 'GET', url: '/api/airtable/comments?fresh=1' }, createRes());
+
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('POST invalidates the comments in-function cache', async () => {
+    fetch
+      .mockResolvedValueOnce(
+        jsonResponse(200, {
+          records: [{ id: 'tags', fields: { id: 44, tags: ['Infraestrutura'] } }],
+        })
+      )
+      .mockResolvedValueOnce(jsonResponse(200, { records: [{ id: 'created' }] }))
+      .mockResolvedValueOnce(
+        jsonResponse(200, {
+          records: [{ id: 'tags', fields: { id: 44, tags: ['Infraestrutura'] } }],
+        })
+      );
+
+    await commentsHandler({ method: 'GET', url: '/api/airtable/comments' }, createRes());
+    await commentsHandler({ method: 'POST', body: validComment }, createRes());
+    await commentsHandler({ method: 'GET', url: '/api/airtable/comments' }, createRes());
+
+    expect(fetch).toHaveBeenCalledTimes(3);
   });
 
   it('rejects a filled honeypot without calling Airtable', async () => {
