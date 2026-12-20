@@ -2561,6 +2561,8 @@ class Map extends Component {
           compact: false,
         })
       );
+      // The embed dialog reads the preview camera from here before the URL catches up.
+      if (this.mapContainer) this.mapContainer._cicloMap = this.map;
     } catch (error) {
       console.debug('Error creating Mapbox map:', error);
       // Don't crash the entire app if WebGL isn't available (common in headless browsers).
@@ -3044,6 +3046,8 @@ class Map extends Component {
     if (this.debouncedOnMapMoveEnded) {
       this.debouncedOnMapMoveEnded.cancel();
     }
+
+    if (this.mapContainer) this.mapContainer._cicloMap = null;
 
     if (this.map) {
       // Remove all event listeners to prevent memory leaks

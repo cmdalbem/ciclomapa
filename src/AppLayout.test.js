@@ -24,6 +24,7 @@ jest.mock(
   './LayersLegendModal.js',
   () => (props) => (props.visible ? <div data-testid="legend-modal" /> : null)
 );
+jest.mock('./EmbedSiteModal', () => () => <div data-testid="embed-site-modal" />);
 jest.mock('./dev/ApiDebugOverlay.jsx', () => () => <div data-testid="debug-overlay" />);
 
 jest.mock('./config/constants.js', () => {
@@ -152,6 +153,17 @@ describe('AppLayout', () => {
     );
     await waitFor(() => expect(screen.queryByTestId('directions')).not.toBeInTheDocument());
     expect(screen.queryByTestId('analytics')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('embed-site-modal')).not.toBeInTheDocument();
+    expect(screen.getByTestId('layers-panel')).toBeInTheDocument();
+
+    rerender(
+      <AppLayout
+        state={{ ...baseState, embedMode: true, embedLegend: false, isSidebarOpen: true }}
+        handlers={handlers}
+        seoPageTitle="x"
+      />
+    );
+    expect(screen.queryByTestId('layers-panel')).not.toBeInTheDocument();
   });
 
   it('falls back to state lat/lng when getMapViewport is missing', async () => {

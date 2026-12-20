@@ -1,10 +1,12 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { axe, toHaveNoViolations } from 'jest-axe';
 import { BrowserRouter as Router } from 'react-router-dom';
 import { DirectionsProvider } from './contexts/DirectionsContext';
+import { MemoryRouter } from 'react-router-dom';
 import AboutModal from './AboutModal.js';
 import LayersLegendModal from './LayersLegendModal.js';
+import EmbedSiteModal from './EmbedSiteModal';
 
 expect.extend(toHaveNoViolations);
 
@@ -99,6 +101,39 @@ it('has no critical a11y violations when LayersLegendModal is open', async () =>
   expect(dialog).toBeInTheDocument();
   const results = await axe(container);
   expect(results).toHaveNoViolations();
+});
+
+it('has no critical a11y violations when EmbedSiteModal is open', async () => {
+  const { container } = render(
+    <MemoryRouter initialEntries={['/curitiba?incorporar']}>
+      <EmbedSiteModal
+        area="Curitiba, Paraná, Brasil"
+        lat={-25.4284}
+        lng={-49.2733}
+        zoom={12}
+        isDarkMode
+      />
+    </MemoryRouter>
+  );
+  const dialog = screen.getByRole('dialog', { name: /incorporar no seu site/i });
+  expect(dialog).toBeInTheDocument();
+  const results = await axe(dialog);
+  expect(results).toHaveNoViolations();
+});
+
+it('EmbedSiteModal closes on Escape key', async () => {
+  render(
+    <MemoryRouter initialEntries={['/curitiba?incorporar']}>
+      <EmbedSiteModal area="Curitiba, Paraná" lat={-25.4284} lng={-49.2733} zoom={12} />
+    </MemoryRouter>
+  );
+  expect(screen.getByRole('dialog', { name: /incorporar no seu site/i })).toBeInTheDocument();
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await waitFor(() => {
+    expect(
+      screen.queryByRole('dialog', { name: /incorporar no seu site/i })
+    ).not.toBeInTheDocument();
+  });
 });
 
 it('LayersLegendModal closes on Escape key', async () => {

@@ -337,6 +337,10 @@ export class App extends Component {
       lengths: {},
       isTrackingUserLocation: IS_MOBILE && prev.isTrackingUserLocation === true ? true : false,
       embedMode,
+      embedLegend:
+        urlParams.legend == null || urlParams.legend === ''
+          ? true
+          : urlFlagEnabled(urlParams.legend),
       isSidebarOpen,
       rankingKey: RANKING_URL_KEYS.includes(urlParams.comparativo) ? urlParams.comparativo : null,
       hideUI: shouldAutoOpenWelcomeModal || isPrivacyPolicyRoute,
@@ -683,6 +687,7 @@ export class App extends Component {
       'metricas',
       'comparativo',
       'legenda',
+      'legend',
       'dark',
       'flyto',
     ];
@@ -1212,6 +1217,12 @@ export class App extends Component {
       currentParams.set('embed', 'true');
     } else {
       currentParams.delete('embed');
+    }
+
+    if (this.state.embedMode && this.state.embedLegend === false) {
+      currentParams.set('legend', 'false');
+    } else {
+      currentParams.delete('legend');
     }
 
     if (this.state.cleanMode) {
