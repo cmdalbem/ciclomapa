@@ -230,6 +230,11 @@
   background-color: #000000;
 }
 
+/* Checked boxes are white in dark mode, and Ant draws the tick in white too. */
+.theme-dark .ant-checkbox-checked .ant-checkbox-inner::after {
+  border-color: #000000;
+}
+
 .theme-dark .embed-snippet {
   color: var(--color-logo-dark);
 }
