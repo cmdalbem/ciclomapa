@@ -160,24 +160,6 @@ function TopBar(props) {
 
   const overflowMenu = {
     items: [
-      // Below 1100px the Colaborar and Métricas buttons leave the bar, so they live here too.
-      ...(!isSidebarOpen
-        ? [
-            {
-              key: 'metrics',
-              icon: <IconMetrics />,
-              label: 'Métricas',
-              className: 'topbar-overflow-narrow-only',
-            },
-          ]
-        : []),
-      {
-        key: 'collaborate',
-        icon: <IconCollaborate />,
-        label: 'Colaborar',
-        className: 'topbar-overflow-narrow-only',
-        children: collaborateMenu.items,
-      },
       {
         key: 'theme',
         className: 'topbar-theme-item',
@@ -215,6 +197,24 @@ function TopBar(props) {
             />
           </div>
         ),
+      },
+      // Below 1100px the Colaborar and Métricas buttons leave the bar, so they live here too.
+      ...(!isSidebarOpen
+        ? [
+            {
+              key: 'metrics',
+              icon: <IconMetrics />,
+              label: 'Métricas',
+              className: 'topbar-overflow-narrow-only',
+            },
+          ]
+        : []),
+      {
+        key: 'collaborate',
+        icon: <IconCollaborate />,
+        label: 'Colaborar',
+        className: 'topbar-overflow-narrow-only',
+        children: collaborateMenu.items,
       },
       {
         key: 'about',

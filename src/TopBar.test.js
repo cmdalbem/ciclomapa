@@ -179,9 +179,9 @@ describe('TopBar (desktop)', () => {
     const overflowLabels = menuItems
       .filter((el) => el.closest('.topbar-nav-overflow-menu'))
       .map((el) => el.textContent);
-    expect(overflowLabels[0]).toContain('Métricas');
-    expect(overflowLabels[1]).toContain('Colaborar');
-    expect(overflowLabels[2]).toContain('Claro');
+    expect(overflowLabels[0]).toContain('Claro');
+    expect(overflowLabels[1]).toContain('Métricas');
+    expect(overflowLabels[2]).toContain('Colaborar');
     expect(overflowLabels[3]).toContain('Sobre');
     expect(overflowLabels[4]).toContain('Legenda do mapa');
     expect(overflowLabels[5]).toContain('Aviso de Privacidade');
