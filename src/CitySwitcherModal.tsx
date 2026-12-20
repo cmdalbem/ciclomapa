@@ -1078,11 +1078,12 @@ function CitySwitcherModal({
       return favorites;
     }
     const cosLat = Math.cos((mapCenter.lat * Math.PI) / 180);
+    // Shortest signed longitude gap, so favorites across the antimeridian sort by real distance.
     return [...favorites].sort((a, b) => {
       const dLatA = a.lat - mapCenter.lat;
-      const dLngA = (a.lng - mapCenter.lng) * cosLat;
+      const dLngA = (((a.lng - mapCenter.lng + 540) % 360) - 180) * cosLat;
       const dLatB = b.lat - mapCenter.lat;
-      const dLngB = (b.lng - mapCenter.lng) * cosLat;
+      const dLngB = (((b.lng - mapCenter.lng + 540) % 360) - 180) * cosLat;
       return dLatA * dLatA + dLngA * dLngA - (dLatB * dLatB + dLngB * dLngB);
     });
   }, [favorites, mapCenter]);
