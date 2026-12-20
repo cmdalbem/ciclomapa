@@ -1,6 +1,18 @@
 import { theme } from 'antd';
 
+import { colors } from './design-tokens.js';
+
 const { defaultAlgorithm, darkAlgorithm } = theme;
+
+/** Dark algorithm maps a white primary to gray, which washes out controls filled with it. */
+function darkBrandAlgorithm(seedToken, mapToken) {
+  const token = darkAlgorithm(seedToken, mapToken);
+  return {
+    ...token,
+    colorPrimary: '#ffffff',
+    colorPrimaryText: '#ffffff',
+  };
+}
 
 /** Matches legacy CicloMapa branding; dark tokens align with former antd.dark.less base. */
 const BRAND_TOKEN = {
@@ -24,6 +36,8 @@ const DARK_EXTRA = {
   colorTextLightSolidActive: 'black',
   colorLink: 'white',
   colorLinkHover: '#aaaaaa',
+  // Dark algorithm leaves layout at pure black, so tracks like Segmented sit on a hole.
+  colorBgLayout: colors.bgDark,
   // colorText: 'white',
   // colorBgBase: '#141414',
   // colorBgContainer: '#141414',
@@ -33,7 +47,7 @@ const DARK_EXTRA = {
 /** @param {boolean} isDarkMode */
 export function getAntdTheme(isDarkMode) {
   return {
-    algorithm: isDarkMode ? darkAlgorithm : defaultAlgorithm,
+    algorithm: isDarkMode ? darkBrandAlgorithm : defaultAlgorithm,
     token: {
       ...BRAND_TOKEN,
       ...(isDarkMode ? DARK_EXTRA : {}),
