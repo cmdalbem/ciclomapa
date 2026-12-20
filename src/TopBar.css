@@ -109,6 +109,20 @@ body.theme-light
   gap: 0.5rem;
 }
 
+/* The bar has no room for Colaborar and Métricas below 1100px (the search keeps
+   its 280px minimum), so they move into ⋮ there. */
+@media (max-width: 1100px) {
+  .topbar-nav-expanded {
+    display: none;
+  }
+}
+
+@media (min-width: 1101px) {
+  .topbar-overflow-narrow-only {
+    display: none;
+  }
+}
+
 /* Topbar menus: react-icons default to baseline + width:auto, which makes the
    glyphs sit off the label and look smaller than the text. */
 .topbar-menu-dropdown .ant-dropdown-menu-item {
