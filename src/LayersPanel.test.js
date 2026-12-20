@@ -28,6 +28,7 @@ const layers = [
     icon: 'poi-bikeparking',
     isActive: true,
     description: 'p',
+    style: { textColor: '#2F904A' },
   },
 ];
 
@@ -77,6 +78,13 @@ describe('LayersPanel (desktop)', () => {
     expect(screen.getByText('Ciclovia')).toBeInTheDocument();
     expect(screen.queryByText('Ciclofaixa!')).not.toBeInTheDocument();
     expect(document.getElementById('layersPanel').className).toContain('pointer-events-none');
+    expect(document.getElementById('layersPanel').className).toContain('left-2');
+    expect(document.getElementById('layersPanel').className).toContain('bottom-2');
+    expect(document.getElementById('layersPanel').className).toContain('p-0');
+    expect(document.querySelector('#layersPanel img')).toBeNull();
+    expect(
+      screen.getByText('Bicicletários').closest('.layer-panel-name').querySelector('.rounded-full')
+    ).toBeTruthy();
   });
 
   it('hover popover shows the description, protection badge and "Leia mais" pointing at the legend section', async () => {

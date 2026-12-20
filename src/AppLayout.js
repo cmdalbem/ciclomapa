@@ -109,6 +109,8 @@ export default function AppLayout({
             />
           ) : null}
 
+          {state.embedMode && <div id="gradient-backdrop" aria-hidden="true" />}
+
           {!IS_MOBILE && !state.embedMode && (
             <aside
               aria-label="Painel de análises"
