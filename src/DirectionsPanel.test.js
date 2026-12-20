@@ -86,6 +86,11 @@ it('renders DirectionsPanel with DirectionsProvider and shows key UI', () => {
   expect(rotas || origemPlaceholder || destinoPlaceholder).toBeTruthy();
 });
 
+it('shows a beta tag next to the panel title', () => {
+  renderPanel();
+  expect(screen.getByText('BETA')).toBeInTheDocument();
+});
+
 it('shows legend link in panel header', () => {
   renderPanel();
   expect(screen.getByTestId('directions-panel-legend-link')).toBeInTheDocument();
