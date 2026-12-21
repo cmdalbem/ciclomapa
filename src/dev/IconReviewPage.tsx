@@ -1,6 +1,17 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, ConfigProvider, Input, Table, Tabs, Typography, message } from 'antd';
+import {
+  Button,
+  Checkbox,
+  ConfigProvider,
+  Input,
+  Space,
+  Table,
+  Tabs,
+  Typography,
+  message,
+} from 'antd';
+import type { TableColumnsType } from 'antd';
 import * as HiIcons from 'react-icons/hi';
 import * as Hi2Icons from 'react-icons/hi2';
 import * as GiIcons from 'react-icons/gi';
@@ -9,24 +20,65 @@ import * as TbIcons from 'react-icons/tb';
 import * as LuIcons from 'react-icons/lu';
 import * as MdIcons from 'react-icons/md';
 import { PLACE_TYPE_ICON_RULES } from '../GooglePlacesGeocoder.js';
-import { TAG_KEY_ICONS } from '../MapPopups.js';
+import { POPUP_BOOLEAN_TAG_KEYS, TAG_KEY_ICONS } from '../MapPopups.js';
 import { osmi18n } from '../osmi18n';
 import { getPlaceTypeDescription } from './placeTypeIconDescriptions.js';
 import { getAntdTheme } from '../config/antdTheme.js';
 import tagUsage from './tagUsageSnapshot.json';
+
+// react-icons' IconType does not satisfy JSX component typing here, so use a plain component type.
+type IconType = React.ComponentType<{ style?: React.CSSProperties }>;
+
+type IconOption = { name: string; Icon: IconType | null };
+
+type TagRow = {
+  key: string;
+  label: string;
+  inPopup: boolean;
+  count: number | null;
+  pct: number | null;
+  Icon: IconType | null;
+  boolean: boolean;
+  defaultName: string;
+  options: IconOption[];
+};
+
+type PlaceTypeRow = {
+  key: string;
+  priority: number;
+  type: string;
+  Icon: IconType;
+  description: string;
+  iconName: string;
+};
 
 const GEOCODING_TYPES_DOC =
   'https://developers.google.com/maps/documentation/javascript/geocoding#address-types';
 const PLACE_TYPES_DOC =
   'https://developers.google.com/maps/documentation/places/web-service/place-types';
 
-function iconDisplayName(Icon) {
-  if (!Icon) return '—';
-  return Icon.displayName || Icon.name || 'Component';
+// Every icon set the candidate names can come from. The first set with a match wins.
+const ICON_SETS = [
+  Hi2Icons,
+  HiIcons,
+  GiIcons,
+  PiIcons,
+  TbIcons,
+  LuIcons,
+  MdIcons,
+] as unknown as Array<Record<string, IconType | undefined>>;
+
+const TAG_ICONS = TAG_KEY_ICONS as unknown as Record<string, IconType | undefined>;
+const PLACE_TYPE_ROWS = PLACE_TYPE_ICON_RULES as unknown as Array<[string, IconType]>;
+
+function iconDisplayName(Icon: IconType | null | undefined): string {
+  const named = Icon as { displayName?: string; name?: string } | null | undefined;
+  if (!named) return '—';
+  return named.displayName || named.name || 'Component';
 }
 
 /** Preview-only alternatives for popup tag icons. The first name is the one in use. */
-const TAG_KEY_ICON_CANDIDATES = {
+const TAG_KEY_ICON_CANDIDATES: Record<string, string[]> = {
   capacity: ['HiOutlineUsers', 'HiOutlineUserGroup', 'HiOutlineSquares2X2', 'HiOutlineCube'],
   description: [
     'HiOutlineBars3BottomLeft',
@@ -131,39 +183,39 @@ const TAG_KEY_ICON_CANDIDATES = {
 
 const TABLE_MAX_WIDTH = 1500;
 
-const usageByKey = Object.fromEntries(tagUsage.rows.map((row) => [row.key, row]));
+const usageByKey: Record<string, { count: number; pct: number } | undefined> = Object.fromEntries(
+  tagUsage.rows.map((row) => [row.key, row])
+);
 
 // Every key that has a usage count, an icon in use, or preview options.
-const TAG_KEYS = [
+const TAG_KEYS: string[] = [
   ...new Set([
     ...tagUsage.rows.map((row) => row.key),
     ...Object.keys(TAG_KEY_ICON_CANDIDATES),
-    ...Object.keys(TAG_KEY_ICONS),
+    ...Object.keys(TAG_ICONS),
   ]),
 ];
 
-const TAG_ROWS = TAG_KEYS.map((key) => {
-  const usage = usageByKey[key] || {};
-  const mapped = TAG_KEY_ICONS[key] || null;
-  const names = TAG_KEY_ICON_CANDIDATES[key] || [];
+const TAG_ROWS: TagRow[] = TAG_KEYS.map((key): TagRow => {
+  const usage = usageByKey[key];
+  const mapped = TAG_ICONS[key] ?? null;
+  const names = TAG_KEY_ICON_CANDIDATES[key] ?? [];
   return {
     key,
     label: osmi18n[key] || '—',
-    count: usage.count ?? null,
-    pct: usage.pct ?? null,
+    // Same rule as the popup: a key shows when it has a translation, or it's a link tag.
+    inPopup:
+      ['website', 'email', 'facebook'].includes(key) ||
+      (Object.hasOwn(osmi18n, key) && Boolean(osmi18n[key])),
+    count: usage?.count ?? null,
+    pct: usage?.pct ?? null,
     Icon: mapped,
+    boolean: POPUP_BOOLEAN_TAG_KEYS.has(key),
     defaultName: mapped && names.length > 0 ? names[0] : 'none',
     options: [
-      ...names.map((name) => ({
+      ...names.map((name): IconOption => ({
         name,
-        Icon:
-          Hi2Icons[name] ||
-          HiIcons[name] ||
-          GiIcons[name] ||
-          PiIcons[name] ||
-          TbIcons[name] ||
-          LuIcons[name] ||
-          MdIcons[name],
+        Icon: ICON_SETS.map((set) => set[name]).find(Boolean) ?? null,
       })),
       { name: 'none', Icon: null },
       { name: 'other', Icon: null },
@@ -175,8 +227,8 @@ const iconColumn = {
   title: 'Icon',
   key: 'icon',
   width: 72,
-  align: 'center',
-  render: (_, row) => {
+  align: 'center' as const,
+  render: (_: unknown, row: { Icon: IconType | null }) => {
     const IconCmp = row.Icon;
     return IconCmp ? (
       <IconCmp style={{ fontSize: 22, verticalAlign: 'middle', color: '#555' }} />
@@ -186,7 +238,7 @@ const iconColumn = {
   },
 };
 
-const placeTypeColumns = [
+const placeTypeColumns: TableColumnsType<PlaceTypeRow> = [
   {
     title: 'Priority',
     dataIndex: 'priority',
@@ -198,19 +250,19 @@ const placeTypeColumns = [
     title: 'Component',
     dataIndex: 'iconName',
     width: 200,
-    render: (name) => <Typography.Text type="secondary">{name}</Typography.Text>,
+    render: (name: string) => <Typography.Text type="secondary">{name}</Typography.Text>,
   },
   iconColumn,
   {
     title: 'Type',
     dataIndex: 'type',
     width: 220,
-    render: (t) => <Typography.Text code>{t}</Typography.Text>,
+    render: (t: string) => <Typography.Text code>{t}</Typography.Text>,
   },
   {
     title: 'Description',
     dataIndex: 'description',
-    render: (text) => (
+    render: (text: string) => (
       <Typography.Paragraph style={{ marginBottom: 0 }}>{text}</Typography.Paragraph>
     ),
   },
@@ -218,13 +270,21 @@ const placeTypeColumns = [
 
 export default function IconReviewPage() {
   // Preview picks. Local to this page; nothing is saved or applied to the map.
-  const [picked, setPicked] = useState({});
-  const [otherText, setOtherText] = useState({});
+  const [picked, setPicked] = useState<Record<string, string>>({});
+  const [otherText, setOtherText] = useState<Record<string, string>>({});
+  const [hideNotInPopup, setHideNotInPopup] = useState(true);
+  const [hideWithoutIcon, setHideWithoutIcon] = useState(false);
 
-  const selectedFor = (row) => picked[row.key] ?? row.defaultName;
+  const visibleRows = TAG_ROWS.filter(
+    (row) => (!hideNotInPopup || row.inPopup) && (!hideWithoutIcon || row.Icon)
+  );
 
-  const selections = Object.fromEntries(
-    TAG_ROWS.map((row) => {
+  // Yes/no tags are shown as check/cross, so they have no icon choice.
+  const selectedFor = (row: TagRow): string =>
+    row.boolean ? 'boolean' : (picked[row.key] ?? row.defaultName);
+
+  const selections: Record<string, string> = Object.fromEntries(
+    visibleRows.map((row) => {
       const sel = selectedFor(row);
       return [row.key, sel === 'other' ? otherText[row.key] || 'other' : sel];
     })
@@ -238,18 +298,32 @@ export default function IconReviewPage() {
     );
   };
 
-  const tagColumns = [
+  const tagColumns: TableColumnsType<TagRow> = [
     iconColumn,
     {
       title: 'OSM key',
       dataIndex: 'key',
       width: 200,
-      render: (t) => <Typography.Text code>{t}</Typography.Text>,
+      render: (t: string) => <Typography.Text code>{t}</Typography.Text>,
     },
     {
       title: 'Label',
       dataIndex: 'label',
       width: 180,
+    },
+    {
+      title: 'In popup',
+      dataIndex: 'inPopup',
+      width: 100,
+      align: 'center',
+      render: (shown: boolean) => (shown ? 'Yes' : 'No'),
+    },
+    {
+      title: 'Boolean',
+      dataIndex: 'boolean',
+      width: 100,
+      align: 'center',
+      render: (isBoolean: boolean) => (isBoolean ? 'Yes' : 'No'),
     },
     {
       title: 'Occurrences',
@@ -258,7 +332,7 @@ export default function IconReviewPage() {
       align: 'right',
       sorter: (a, b) => (a.count ?? 0) - (b.count ?? 0),
       defaultSortOrder: 'descend',
-      render: (n) => (n == null ? '—' : n.toLocaleString('pt-BR')),
+      render: (n: number | null) => (n == null ? '—' : n.toLocaleString('pt-BR')),
     },
     {
       title: '% of features',
@@ -266,12 +340,15 @@ export default function IconReviewPage() {
       width: 110,
       align: 'right',
       sorter: (a, b) => (a.pct ?? 0) - (b.pct ?? 0),
-      render: (n) => (n == null ? '—' : `${n.toFixed(2)}%`),
+      render: (n: number | null) => (n == null ? '—' : `${n.toFixed(2)}%`),
     },
     {
       title: 'Options (click to preview)',
       key: 'options',
-      render: (_, row) => {
+      render: (_, row: TagRow) => {
+        if (row.boolean) {
+          return <Typography.Text type="secondary">Check / cross, no icon options</Typography.Text>;
+        }
         const selected = selectedFor(row);
         return (
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -316,7 +393,7 @@ export default function IconReviewPage() {
       title: 'Selected',
       key: 'selected',
       width: 220,
-      render: (_, row) => (
+      render: (_, row: TagRow) => (
         <Typography.Text code>
           {selectedFor(row) === 'other' ? otherText[row.key] || 'other' : selectedFor(row)}
         </Typography.Text>
@@ -324,9 +401,9 @@ export default function IconReviewPage() {
     },
   ];
 
-  const placeTypeRows = useMemo(
+  const placeTypeRows: PlaceTypeRow[] = useMemo(
     () =>
-      PLACE_TYPE_ICON_RULES.map(([type, Icon], i) => ({
+      PLACE_TYPE_ROWS.map(([type, Icon], i) => ({
         key: type,
         priority: i + 1,
         type,
@@ -340,17 +417,29 @@ export default function IconReviewPage() {
   const tagsTab = (
     <>
       <Typography.Paragraph>
-        Popup tags with how often each one shows up in the{' '}
+        Tags with how often each one shows up in the{' '}
         {tagUsage.totalFeatures.toLocaleString('pt-BR')} features of the Brazil extract (
-        {tagUsage.source}). The Icon column is the mapping in use right now. The first option in
-        each row is that icon, and clicking another one only previews it here.
+        {tagUsage.source}). Tags in fewer than {tagUsage.minFeatures} features are left out. The
+        Icon column is the mapping in use right now. The first option in each row is that icon, and
+        clicking another one only previews it here.
       </Typography.Paragraph>
+      <Space size="large" wrap style={{ marginBottom: 12 }}>
+        <Checkbox checked={hideNotInPopup} onChange={(e) => setHideNotInPopup(e.target.checked)}>
+          Hide tags not shown in popups
+        </Checkbox>
+        <Checkbox checked={hideWithoutIcon} onChange={(e) => setHideWithoutIcon(e.target.checked)}>
+          Hide tags without an icon
+        </Checkbox>
+        <Typography.Text type="secondary">
+          Showing {visibleRows.length} of {TAG_ROWS.length} tags
+        </Typography.Text>
+      </Space>
       <div style={{ maxWidth: TABLE_MAX_WIDTH }}>
         <Table
           size="small"
           pagination={false}
           columns={tagColumns}
-          dataSource={TAG_ROWS}
+          dataSource={visibleRows}
           scroll={{ x: true }}
         />
       </div>
