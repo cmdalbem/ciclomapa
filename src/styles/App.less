@@ -456,6 +456,12 @@ body.theme-dark .cm-favorite-heart {
   .ant-slide-down-leave.ant-slide-down-leave-active {
     animation-duration: 0.01ms !important;
   }
+
+  /* Broad catch-all for other antd motion, like the ant-fade mask on modals. */
+  [class*='-enter-active'],
+  [class*='-leave-active'] {
+    animation-duration: 0.01ms !important;
+  }
 }
 
 /* Respect user preference for reduced motion */
