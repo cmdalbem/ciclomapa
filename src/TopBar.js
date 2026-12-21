@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 
 import { Button, Dropdown, Segmented, Tooltip } from 'antd';
@@ -83,6 +83,20 @@ function TopBar(props) {
   const overflowIgnoreCloseRef = useRef(false);
 
   const openEditModal = useCallback(() => setEditModal(true), []);
+
+  // Popups dispatch this from their "Editar" button. It goes through the same first-time
+  // dialog as the menu item; after it's dismissed, the feature's OSM page opens directly.
+  useEffect(() => {
+    const onEditFromPopup = (e) => {
+      if (hasDismissedEditModal) {
+        window.open(e.detail, '_blank', 'noopener,noreferrer');
+        return;
+      }
+      openEditModal();
+    };
+    document.addEventListener('openEditMapFromPopup', onEditFromPopup);
+    return () => document.removeEventListener('openEditMapFromPopup', onEditFromPopup);
+  }, [hasDismissedEditModal, openEditModal]);
   const closeEditModal = useCallback(() => setEditModal(false), []);
   const onEditModalCheckboxChange = useCallback((e) => {
     setHasDismissedEditModal(e.target.checked);
@@ -435,8 +449,13 @@ function TopBar(props) {
                       overflowOpenedByHoverRef.current = true;
                     }}
                     onClickCapture={() => {
+                      // A click that opens the closed menu is not a hover-open, so the
+                      // next click should close it.
+                      if (!overflowOpen) {
+                        overflowOpenedByHoverRef.current = false;
+                        return;
+                      }
                       if (
-                        overflowOpen &&
                         overflowOpenedByHoverRef.current &&
                         !overflowHoverClickKeptOpenRef.current
                       ) {
