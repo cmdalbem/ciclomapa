@@ -1,5 +1,40 @@
 import mapboxgl from 'mapbox-gl';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { GiStreetLight } from 'react-icons/gi';
+import { MdOutlineTireRepair } from 'react-icons/md';
+import {
+  PiBicycle,
+  PiCurrencyDollar,
+  PiGear,
+  PiHammer,
+  PiPhone,
+  PiSpeedometer,
+  PiWarehouse,
+  PiWheelchair,
+} from 'react-icons/pi';
+import { TbRoad } from 'react-icons/tb';
+import {
+  HiOutlineArrowRight,
+  HiOutlineBars3BottomLeft,
+  HiOutlineCurrencyDollar,
+  HiOutlineCalendar,
+  HiOutlineChatBubbleLeft,
+  HiOutlineClock,
+  HiOutlineCreditCard,
+  HiOutlineDevicePhoneMobile,
+  HiOutlineEnvelope,
+  HiOutlineShieldCheck,
+  HiOutlineVideoCamera,
+  HiOutlineWrench,
+  HiOutlineWrenchScrewdriver,
+  HiOutlineHashtag,
+  HiOutlineKey,
+  HiOutlineLink,
+  HiOutlineMapPin,
+  HiOutlineSparkles,
+  HiOutlineSquares2X2,
+  HiOutlineUsers,
+} from 'react-icons/hi2';
 
 import './MapPopups.css';
 import './components/MapperBox.css';
@@ -65,7 +100,52 @@ function renderPlaceTypeIconHtml(types) {
 const FAV_HEART_OUTLINE_SVG = `<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" class="react-icon mb-0.5 mr-1" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z"/></svg>`;
 const FAV_HEART_FILLED_SVG = `<svg fill="currentColor" stroke="currentColor" stroke-width="0" viewBox="0 0 24 24" class="react-icon mb-0.5 mr-1" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M11.645 20.91l-.007-.003-.022-.012a15.247 15.247 0 01-.383-.218 25.18 25.18 0 01-4.244-3.17C4.688 15.36 2.25 12.174 2.25 8.25 2.25 5.322 4.714 3 7.688 3A5.5 5.5 0 0112 5.052 5.5 5.5 0 0116.313 3c2.973 0 5.437 2.322 5.437 5.25 0 3.925-2.438 7.111-4.739 9.256a25.175 25.175 0 01-4.244 3.17l-.022.012-.007.004-.002.001h-.002L12 21.12l-1.645-.211z" clip-rule="evenodd"/></svg>`;
 const DIRECTIONS_ICON_SVG = `<svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" class="react-icon mb-0.5 mr-1" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg>`;
-const COMMENT_ICON_SVG = `<svg fill="currentColor" viewBox="0 0 12 12" class="react-icon mb-0.5 mr-1" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" clip-rule="evenodd" d="M5.5 1.28953e-06C6.7728 1.28953e-06 8.02305 0.101033 9.24609 0.293947C10.2822 0.458667 11 1.43545 11 2.5332V5.92969C10.9998 7.02731 10.2821 8.00424 9.24609 8.16895C8.23004 8.32913 7.19514 8.42589 6.14453 8.4541C6.09235 8.4552 6.0421 8.47721 6.00488 8.5166L3.81348 10.877C3.75856 10.936 3.6884 10.9759 3.6123 10.9922C3.53618 11.0085 3.45745 10.9997 3.38574 10.9678C3.314 10.9358 3.25216 10.882 3.20898 10.8125C3.16593 10.7431 3.14273 10.6615 3.14258 10.5781V8.34668C2.67824 8.30092 2.21523 8.24099 1.75391 8.16797C0.717811 8.00437 0 7.02649 0 5.92871V2.53418C0 1.4364 0.717811 0.457542 1.75391 0.293947C2.99428 0.0978829 4.24634 -0.00041067 5.5 1.28953e-06ZM4.75 4H2.75V5L4.75 5.01465V7H5.75V5.01465L7.75 5V4H5.75V2H4.75V4Z"/></svg>`;
+/** Icons for the main tag keys. Keys without one keep an empty slot so the labels still line up. */
+export const TAG_KEY_ICONS = {
+  capacity: HiOutlineUsers,
+  description: HiOutlineBars3BottomLeft,
+  ref: HiOutlineHashtag,
+  lit: GiStreetLight,
+  maxspeed: PiSpeedometer,
+  oneway: HiOutlineArrowRight,
+  surface: TbRoad,
+  access: HiOutlineKey,
+  covered: PiWarehouse,
+  opening_hours: HiOutlineClock,
+  bicycle_parking: HiOutlineSquares2X2,
+  website: HiOutlineLink,
+  phone: PiPhone,
+  email: HiOutlineEnvelope,
+  note: HiOutlineChatBubbleLeft,
+  'note:pt': HiOutlineChatBubbleLeft,
+  wheelchair: PiWheelchair,
+  surveillance: HiOutlineVideoCamera,
+  supervised: HiOutlineShieldCheck,
+  start_date: HiOutlineCalendar,
+  'payment:cash': HiOutlineCurrencyDollar,
+  'payment:credit_cards': HiOutlineCreditCard,
+  'payment:debit_cards': HiOutlineCreditCard,
+  'payment:mobile_app': HiOutlineDevicePhoneMobile,
+  'service:bicycle:repair': HiOutlineWrench,
+  'service:bicycle:tools': HiOutlineWrenchScrewdriver,
+  'service:bicycle:pump': MdOutlineTireRepair,
+  'service:bicycle:second_hand': PiBicycle,
+  'service:bicycle:cleaning': HiOutlineSparkles,
+  'service:bicycle:parts': PiGear,
+  'service:bicycle:rental': PiBicycle,
+  'service:bicycle:diy': PiHammer,
+  'service:bicycle:retail': PiBicycle,
+  fee: PiCurrencyDollar,
+  'addr:street': HiOutlineMapPin,
+  'addr:housenumber': HiOutlineMapPin,
+  'oneway:bicycle': HiOutlineArrowRight,
+};
+
+/** Key/value tags: labels in the left column, values in the right. */
+// Cells stretch to the row height so the row lines line up. Text starts at the top of each cell.
+const TAG_GRID_CLASS = 'grid';
+const TAG_GRID_STYLE = 'grid-template-columns: fit-content(10rem) minmax(0, 1fr)';
+const COMMENT_ICON_SVG = `<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" class="react-icon mb-0.5 mr-1" height="1em" width="1em" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>`;
 const EDIT_ICON_SVG = `<svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 12 12" class="react-icon mb-0.5 mr-1" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M1 8.91695V11H3.08304L8.91638 5.16667L6.83333 3.08362L1 8.91695ZM10.8375 3.24552C11.0542 3.02888 11.0542 2.67893 10.8375 2.4623L9.5377 1.16248C9.32107 0.945841 8.97111 0.945841 8.75448 1.16248L7.73795 2.179L9.821 4.26205L10.8375 3.24552Z"/></svg>`;
 const STREET_VIEW_ICON_SVG = `<svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" class="react-icon mb-0.5 mr-1" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
 const MAPILLARY_ICON_SVG = `<svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" class="react-icon mb-0.5 mr-1" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>`;
@@ -380,7 +460,24 @@ class MapPopups {
   }
 
   renderPropertyCell({ key, content, displayName, isDebug, description }) {
-    const labelColor = isDebug ? 'text-red-500 font-mono' : 'opacity-50';
+    // Keys without an icon get no slot at all, so their labels sit flush left.
+    const KeyIcon = isDebug ? null : TAG_KEY_ICONS[key];
+    // Inline glyph on the label's first line, so it sits on the text baseline.
+    const iconHtml = KeyIcon
+      ? renderToStaticMarkup(
+          <KeyIcon
+            aria-hidden="true"
+            style={{
+              display: 'inline-block',
+              width: '1em',
+              height: '1em',
+              verticalAlign: '-0.125em',
+              marginRight: '0.25em',
+            }}
+          />
+        )
+      : '';
+    const labelColor = isDebug ? 'text-red-500 font-mono' : '';
     const safeName = escapeHtml(displayName);
 
     const labelHtml =
@@ -391,12 +488,12 @@ class MapPopups {
             </button>
             ${this.renderDebugTagTooltip(description)}
           </div>`
-        : `<div class="${labelColor}">${safeName}</div>`;
+        : `<div class="${labelColor}">${iconHtml}${safeName}</div>`;
 
     return `
-      <div data-popup-tag="${escapeHtml(key)}" data-popup-tag-kind="${isDebug ? 'debug' : 'main'}">
-        ${labelHtml}
-        <div class="overflow-ellipsis overflow-hidden${isDebug ? ' font-mono' : ''}">
+      <div data-popup-tag="${escapeHtml(key)}" data-popup-tag-kind="${isDebug ? 'debug' : 'main'}" class="contents">
+        <div class="shrink-0" style="${KeyIcon ? 'padding-left: 1.25em; text-indent: -1.25em;' : ''}">${labelHtml}</div>
+        <div class="min-w-0 text-right overflow-ellipsis overflow-hidden${isDebug ? ' font-mono' : ' font-medium'}">
           ${content}
         </div>
       </div>`;
@@ -404,6 +501,8 @@ class MapPopups {
 
   renderProperties(properties, { kind = 'poi' } = {}) {
     const mainCells = [];
+    // Keys without an icon go after the ones with one.
+    const mainCellsWithoutIcon = [];
     const debugPrimary = [];
     const debugOther = [];
     // Pedestrian/a11y tags that show up on shared paths but don't belong in the
@@ -457,7 +556,7 @@ class MapPopups {
         });
 
         if (!isDebug) {
-          mainCells.push(cell);
+          (TAG_KEY_ICONS[key] ? mainCells : mainCellsWithoutIcon).push(cell);
           return;
         }
 
@@ -475,7 +574,7 @@ class MapPopups {
     const mapperTagsHtml = this.renderMapperTagsHtml(primaryCells, debugOther);
     const mainHtml =
       mainCells.length > 0
-        ? `<div class="mt-4 md:text-sm text-xs"><div class="grid grid-cols-2 gap-3">${mainCells.join('')}</div></div>`
+        ? `<div class="mt-4 md:text-sm text-xs"><div class="${TAG_GRID_CLASS}" style="${TAG_GRID_STYLE}">${[...mainCells, ...mainCellsWithoutIcon].join('')}</div></div>`
         : '';
 
     return { mainHtml, mapperTagsHtml };
@@ -487,12 +586,12 @@ class MapPopups {
 
     const visibleCells = primaryCells.length > 0 ? primaryCells : debugOther;
     const collapsedCells = primaryCells.length > 0 ? debugOther : [];
-    const primaryGrid = `<div class="grid grid-cols-2 gap-3">${visibleCells.join('')}</div>`;
+    const primaryGrid = `<div class="${TAG_GRID_CLASS}" style="${TAG_GRID_STYLE}">${visibleCells.join('')}</div>`;
     const moreBlock =
       collapsedCells.length > 0
         ? `<details class="popup-debug-tags__more">
             <summary class="popup-debug-tags__more-summary">Ver mais (${collapsedCells.length})</summary>
-            <div class="grid grid-cols-2 gap-3 popup-debug-tags__more-grid">${collapsedCells.join('')}</div>
+            <div class="${TAG_GRID_CLASS} popup-debug-tags__more-grid" style="${TAG_GRID_STYLE}">${collapsedCells.join('')}</div>
           </details>`
         : '';
 
@@ -621,9 +720,9 @@ class MapPopups {
   }
 
   /** Footer for map feature popups (POI, cycleway, …). Favorite control lives only in {@link getSearchResultFooter}. */
-  getFooter(osmUrl, color = 'black', coordinates = null) {
+  getFooter(osmUrl, coordinates = null) {
     return `
-            <div class="popup-footer-outer -mb-6 md:mt-8 mt-5 pt-4 pb-4 rounded-bl-lg rounded-br-lg" >
+            <div class="popup-footer-outer -mb-6 md:mt-5 mt-4 pt-2 pb-4 rounded-bl-lg rounded-br-lg" >
                 <div class="popup-footer-actions flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 px-4">
                 ${
                   (coordinates &&
@@ -638,19 +737,21 @@ class MapPopups {
                   ''
                 }
 
-                <a class="flex-shrink-0 border border-opacity-25 border-${color} px-3 py-1.5 text-sm rounded-full whitespace-nowrap"
-                    target="_blank" rel="noopener"
-                    href="${osmUrl}"
+                <button type="button" class="flex-shrink-0 border bg-transparent text-inherit px-3 py-1.5 text-sm rounded-full whitespace-nowrap"
+                    style="border-color: color-mix(in srgb, var(--popup-text-color) 35%, transparent)"
+                    data-osm-url="${escapeHtml(osmUrl)}"
+                    onclick="document.dispatchEvent(new CustomEvent('openEditMapFromPopup', { detail: this.dataset.osmUrl }))"
                 >
                     ${EDIT_ICON_SVG}
                     Editar
-                </a>
+                </button>
 
                 ${
                   ENABLE_COMMENTS
                     ? `
                 <a  href="#"
-                    class="flex-shrink-0 border border-opacity-25 border-${color} px-3 py-1.5 text-sm rounded-full whitespace-nowrap"
+                    class="flex-shrink-0 border px-3 py-1.5 text-sm rounded-full whitespace-nowrap"
+                    style="border-color: color-mix(in srgb, var(--popup-text-color) 35%, transparent)"
                     onClick="document.dispatchEvent(new Event('newComment'));"
                 >
                     ${COMMENT_ICON_SVG}
@@ -762,7 +863,7 @@ class MapPopups {
               kind: 'poi',
             })}
 
-            ${this.getFooter(osmUrl, 'white', [coords.lng, coords.lat])}
+            ${this.getFooter(osmUrl, [coords.lng, coords.lat])}
         `;
 
     this.poiPopup.setLngLat(coords).setHTML(html).addTo(this.map);
@@ -892,7 +993,7 @@ class MapPopups {
                   kind: 'way',
                 })}
 
-                ${this.getFooter(osmUrl, 'black', [coords.lng, coords.lat])}
+                ${this.getFooter(osmUrl, [coords.lng, coords.lat])}
             </div>
         `;
 
