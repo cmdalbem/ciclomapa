@@ -8,8 +8,12 @@
   margin-right: 4px;
 }
 /* Ant Design inserts an absolutely positioned wave holder on click, so the icon
-   stops being :only-child and the margin above nudges it sideways. */
+   stops being :only-child and the margin above nudges it sideways.
+   Also drop the inline baseline box so the glyph sits in the middle of the circle. */
 .ant-btn-circle .react-icon {
+  display: block;
+  width: 1em;
+  height: 1em;
   margin-right: 0;
 }
 
@@ -56,10 +60,13 @@
 }
 
 /* Desktop topbar map actions: shared size (solid fills read heavier than the glass
-   search field, so a hair smaller for optical balance). Colors stay per-button. */
-.topbar-map-action.ant-btn {
+   search field, so a hair smaller for optical balance). Colors stay per-button.
+   The #topbar prefix is needed: antd's circle rule sets min-width with three classes,
+   so a two-class rule lost on width and the button came out 32px wide and 30px tall. */
+#topbar .topbar-map-action.ant-btn {
   --topbar-map-action-size: calc(var(--ant-control-height, 32px) - 2px);
 
+  box-sizing: border-box;
   width: var(--topbar-map-action-size);
   height: var(--topbar-map-action-size);
   min-width: var(--topbar-map-action-size);
@@ -69,6 +76,10 @@
   align-items: center;
   justify-content: center;
   font-size: 1.05em;
+}
+
+#topbar .topbar-map-action .react-icon {
+  margin: 0;
 }
 
 /* Route: solid primary */
