@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import PropTypes from 'prop-types';
 
 import { Button, Dropdown, Segmented, Tooltip } from 'antd';
@@ -70,6 +70,11 @@ function TopBar(props) {
 
   const [editModal, setEditModal] = useState(false);
   const [hasDismissedEditModal, setHasDismissedEditModal] = useState(false);
+  const [overflowOpen, setOverflowOpen] = useState(false);
+  // Hover opens the menu, then the following click would toggle it shut.
+  const overflowOpenedByHoverRef = useRef(false);
+  const overflowHoverClickKeptOpenRef = useRef(false);
+  const overflowIgnoreCloseRef = useRef(false);
 
   const openEditModal = useCallback(() => setEditModal(true), []);
   const closeEditModal = useCallback(() => setEditModal(false), []);
@@ -353,6 +358,7 @@ function TopBar(props) {
                   <Dropdown
                     menu={{ ...collaborateMenu, className: 'topbar-collaborate-menu' }}
                     classNames={{ root: 'topbar-menu-dropdown' }}
+                    mouseEnterDelay={0.05}
                   >
                     <Button className="glass-bg">
                       <span> Colaborar </span>
@@ -375,8 +381,23 @@ function TopBar(props) {
                     classNames: { root: 'topbar-menu-dropdown' },
                   }}
                   trigger={['hover', 'click']}
+                  mouseEnterDelay={0.05}
+                  open={overflowOpen}
+                  onOpenChange={(nextOpen, info) => {
+                    if (nextOpen) {
+                      setOverflowOpen(true);
+                      return;
+                    }
+                    if (info?.source !== 'menu' && overflowIgnoreCloseRef.current) {
+                      overflowIgnoreCloseRef.current = false;
+                      overflowHoverClickKeptOpenRef.current = true;
+                      return;
+                    }
+                    overflowOpenedByHoverRef.current = false;
+                    overflowHoverClickKeptOpenRef.current = false;
+                    setOverflowOpen(false);
+                  }}
                   placement="bottomRight"
-                  transitionName=""
                   classNames={{ root: 'topbar-menu-dropdown topbar-nav-overflow-dropdown' }}
                 >
                   <Button
@@ -384,9 +405,20 @@ function TopBar(props) {
                     shape="circle"
                     size={IS_MOBILE ? 'large' : 'middle'}
                     aria-label="Mais opções"
-                  >
-                    <IconMore aria-hidden />
-                  </Button>
+                    icon={<IconMore aria-hidden />}
+                    onMouseEnter={() => {
+                      overflowOpenedByHoverRef.current = true;
+                    }}
+                    onClickCapture={() => {
+                      if (
+                        overflowOpen &&
+                        overflowOpenedByHoverRef.current &&
+                        !overflowHoverClickKeptOpenRef.current
+                      ) {
+                        overflowIgnoreCloseRef.current = true;
+                      }
+                    }}
+                  />
                 </Dropdown>
               </div>
             ) : (
