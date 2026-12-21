@@ -411,6 +411,64 @@ body.theme-dark .cm-favorite-heart {
   background-color: #ea580c !important;
 }
 
+/* Antd overlay motion (Popover, Modal, Dropdown, Tooltip). Antd's zoom starts at scale 0.8
+   (0.2 on modals), which reads heavy, so this is a quick, subtle scale and fade with the
+   close a bit slower than the open. Antd has no tokens for scale or separate in/out timing,
+   and its dropdown placement rules are more specific than these, hence !important. */
+@keyframes cm-overlay-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes cm-overlay-out {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+
+.ant-zoom-enter.ant-zoom-enter-active,
+.ant-zoom-appear.ant-zoom-appear-active,
+.ant-zoom-big-enter.ant-zoom-big-enter-active,
+.ant-zoom-big-appear.ant-zoom-big-appear-active,
+.ant-zoom-big-fast-enter.ant-zoom-big-fast-enter-active,
+.ant-zoom-big-fast-appear.ant-zoom-big-fast-appear-active,
+.ant-slide-up-enter.ant-slide-up-enter-active,
+.ant-slide-up-appear.ant-slide-up-appear-active,
+.ant-slide-down-enter.ant-slide-down-enter-active,
+.ant-slide-down-appear.ant-slide-down-appear-active {
+  animation-name: cm-overlay-in !important;
+  animation-duration: 100ms !important;
+  animation-timing-function: cubic-bezier(0, 0, 0.2, 1) !important;
+}
+
+.ant-zoom-leave.ant-zoom-leave-active,
+.ant-zoom-big-leave.ant-zoom-big-leave-active,
+.ant-zoom-big-fast-leave.ant-zoom-big-fast-leave-active,
+.ant-slide-up-leave.ant-slide-up-leave-active,
+.ant-slide-down-leave.ant-slide-down-leave-active {
+  animation-name: cm-overlay-out !important;
+  animation-duration: 200ms !important;
+  animation-timing-function: cubic-bezier(0.4, 0, 1, 1) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [class*='-enter-active'],
+  [class*='-leave-active'] {
+    animation-duration: 0.01ms !important;
+  }
+}
+
 /* Respect user preference for reduced motion */
 @media (prefers-reduced-motion: reduce) {
   #gradient-backdrop {
