@@ -151,7 +151,8 @@
   color: #111827 !important;
 }
 
-.theme-light .text-gray-100 {
+.theme-light .text-gray-100,
+.theme-light .hover\:text-gray-100:hover {
   color: #1f2937 !important;
 }
 
