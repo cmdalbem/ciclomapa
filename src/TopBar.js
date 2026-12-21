@@ -77,6 +77,8 @@ function TopBar(props) {
   const overflowIgnoreCloseRef = useRef(false);
 
   const openEditModal = useCallback(() => setEditModal(true), []);
+  // Feature link from a popup, so the dialog's action opens that feature. Null from the menu.
+  const [popupEditUrl, setPopupEditUrl] = useState(null);
 
   // Popups dispatch this from their "Editar" button. It goes through the same first-time
   // dialog as the menu item; after it's dismissed, the feature's OSM page opens directly.
@@ -86,6 +88,7 @@ function TopBar(props) {
         window.open(e.detail, '_blank', 'noopener,noreferrer');
         return;
       }
+      setPopupEditUrl(e.detail);
       openEditModal();
     };
     document.addEventListener('openEditMapFromPopup', onEditFromPopup);
@@ -122,6 +125,7 @@ function TopBar(props) {
           const editZoom = vp ? vp.zoom : currentZoom;
           window.open(getOsmUrl(editLat, editLng, editZoom), '_blank', 'noopener,noreferrer');
         } else {
+          setPopupEditUrl(null);
           openEditModal();
         }
       }
@@ -421,7 +425,8 @@ function TopBar(props) {
                     aria-label="Mais opções"
                     icon={<IconMore aria-hidden />}
                     onMouseEnter={() => {
-                      overflowOpenedByHoverRef.current = true;
+                      // Only a pointer that opens the closed menu counts as a hover-open.
+                      if (!overflowOpen) overflowOpenedByHoverRef.current = true;
                     }}
                     onClickCapture={() => {
                       // A click that opens the closed menu is not a hover-open, so the
@@ -454,6 +459,7 @@ function TopBar(props) {
         lat={currentLat}
         lng={currentLng}
         z={currentZoom}
+        osmUrl={popupEditUrl}
         onClose={closeEditModal}
         onCheckboxChange={onEditModalCheckboxChange}
       />
