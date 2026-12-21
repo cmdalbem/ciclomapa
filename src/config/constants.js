@@ -69,6 +69,12 @@ export {
 } from './design-tokens.js';
 
 /*
+ * Project links
+ */
+
+export const TELEGRAM_COMMUNITY_URL = 'https://t.me/+HS3ZDXjlI8FDSagW';
+
+/*
  * Environment
  */
 

@@ -108,6 +108,18 @@ afterEach(() => {
 });
 
 describe('App city / slug helpers', () => {
+  it('uses city About only for the first-visit welcome, then the generic modal', () => {
+    localStorage.removeItem('ciclomapa_welcomeSeen:v3');
+    const app = mountApp('/sao-paulo').current;
+    expect(app.state.aboutModal).toBe(true);
+    expect(app.state.aboutModalCityContext).toBe(true);
+
+    act(() => app.closeAboutModal());
+    act(() => app.openAboutModal());
+    expect(app.state.aboutModal).toBe(true);
+    expect(app.state.aboutModalCityContext).toBe(false);
+  });
+
   it('slugifies labels and only treats catalog cities as canonical', () => {
     const app = mountApp().current;
     expect(app.slugifyCityLabel('São Paulo')).toBe('sao-paulo');
@@ -176,7 +188,9 @@ describe('App GeoJSON gate and area sync', () => {
     app._isDirectionsPanelOpen = true;
     expect(app.needsCityGeoJsonContext()).toBe(true);
     app._isDirectionsPanelOpen = false;
-    act(() => app.setState({ aboutModal: true }));
+    act(() => app.setState({ aboutModal: true, aboutModalCityContext: false }));
+    expect(app.needsCityGeoJsonContext()).toBe(false);
+    act(() => app.setState({ aboutModal: true, aboutModalCityContext: true }));
     expect(app.needsCityGeoJsonContext()).toBe(true);
     expect(app.shouldShowCityBoundary()).toBe(false);
   });
@@ -738,6 +752,7 @@ describe('App UI handlers', () => {
 
     act(() => app.openAboutModal());
     expect(app.state.aboutModal).toBe(true);
+    expect(app.state.aboutModalCityContext).toBe(false);
     act(() => app.closeAboutModal());
     expect(app.state.aboutModal).toBe(false);
 

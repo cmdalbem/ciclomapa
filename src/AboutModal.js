@@ -2,8 +2,9 @@ import React, { useRef, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import PropTypes from 'prop-types';
 import { Button, Tooltip } from 'antd';
-import { HiBookOpen, HiEnvelope, HiOutlineXMark } from 'react-icons/hi2';
+import { HiMiniBookOpen, HiEnvelope, HiOutlineXMark } from 'react-icons/hi2';
 import { FaGithub } from 'react-icons/fa';
+import { FaTelegramPlane } from 'react-icons/fa';
 
 import itdp from './img/itdp.png';
 import itdpLight from './img/itdp-light.png';
@@ -12,12 +13,15 @@ import ucbLight from './img/ucb-light.png';
 import premiobicicletabrasil from './img/premiobicicletabrasil.png';
 import premiobicicletabrasilLight from './img/premiobicicletabrasil-light.png';
 
-import { ABOUT_MODAL_ALWAYS_AUTO_OPEN_IN_NON_PROD, IS_PROD } from './config/constants.js';
+import {
+  ABOUT_MODAL_ALWAYS_AUTO_OPEN_IN_NON_PROD,
+  IS_PROD,
+  TELEGRAM_COMMUNITY_URL,
+} from './config/constants.js';
 import { getPredefinedCityStaticLocation } from './config/citySlugCatalog.js';
 import { getAboutModalMetrics } from './aboutModalMetrics.js';
 import Logo from './components/Logo';
 import InfrastructureBadge from './components/InfrastructureBadge';
-import { CityInfraMiniRing, CityInfraMiniRingPlaceholder } from './components/CityInfraMiniRing';
 import { handleModalKeyDown, setupModalFocus, restoreModalFocus } from './modalFocusTrap';
 import { appendKmUnit } from './utils/routeUtils.js';
 
@@ -156,16 +160,6 @@ function AboutModal({
     return getAboutModalMetrics(lengths, layers);
   }, [cityContext, lengths, layers]);
 
-  const ringLayers = useMemo(() => {
-    if (!Array.isArray(layers)) return [];
-    if (!isDarkMode) return layers;
-    return layers.map((layer) => {
-      const dark = layer.style?.lineColorDark;
-      if (!dark) return layer;
-      return { ...layer, style: { ...layer.style, lineColor: dark } };
-    });
-  }, [layers, isDarkMode]);
-
   const showQuickMetricsSkeleton = mapDataLoading || !mapHasGeoJson;
 
   useEffect(() => {
@@ -237,7 +231,7 @@ function AboutModal({
           aria-modal="true"
           aria-labelledby="about-modal-title"
           className={[
-            'glass-bg w-full max-w-lg box-border text-white transition-opacity duration-300 ease-out',
+            'glass-bg w-full max-w-xl box-border text-white transition-opacity duration-300 ease-out',
             'rounded-2xl',
             'px-4 sm:px-6 pt-4 sm:pt-6',
             'overscroll-contain',
@@ -251,18 +245,14 @@ function AboutModal({
           }}
         >
           <header className="flex items-start justify-between gap-4 mb-5 sm:mb-2">
-            <div className="-ml-0.5">
-              <Logo
-                className={
-                  cityContext
-                    ? `text-xs b-and-w opacity-30`
-                    : 'text-4xl sm:text-5xl tracking-tight mt-4 sm:mb-6 mb-0'
-                }
-              />
-            </div>
+            {!cityContext ? (
+              <div className="-ml-0.5">
+                <Logo className="text-4xl sm:text-5xl tracking-tight mt-4 sm:mb-6 mb-0" />
+              </div>
+            ) : null}
             <Button
               type="text"
-              className="!p-2 flex items-center justify-center !min-w-0 -mt-2 -mr-2"
+              className="!p-2 flex items-center justify-center !min-w-0 -mt-2 -mr-2 ml-auto"
               onClick={handleClose}
               aria-label="Fechar"
               icon={<HiOutlineXMark className="text-lg opacity-70" aria-hidden />}
@@ -276,31 +266,12 @@ function AboutModal({
                   id="about-modal-title"
                   data-testid="about-modal-title"
                   data-about-city-slug={cityCanonicalSlug}
-                  className="text-4xl sm:text-5xl tracking-tight leading-none mb-5 font-heading-display mt-7"
+                  className="text-4xl sm:text-5xl tracking-tight leading-none mb-5 font-heading-display"
                 >
                   {cityContext.primary}
                 </h2>
                 {metrics && (
                   <div className="mb-8 flex items-center gap-2">
-                    {showQuickMetricsSkeleton ? (
-                      <span
-                        className="inline-block h-6 w-6 flex-shrink-0 rounded-full animate-pulse-2x bg-white bg-opacity-20"
-                        data-testid="about-quick-ring-skeleton"
-                        aria-hidden
-                      />
-                    ) : metrics.cicloviaCiclofaixaKm > 0 ? (
-                      <CityInfraMiniRing
-                        lengthsKmByLayer={lengths || {}}
-                        infraLayers={ringLayers}
-                        className="flex-shrink-0"
-                        testId="about-quick-ring"
-                      />
-                    ) : (
-                      <CityInfraMiniRingPlaceholder
-                        className="flex-shrink-0"
-                        testId="about-quick-ring"
-                      />
-                    )}
                     <ul
                       className="flex min-w-0 flex-1 flex-wrap gap-1.5 list-none p-0 m-0"
                       aria-label="Indicadores rápidos desta cidade"
@@ -539,7 +510,26 @@ function AboutModal({
 
           <footer className={`pt-5 border-t border-white border-opacity-10 -mb-2`}>
             <div className="flex flex-wrap items-center gap-4 w-full">
-              <div className="flex flex-wrap items-center gap-6 min-w-0">
+              <span className="text-xs opacity-50">Apoio:</span>
+              <div className="flex flex-wrap items-center gap-4 min-w-0">
+                <Tooltip
+                  title="Prêmio Bicicleta Brasil"
+                  placement="top"
+                  zIndex={ABOUT_MODAL_FOOTER_TOOLTIP_Z_INDEX}
+                >
+                  <a
+                    href="https://www.gov.br/cidades/pt-br/acesso-a-informacao/acoes-e-programas/mobilidade-urbana/programa-bicicleta-brasil/premio-bicicleta-brasil/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={footerPartnerLinkClass}
+                  >
+                    <img
+                      src={isDarkMode ? premiobicicletabrasil : premiobicicletabrasilLight}
+                      alt="Prêmio Bicicleta Brasil"
+                      className="h-full w-auto max-h-8 object-contain"
+                    />
+                  </a>
+                </Tooltip>
                 <Tooltip
                   title="União de Ciclistas do Brasil"
                   placement="top"
@@ -576,40 +566,33 @@ function AboutModal({
                     />
                   </a>
                 </Tooltip>
-                <Tooltip
-                  title="Prêmio Bicicleta Brasil"
-                  placement="top"
-                  zIndex={ABOUT_MODAL_FOOTER_TOOLTIP_Z_INDEX}
-                >
-                  <a
-                    href="https://www.gov.br/cidades/pt-br/acesso-a-informacao/acoes-e-programas/mobilidade-urbana/programa-bicicleta-brasil/premio-bicicleta-brasil/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={footerPartnerLinkClass}
-                  >
-                    <img
-                      src={isDarkMode ? premiobicicletabrasil : premiobicicletabrasilLight}
-                      alt="Prêmio Bicicleta Brasil"
-                      className="h-full w-auto max-h-8 object-contain"
-                    />
-                  </a>
-                </Tooltip>
               </div>
               <nav
                 className="flex items-center gap-2 ml-auto shrink-0 hidden sm:flex"
                 aria-label="Links do projeto"
               >
+                <Tooltip title="Email" placement="top" zIndex={ABOUT_MODAL_FOOTER_TOOLTIP_Z_INDEX}>
+                  <a
+                    href="mailto:contato@ciclomapa.org.br"
+                    aria-label="Email"
+                    className={footerIconLinkClass}
+                  >
+                    <HiEnvelope className="text-xl" aria-hidden />
+                  </a>
+                </Tooltip>
                 <Tooltip
-                  title="Contato"
+                  title="Comunidade no Telegram"
                   placement="top"
                   zIndex={ABOUT_MODAL_FOOTER_TOOLTIP_Z_INDEX}
                 >
                   <a
-                    href="mailto:contato@ciclomapa.org.br"
-                    aria-label="Contato"
+                    href={TELEGRAM_COMMUNITY_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Comunidade no Telegram"
                     className={footerIconLinkClass}
                   >
-                    <HiEnvelope className="text-xl" aria-hidden />
+                    <FaTelegramPlane className="text-xl" aria-hidden />
                   </a>
                 </Tooltip>
                 <Tooltip
@@ -639,12 +622,12 @@ function AboutModal({
                     aria-label="Tutoriais"
                     className={footerIconLinkClass}
                   >
-                    <HiBookOpen className="text-xl" aria-hidden />
+                    <HiMiniBookOpen className="text-xl" aria-hidden />
                   </a>
                 </Tooltip>
               </nav>
             </div>
-            <div className="mt-4 flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <div className="flex mt-3 w-full flex-wrap justify-between items-start gap-y-1">
               <span className="text-xs opacity-50">
                 Design e desenvolvimento:{' '}
                 <a

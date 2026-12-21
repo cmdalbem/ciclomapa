@@ -64,6 +64,10 @@ it('renders when visible and exposes primary actions', () => {
   expect(screen.getByRole('dialog')).toBeInTheDocument();
   expect(screen.getByTestId('about-modal-title')).toBeInTheDocument();
   expect(screen.getByTestId('about-modal-dismiss')).toBeInTheDocument();
+  const telegramLink = screen.getByRole('link', { name: 'Comunidade no Telegram' });
+  expect(telegramLink).toHaveAttribute('href', 'https://t.me/+HS3ZDXjlI8FDSagW');
+  expect(telegramLink).toHaveAttribute('target', '_blank');
+  expect(telegramLink).toHaveAttribute('rel', 'noopener noreferrer');
   // Secondary action varies based on context; just ensure at least one is available.
   expect(
     screen.queryByTestId('about-modal-open-legend') ||
@@ -225,7 +229,7 @@ it('shows city contextual block when cityCanonicalSlug is a known catalog slug',
     'sao-paulo'
   );
   expect(screen.getByTestId('about-modal-quick-stats')).toBeInTheDocument();
-  expect(screen.getByTestId('about-quick-ring')).toBeInTheDocument();
+  expect(screen.queryByText('CICLOMAPA')).not.toBeInTheDocument();
   expect(screen.getByTestId('about-quick-ciclovia')).toHaveAttribute('data-metric-km', '8');
   expect(screen.getByTestId('about-quick-ciclofaixa')).toHaveAttribute('data-metric-km', '2');
   expect(screen.getByTestId('about-quick-poi')).toHaveAttribute('data-poi-count', '3');

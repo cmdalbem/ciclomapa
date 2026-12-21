@@ -342,6 +342,8 @@ export class App extends Component {
       hideUI: shouldAutoOpenWelcomeModal || isPrivacyPolicyRoute,
       hideUIFromUrl: urlFlagEnabled(urlParams.hideui),
       aboutModal: shouldAutoOpenWelcomeModal && !isPrivacyPolicyRoute,
+      // City/SEO About is only for the first-visit welcome. Later opens use the generic copy.
+      aboutModalCityContext: shouldAutoOpenWelcomeModal && !isPrivacyPolicyRoute,
       privacyPolicyModal: isPrivacyPolicyRoute,
       mapBootReady: !deferMapBootForWelcome,
       cleanMode: urlFlagEnabled(urlParams.clean),
@@ -442,9 +444,12 @@ export class App extends Component {
     this.setState({ rankingKey: key || null });
   }
 
-  openAboutModal() {
-    this.setState({ aboutModal: true, hideUI: true }, () => {
-      this.ensureCityDataLoaded();
+  openAboutModal(options) {
+    const aboutModalCityContext = options?.cityContext === true;
+    this.setState({ aboutModal: true, hideUI: true, aboutModalCityContext }, () => {
+      if (this.needsCityGeoJsonContext()) {
+        this.ensureCityDataLoaded();
+      }
     });
   }
 
@@ -2020,7 +2025,7 @@ export class App extends Component {
         maybeAutoOpenWelcomeAboutModal({
           fromMount: false,
           embedMode: this.state.embedMode,
-          openAboutModal: () => this.openAboutModal(),
+          openAboutModal: () => this.openAboutModal({ cityContext: true }),
         });
       }
 
@@ -2173,7 +2178,7 @@ export class App extends Component {
       maybeAutoOpenWelcomeAboutModal({
         fromMount: true,
         embedMode: this.state.embedMode,
-        openAboutModal: () => this.openAboutModal(),
+        openAboutModal: () => this.openAboutModal({ cityContext: true }),
       });
     }
 
@@ -2322,15 +2327,17 @@ export class App extends Component {
   }
 
   // Shared gate for anything that needs per-city GeoJSON: Analytics sidebar,
-  // About modal stats, and the routing panel. Idle map browsing stays on
+  // first-visit city About stats, and the routing panel. Idle map browsing stays on
   // PMTiles only; city/area itself is only changed via the picker / URL.
   needsCityGeoJsonContext() {
     // isSidebarOpen is persisted, but the Analytics sidebar isn't rendered on mobile.
-    return this.shouldShowCityBoundary() || this.state.aboutModal;
+    return (
+      this.shouldShowCityBoundary() || (this.state.aboutModal && this.state.aboutModalCityContext)
+    );
   }
 
   // The boundary mask is a map overlay for the sidebar and the route panel.
-  // The About modal needs the same city file for its stats, but it should not
+  // The city About welcome needs the same city file for its stats, but it should not
   // dim the map.
   shouldShowCityBoundary() {
     return (!IS_MOBILE && this.state.isSidebarOpen) || this._isDirectionsPanelOpen;
@@ -2492,7 +2499,11 @@ export class App extends Component {
             handlers={handlers}
             directionsPanelRef={this.directionsPanel}
             seoPageTitle={this.getSrOnlyDocumentTitle()}
-            cityCanonicalSlug={this.getCanonicalRouteCitySlug() ?? undefined}
+            cityCanonicalSlug={
+              this.state.aboutModalCityContext
+                ? (this.getCanonicalRouteCitySlug() ?? undefined)
+                : undefined
+            }
           />
         </DirectionsProvider>
       </AntdAppShell>

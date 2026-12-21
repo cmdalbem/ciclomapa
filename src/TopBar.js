@@ -18,7 +18,7 @@ import {
   HiOutlineExternalLink as IconExternal,
 } from 'react-icons/hi';
 import { HiOutlineUsers as IconCollaborate } from 'react-icons/hi2';
-import { RiDonutChartLine as IconMetrics, RiTelegramLine as IconTelegram } from 'react-icons/ri';
+import { RiDonutChartLine as IconMetrics } from 'react-icons/ri';
 import { IconContext } from 'react-icons';
 import { LuBike } from 'react-icons/lu';
 import { MdOutlineMyLocation } from 'react-icons/md';
@@ -28,14 +28,18 @@ import { Link, useNavigate } from 'react-router-dom';
 import { getOsmUrl } from './utils/utils.js';
 import { PRIVACY_POLICY_PATH, searchWithCityPicker } from './config/routes.js';
 
-import { TOPBAR_HEIGHT, IS_MOBILE, ENABLE_COMMENTS, IS_PROD } from './config/constants.js';
+import {
+  TOPBAR_HEIGHT,
+  IS_MOBILE,
+  ENABLE_COMMENTS,
+  IS_PROD,
+  TELEGRAM_COMMUNITY_URL,
+} from './config/constants.js';
 
 import EditModal from './EditModal.js';
 import Logo from './components/Logo';
 
 import './TopBar.css';
-
-const TELEGRAM_COMMUNITY_URL = 'https://t.me/+HS3ZDXjlI8FDSagW';
 
 function TopBar(props) {
   const {
@@ -171,7 +175,6 @@ function TopBar(props) {
           >
             <Segmented
               block
-              size="small"
               aria-label="Tema"
               value={themePreference}
               onChange={setThemePreference}
@@ -232,21 +235,6 @@ function TopBar(props) {
         icon: <IconMap />,
         label: 'Legenda do mapa',
       },
-      {
-        key: 'telegram',
-        icon: <IconTelegram />,
-        label: (
-          <a
-            href={TELEGRAM_COMMUNITY_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-between gap-4 w-full text-inherit"
-          >
-            <span>Comunidade no Telegram</span>
-            <IconExternal aria-hidden />
-          </a>
-        ),
-      },
       { type: 'divider' },
       {
         key: 'privacy',
@@ -254,6 +242,20 @@ function TopBar(props) {
           <Link to={PRIVACY_POLICY_PATH} className="text-inherit">
             Aviso de Privacidade
           </Link>
+        ),
+      },
+      {
+        key: 'telegram',
+        label: (
+          <a
+            href={TELEGRAM_COMMUNITY_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-between gap-1 w-full text-inherit"
+          >
+            <span>Comunidade no Telegram</span>
+            <IconExternal aria-hidden className="opacity-60" />
+          </a>
         ),
       },
     ],

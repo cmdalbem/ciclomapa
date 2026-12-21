@@ -192,11 +192,19 @@ describe('TopBar (desktop)', () => {
     expect(overflowLabels[2]).toContain('Colaborar');
     expect(overflowLabels[3]).toContain('Sobre');
     expect(overflowLabels[4]).toContain('Legenda do mapa');
-    expect(overflowLabels[5]).toContain('Comunidade no Telegram');
-    expect(overflowLabels[6]).toContain('Aviso de Privacidade');
+    expect(overflowLabels[5]).toContain('Aviso de Privacidade');
+    expect(overflowLabels[6]).toContain('Comunidade no Telegram');
     expect(
       screen.getByRole('menuitem', { name: 'Aviso de Privacidade' }).querySelector('.react-icon')
     ).toBeNull();
+    expect(
+      screen
+        .getByRole('menuitem', { name: /Comunidade no Telegram/ })
+        .querySelector('.ant-dropdown-menu-item-icon')
+    ).toBeNull();
+    expect(
+      screen.getByRole('link', { name: /Comunidade no Telegram/ }).querySelector('.react-icon')
+    ).not.toBeNull();
     expect(screen.getByRole('radiogroup', { name: 'Tema' })).toBeInTheDocument();
     fireEvent.mouseLeave(more);
 
