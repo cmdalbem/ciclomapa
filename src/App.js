@@ -628,6 +628,18 @@ export class App extends Component {
       console.debug('PMTiles metadata has no CicloMapa layer list, using fallback.', e.message);
     }
 
+    // Publish the layer state before the HEAD request, so a slow request can't hold it up.
+    if (this.pmtilesAvailableLayerNames) {
+      this.setState((prev) => ({
+        layers: prev.layers.map((l) => {
+          if (l.onlyDebug) return { ...l, isAvailable: true };
+          if (!l.filters) return l;
+          const isAvailable = this.pmtilesAvailableLayerNames.has(l.name);
+          return { ...l, isAvailable, isActive: isAvailable && l.isActive };
+        }),
+      }));
+    }
+
     try {
       const response = await fetch(url, { method: 'HEAD' });
       const lastModified = response.headers.get('Last-Modified');
@@ -637,17 +649,6 @@ export class App extends Component {
     } catch (e) {
       console.debug('Could not read PMTiles Last-Modified.', e.message);
     }
-
-    if (!this.pmtilesAvailableLayerNames) return;
-
-    this.setState((prev) => ({
-      layers: prev.layers.map((l) => {
-        if (l.onlyDebug) return { ...l, isAvailable: true };
-        if (!l.filters) return l;
-        const isAvailable = this.pmtilesAvailableLayerNames.has(l.name);
-        return { ...l, isAvailable, isActive: isAvailable && l.isActive };
-      }),
-    }));
   }
 
   getStateFromLocalStorage() {
@@ -1481,7 +1482,7 @@ export class App extends Component {
             meta: {
               area: areaName,
               features: newData?.geoJson?.features?.length ?? 0,
-              updatedAt: newData?.osmTimestamp || new Date().toISOString(),
+              updatedAt: newData?.osmTimestamp || undefined,
             },
           });
           const existing = this.state.geoJson;
@@ -1629,7 +1630,7 @@ export class App extends Component {
             meta: {
               area: areaName,
               features: newData.geoJson?.features?.length ?? 0,
-              updatedAt: newData.osmTimestamp || new Date().toISOString(),
+              updatedAt: newData.osmTimestamp || undefined,
             },
           });
 
