@@ -462,9 +462,23 @@ body.theme-dark .cm-favorite-heart {
   animation-timing-function: cubic-bezier(0.4, 0, 1, 1) !important;
 }
 
+/* Same selectors as the overlay rules above, so this wins on specificity too. */
 @media (prefers-reduced-motion: reduce) {
-  [class*='-enter-active'],
-  [class*='-leave-active'] {
+  .ant-zoom-enter.ant-zoom-enter-active,
+  .ant-zoom-appear.ant-zoom-appear-active,
+  .ant-zoom-big-enter.ant-zoom-big-enter-active,
+  .ant-zoom-big-appear.ant-zoom-big-appear-active,
+  .ant-zoom-big-fast-enter.ant-zoom-big-fast-enter-active,
+  .ant-zoom-big-fast-appear.ant-zoom-big-fast-appear-active,
+  .ant-slide-up-enter.ant-slide-up-enter-active,
+  .ant-slide-up-appear.ant-slide-up-appear-active,
+  .ant-slide-down-enter.ant-slide-down-enter-active,
+  .ant-slide-down-appear.ant-slide-down-appear-active,
+  .ant-zoom-leave.ant-zoom-leave-active,
+  .ant-zoom-big-leave.ant-zoom-big-leave-active,
+  .ant-zoom-big-fast-leave.ant-zoom-big-fast-leave-active,
+  .ant-slide-up-leave.ant-slide-up-leave-active,
+  .ant-slide-down-leave.ant-slide-down-leave-active {
     animation-duration: 0.01ms !important;
   }
 }
