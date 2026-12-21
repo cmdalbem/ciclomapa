@@ -82,6 +82,9 @@ const ROUTE_ENDPOINT_POI_ZONES_SOURCE_ID = 'route-endpoint-poi-zones';
 
 /** Suffix on every app data layer id built from the PMTiles source (e.g. `ciclovia--pmtiles`). */
 const PMTILES_LAYER_SUFFIX = '--pmtiles';
+/** Splits a POI layer by geometry: the circles layer is points only, the area dots take the rest. */
+const POI_POINT_GEOMETRY = ['==', ['geometry-type'], 'Point'];
+const POI_NON_POINT_GEOMETRY = ['!=', ['geometry-type'], 'Point'];
 
 const MISSING_BASEMAP_IMAGES = new Set([
   'turning-circle-outline',
@@ -219,7 +222,7 @@ class Map extends Component {
     }
   }
 
-  convertFilterToMapboxFilter(l) {
+  convertFilterToMapboxFilter(l, geometryFilter = null) {
     const anyMatch = [
       'any',
       ...l.filters.map((f) =>
@@ -228,8 +231,10 @@ class Map extends Component {
           : ['all', ...f.map((f2) => ['==', ['get', f2[0]], f2[1]])]
       ),
     ];
-    if (!l.except?.length) return anyMatch;
-    return ['all', anyMatch, ...l.except.map((pair) => ['!=', ['get', pair[0]], pair[1]])];
+    const attributeFilter = l.except?.length
+      ? ['all', anyMatch, ...l.except.map((pair) => ['!=', ['get', pair[0]], pair[1]])]
+      : anyMatch;
+    return geometryFilter ? ['all', attributeFilter, geometryFilter] : attributeFilter;
   }
 
   getLayerUnderneathName(map) {
@@ -299,7 +304,8 @@ class Map extends Component {
         name: l.name,
         source: sourceId,
         'source-layer': sourceLayer,
-        filter: filters,
+        // Circle layers draw at every vertex of a polygon, so this one is points only.
+        filter: this.convertFilterToMapboxFilter(l, POI_POINT_GEOMETRY),
         description: l.description,
         type: 'circle',
         maxzoom: l.zoomThreshold,
@@ -341,6 +347,43 @@ class Map extends Component {
         'fill-opacity': 0.2,
       },
       // }, layerUnderneathName); // This one should be on TOP of the rest!
+    });
+
+    // Zoomed out, area POIs show the same dot as points, one per area at its center.
+    // Mapbox circles would draw at every polygon vertex, so the dot is a symbol image.
+    // Size mirrors the circles layer (2px to 4px radius) at a 2x pixel ratio.
+    const dotImageId = `${layerId}-dot-${this.props.isDarkMode ? 'dark' : 'light'}`;
+    if (!this.map.hasImage(dotImageId)) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 32;
+      canvas.height = 32;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.beginPath();
+        ctx.arc(16, 16, 12, 0, Math.PI * 2);
+        ctx.fillStyle = adjustColorBrightness(l.style.textColor, 0.2);
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = this.props.isDarkMode ? MAP_COLORS.DARK.STROKE : MAP_COLORS.LIGHT.STROKE;
+        ctx.stroke();
+        this.map.addImage(dotImageId, ctx.getImageData(0, 0, 32, 32), { pixelRatio: 2 });
+      }
+    }
+
+    this.map.addLayer({
+      id: layerId + 'polygon-dots',
+      name: l.name,
+      source: sourceId,
+      'source-layer': sourceLayer,
+      filter: this.convertFilterToMapboxFilter(l, POI_NON_POINT_GEOMETRY),
+      description: l.description,
+      type: 'symbol',
+      maxzoom: l.zoomThreshold,
+      layout: {
+        'icon-image': dotImageId,
+        'icon-size': ['interpolate', ['exponential', 1.5], ['zoom'], 12, 0.25, 15, 0.5],
+        'icon-allow-overlap': true,
+      },
     });
 
     // Icons (higher zoom levels)
@@ -2351,32 +2394,31 @@ class Map extends Component {
       );
 
       routeEndpointPoiLayers.forEach((layer) => {
-        const originalFilter = this.convertFilterToMapboxFilter(layer);
-        const endpointWithinFilter = ['all', originalFilter, spatialFilter];
-
         const layerId = layer.id + PMTILES_LAYER_SUFFIX;
-        const circlesLayerId = layerId + 'circles';
-        const polygonLayerId = layerId + 'polygon';
+        const originalFilter = this.convertFilterToMapboxFilter(layer);
+        const originalById = {
+          [layerId + 'circles']: this.convertFilterToMapboxFilter(layer, POI_POINT_GEOMETRY),
+          [layerId]: originalFilter,
+          [layerId + 'polygon']: originalFilter,
+          [layerId + 'polygon-dots']: this.convertFilterToMapboxFilter(
+            layer,
+            POI_NON_POINT_GEOMETRY
+          ),
+        };
 
         // Store original filter if not already stored
         if (!this.originalRouteEndpointPoiFilters) {
           this.originalRouteEndpointPoiFilters = {};
         }
-        if (!this.originalRouteEndpointPoiFilters[circlesLayerId]) {
-          this.originalRouteEndpointPoiFilters[circlesLayerId] = originalFilter;
-        }
-        if (!this.originalRouteEndpointPoiFilters[layerId]) {
-          this.originalRouteEndpointPoiFilters[layerId] = originalFilter;
-        }
-        if (!this.originalRouteEndpointPoiFilters[polygonLayerId]) {
-          this.originalRouteEndpointPoiFilters[polygonLayerId] = originalFilter;
-        }
 
-        // Apply within filter to all three layer types (circles, symbols, polygons)
-        [circlesLayerId, layerId, polygonLayerId].forEach((id) => {
+        // Apply within filter to every sublayer (circles, symbols, polygons, area dots)
+        Object.entries(originalById).forEach(([id, filter]) => {
+          if (!this.originalRouteEndpointPoiFilters[id]) {
+            this.originalRouteEndpointPoiFilters[id] = filter;
+          }
           if (map.getLayer(id)) {
             try {
-              map.setFilter(id, endpointWithinFilter);
+              map.setFilter(id, ['all', filter, spatialFilter]);
             } catch (e) {
               console.warn('Error setting within filter for', id, e);
             }
@@ -2392,10 +2434,14 @@ class Map extends Component {
 
         routeEndpointPoiLayers.forEach((layer) => {
           const layerId = layer.id + PMTILES_LAYER_SUFFIX;
-          const circlesLayerId = layerId + 'circles';
-          const polygonLayerId = layerId + 'polygon';
+          const sublayerIds = [
+            layerId + 'circles',
+            layerId,
+            layerId + 'polygon',
+            layerId + 'polygon-dots',
+          ];
 
-          [circlesLayerId, layerId, polygonLayerId].forEach((id) => {
+          sublayerIds.forEach((id) => {
             if (map.getLayer(id) && this.originalRouteEndpointPoiFilters[id]) {
               try {
                 map.setFilter(id, this.originalRouteEndpointPoiFilters[id]);
@@ -2465,11 +2511,13 @@ class Map extends Component {
             : 'none';
 
         const layerId = layer.id + PMTILES_LAYER_SUFFIX;
-        [layerId + 'circles', layerId, layerId + 'polygon'].forEach((id) => {
-          if (map.getLayer(id)) {
-            map.setLayoutProperty(id, 'visibility', status);
+        [layerId + 'circles', layerId, layerId + 'polygon', layerId + 'polygon-dots'].forEach(
+          (id) => {
+            if (map.getLayer(id)) {
+              map.setLayoutProperty(id, 'visibility', status);
+            }
           }
-        });
+        );
       }
     });
 
