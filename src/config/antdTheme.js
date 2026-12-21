@@ -61,6 +61,8 @@ export function getAntdConfigProviderProps(isDarkMode) {
     theme: getAntdTheme(isDarkMode),
     // Map-heavy UI: avoid fullscreen blur on every modal (antd v6 default).
     modal: { mask: { blur: false } },
+    // Tooltips appear a bit sooner on hover (antd default is 0.1s).
+    tooltip: { mouseEnterDelay: 0.05 },
     drawer: { mask: { blur: false } },
   };
 }
