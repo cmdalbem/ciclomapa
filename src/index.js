@@ -18,7 +18,7 @@ import './styles/fonts.less';
 // Dev-only screen: lazy so its module (and helpers under ./dev/) stay out of the initial
 // bundle; the rest of the app still loads App and friends eagerly on every visit.
 const IconReviewPage = React.lazy(() =>
-  IS_PROD ? Promise.resolve({ default: () => null }) : import('./dev/IconReviewPage.jsx')
+  IS_PROD ? Promise.resolve({ default: () => null }) : import('./dev/IconReviewPage')
 );
 
 // No-op console.debug in production to reduce noise
