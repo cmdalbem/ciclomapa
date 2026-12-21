@@ -11,6 +11,7 @@ import '@fontsource/jetbrains-mono/latin-500.css';
 import '@fontsource/jetbrains-mono/latin-700.css';
 
 const MONO = "font-['JetBrains_Mono',ui-monospace,monospace] tabular-nums tracking-tight";
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 const DATA_STATUS_TEXT = {
   [DATA_SOURCE_STATUS.IDLE]: 'not loaded yet',
@@ -49,6 +50,19 @@ function formatTime(timestamp) {
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
+    hour12: false,
+  });
+}
+
+function formatDataUpdatedAt(value) {
+  if (value == null) return null;
+  const dt = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(dt.getTime())) return null;
+  return dt.toLocaleString([], {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
     hour12: false,
   });
 }
@@ -134,10 +148,11 @@ function DataSourceRow({ source }) {
       </span>
     );
   }
-  if (!isLoading && typeof durationMs === 'number') {
+  const updatedLabel = formatDataUpdatedAt(meta.updatedAt);
+  if (updatedLabel) {
     metaNodes.push(
-      <span key="dur" className={MONO}>
-        {durationMs}ms
+      <span key="updated" className={MONO} title={new Date(meta.updatedAt).toISOString()}>
+        updated {updatedLabel}
       </span>
     );
   }
@@ -152,6 +167,9 @@ function DataSourceRow({ source }) {
           >
             {DATA_STATUS_TEXT[status] ?? status}
           </span>
+          {!isLoading && typeof durationMs === 'number' ? (
+            <span className={`${MONO} shrink-0 text-gray-500`}>{durationMs}ms</span>
+          ) : null}
         </div>
         {(metaNodes.length > 0 || error) && (
           <div className="mt-0.5 truncate text-gray-500">
@@ -191,12 +209,19 @@ function CollapsedDataSources({ sources }) {
   const items = COLLAPSED_DATA_SOURCES.map(({ key, label }) => {
     const source = sources[key];
     if (!source || source.status === DATA_SOURCE_STATUS.IDLE) return null;
+    const updatedAt = source.meta?.updatedAt;
+    const updatedFull = formatDataUpdatedAt(updatedAt);
+    const daysAgo = updatedFull
+      ? Math.max(0, Math.floor((Date.now() - new Date(updatedAt).getTime()) / DAY_MS))
+      : null;
     return {
       key,
       label,
       title: source.label,
       isError: source.status === DATA_SOURCE_STATUS.ERROR,
       value: collapsedDataSourceValue(source),
+      updatedMini: daysAgo === null ? null : daysAgo === 0 ? 'today' : `${daysAgo}d ago`,
+      updatedTitle: updatedFull ? new Date(updatedAt).toISOString() : undefined,
     };
   }).filter(Boolean);
 
@@ -212,6 +237,11 @@ function CollapsedDataSources({ sources }) {
           >
             {item.value}
           </span>
+          {item.updatedMini ? (
+            <span className={`${MONO} font-normal text-gray-500`} title={item.updatedTitle}>
+              {item.updatedMini}
+            </span>
+          ) : null}
         </div>
       ))}
       <span className="w-px shrink-0 self-stretch bg-white bg-opacity-10" />
@@ -290,9 +320,11 @@ const OPEN_STORAGE_KEY = 'ciclomapa-debug-panel-open';
 // No bottom-right map FABs on desktop (geo + route live in the topbar).
 const DESKTOP_BOTTOM_OFFSET_PX = 16;
 
-function readStoredOpen(fallback) {
+const COLLAPSED_STORAGE_KEY = 'ciclomapa-debug-panel-collapsed';
+
+function readStoredFlag(key, fallback) {
   try {
-    const raw = window.localStorage.getItem(OPEN_STORAGE_KEY);
+    const raw = window.localStorage.getItem(key);
     if (raw === '1') return true;
     if (raw === '0') return false;
   } catch {
@@ -301,9 +333,9 @@ function readStoredOpen(fallback) {
   return fallback;
 }
 
-function writeStoredOpen(open) {
+function writeStoredFlag(key, value) {
   try {
-    window.localStorage.setItem(OPEN_STORAGE_KEY, open ? '1' : '0');
+    window.localStorage.setItem(key, value ? '1' : '0');
   } catch {
     // ignore
   }
@@ -312,7 +344,7 @@ function writeStoredOpen(open) {
 const SAMPLES_STORAGE_KEY = 'ciclomapa-debug-viewport-samples';
 
 export default function ApiDebugOverlay({ initiallyOpen = false, map = null }) {
-  const [open, setOpen] = useState(() => readStoredOpen(initiallyOpen));
+  const [open, setOpen] = useState(() => readStoredFlag(OPEN_STORAGE_KEY, initiallyOpen));
   const [showViewportSamples, setShowViewportSamples] = useState(() => {
     try {
       return window.localStorage.getItem(SAMPLES_STORAGE_KEY) === '1';
@@ -327,15 +359,21 @@ export default function ApiDebugOverlay({ initiallyOpen = false, map = null }) {
       // ignore
     }
   }, [showViewportSamples]);
-  const [collapsed, setCollapsed] = useState(IS_MOBILE);
+  const [collapsed, setCollapsed] = useState(() =>
+    readStoredFlag(COLLAPSED_STORAGE_KEY, IS_MOBILE)
+  );
   const [snapshot, setSnapshot] = useState({ entries: [], counts: {} });
   const [dataSnapshot, setDataSnapshot] = useState({ sources: {} });
   const [flashIds, setFlashIds] = useState(new Set());
   const prevEntriesRef = useRef([]);
 
   useEffect(() => {
-    writeStoredOpen(open);
+    writeStoredFlag(OPEN_STORAGE_KEY, open);
   }, [open]);
+
+  useEffect(() => {
+    writeStoredFlag(COLLAPSED_STORAGE_KEY, collapsed);
+  }, [collapsed]);
 
   useEffect(() => subscribeDataLoads(setDataSnapshot), []);
 
@@ -397,16 +435,16 @@ export default function ApiDebugOverlay({ initiallyOpen = false, map = null }) {
         style={IS_MOBILE ? undefined : { bottom: DESKTOP_BOTTOM_OFFSET_PX }}
       >
         <div
-          className="flex cursor-pointer select-none items-center gap-1.5 bg-gray-800 px-2 py-0.5 text-gray-100"
+          className="group flex cursor-pointer select-none items-center gap-1.5 bg-gray-800 px-2 py-0.5 text-gray-100 transition-colors hover:bg-gray-600"
           onClick={() => setCollapsed((c) => !c)}
         >
           <CollapsedSummary counts={snapshot.counts} dataSources={dataSnapshot.sources} />
           <IconChevron
-            className={`h-[13px] w-[13px] shrink-0 text-gray-500 transition-transform duration-200 ${!collapsed ? 'rotate-180' : ''}`}
+            className={`h-[13px] w-[13px] shrink-0 text-gray-500 transition-transform duration-200 group-hover:text-gray-300 ${!collapsed ? 'rotate-180' : ''}`}
           />
           <button
             type="button"
-            className="m-0 flex h-[18px] w-[18px] shrink-0 cursor-pointer items-center justify-center rounded-[3px] border-0 bg-transparent p-0 text-gray-500 hover:bg-gray-800 hover:text-gray-100"
+            className="m-0 flex h-[18px] w-[18px] shrink-0 cursor-pointer items-center justify-center rounded-[3px] border-0 bg-transparent p-0 text-gray-500 hover:bg-gray-500 hover:text-gray-100"
             onClick={(e) => {
               e.stopPropagation();
               setOpen(false);
