@@ -25,6 +25,7 @@ import bikerentalIconMini from '../../img/icons/poi-bikerental-mini.png';
 import bikerentalIconMiniLight from '../../img/icons/poi-bikerental-mini--light.png';
 
 import arrowSdf from '../../img/icons/arrow-sdf.png';
+import poiDotSdf from '../../img/icons/poi-dot-sdf.png';
 import arrowCiclovia from '../../img/icons/arrow-ciclovia.png';
 import arrowCicloviaLight from '../../img/icons/arrow-ciclovia--light.png';
 import arrowCiclofaixa from '../../img/icons/arrow-ciclofaixa.png';
@@ -69,4 +70,4 @@ export const arrowIcons: Record<string, string> = {
   'arrow-ciclofaixa--light': arrowCiclofaixaLight,
 };
 
-export { arrowSdf };
+export { arrowSdf, poiDotSdf };

@@ -257,17 +257,32 @@ describe('Map helpers', () => {
 
     const filterFor = (id) => setFilter.mock.calls.find(([layerId]) => layerId === id)?.[1];
 
+    const attrFilter = map.convertFilterToMapboxFilter(poiLayer);
+    const isPoint = ['==', ['geometry-type'], 'Point'];
+    const notPoint = ['!=', ['geometry-type'], 'Point'];
+
     map.updateRouteEndpointPoiFilters(true, [-51, -30], [-51.1, -30.1]);
-    expect(filterFor('estacoes--pmtiles')[0]).toBe('all');
-    expect(filterFor('estacoes--pmtiles')[1][0]).toBe('any');
-    // Circles stay point-only inside route mode, and the area dots take the rest.
-    expect(JSON.stringify(filterFor('estacoes--pmtilescircles'))).toContain('Point');
-    expect(JSON.stringify(filterFor('estacoes--pmtilespolygon-dots'))).toContain('!=');
+    // Every sublayer gets the same spatial restriction on top of its own filter.
+    const spatial = filterFor('estacoes--pmtiles')[2];
+    expect(filterFor('estacoes--pmtiles')).toEqual(['all', attrFilter, spatial]);
+    expect(filterFor('estacoes--pmtilescircles')).toEqual([
+      'all',
+      ['all', attrFilter, isPoint],
+      spatial,
+    ]);
+    expect(filterFor('estacoes--pmtilespolygon-dots')).toEqual([
+      'all',
+      ['all', attrFilter, notPoint],
+      spatial,
+    ]);
+    expect(spatial).not.toEqual(attrFilter);
 
     setFilter.mockClear();
     map.updateRouteEndpointPoiFilters(false);
-    expect(filterFor('estacoes--pmtiles')[0]).toBe('any');
-    expect(filterFor('estacoes--pmtilespolygon-dots')[0]).toBe('all');
+    // Clearing routes puts back each sublayer's exact original filter.
+    expect(filterFor('estacoes--pmtiles')).toEqual(attrFilter);
+    expect(filterFor('estacoes--pmtilescircles')).toEqual(['all', attrFilter, isPoint]);
+    expect(filterFor('estacoes--pmtilespolygon-dots')).toEqual(['all', attrFilter, notPoint]);
   });
 
   it('syncMapState prefers onMapPositionChange', () => {

@@ -6,7 +6,7 @@ import turfBbox from '@turf/bbox';
 import turfCircle from '@turf/circle';
 import 'mapbox-gl/dist/mapbox-gl.css';
 
-import { startDataLoad, finishDataLoad } from './dev/dataLoadTracker.js';
+import { getDataLoadsSnapshot, startDataLoad, finishDataLoad } from './dev/dataLoadTracker.js';
 import {
   MAPBOX_ACCESS_TOKEN,
   USE_PMTILES_SOURCE,
@@ -47,7 +47,7 @@ import { readFavorites, removeFavorite, toggleFavorite } from './favoritesStore'
 import { adjustColorBrightness } from './utils/utils.js';
 import debounce from 'lodash.debounce';
 import { getCurrentSunPosition } from './sunPositionUtils';
-import { arrowIconsByLayer, arrowIcons, arrowSdf, iconsMap } from './features/map/icons';
+import { arrowIconsByLayer, arrowIcons, arrowSdf, iconsMap, poiDotSdf } from './features/map/icons';
 import { flyMapTo } from './features/map/mapCamera.js';
 import userLocationCache from './features/geolocation/userLocationCache.js';
 
@@ -291,6 +291,8 @@ class Map extends Component {
     if (!this.map.getSource(sourceId)) return;
 
     const filters = this.convertFilterToMapboxFilter(l);
+    // Circle stroke width by zoom. The area dots use it as their halo so both read the same size.
+    const poiStrokeWidth = ['interpolate', ['exponential', 1.5], ['zoom'], 12, 0.5, 15, 2];
 
     const sourceLayer = PMTILES_SOURCE_LAYER;
     const layerId = l.id + PMTILES_LAYER_SUFFIX;
@@ -323,7 +325,7 @@ class Map extends Component {
             l.style.textColor,
             this.props.isDarkMode ? 0.2 : 0.2
           ),
-          'circle-stroke-width': ['interpolate', ['exponential', 1.5], ['zoom'], 12, 0.5, 15, 2],
+          'circle-stroke-width': poiStrokeWidth,
           'circle-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 0.7, 1.0],
           'circle-stroke-color': this.props.isDarkMode
             ? MAP_COLORS.DARK.STROKE
@@ -350,26 +352,8 @@ class Map extends Component {
     });
 
     // Zoomed out, area POIs show the same dot as points, one per area at its center.
-    // Mapbox circles would draw at every polygon vertex, so the dot is a symbol image.
-    // Size mirrors the circles layer (2px to 4px radius) at a 2x pixel ratio.
-    const dotImageId = `${layerId}-dot-${this.props.isDarkMode ? 'dark' : 'light'}`;
-    if (!this.map.hasImage(dotImageId)) {
-      const canvas = document.createElement('canvas');
-      canvas.width = 32;
-      canvas.height = 32;
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        ctx.beginPath();
-        ctx.arc(16, 16, 12, 0, Math.PI * 2);
-        ctx.fillStyle = adjustColorBrightness(l.style.textColor, 0.2);
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = this.props.isDarkMode ? MAP_COLORS.DARK.STROKE : MAP_COLORS.LIGHT.STROKE;
-        ctx.stroke();
-        this.map.addImage(dotImageId, ctx.getImageData(0, 0, 32, 32), { pixelRatio: 2 });
-      }
-    }
-
+    // Circle layers would draw at every polygon vertex, so this is a symbol with the shared
+    // SDF dot, tinted like the circles (fill and stroke).
     this.map.addLayer({
       id: layerId + 'polygon-dots',
       name: l.name,
@@ -380,9 +364,14 @@ class Map extends Component {
       type: 'symbol',
       maxzoom: l.zoomThreshold,
       layout: {
-        'icon-image': dotImageId,
-        'icon-size': ['interpolate', ['exponential', 1.5], ['zoom'], 12, 0.25, 15, 0.5],
+        'icon-image': 'poi-dot',
+        'icon-size': ['interpolate', ['exponential', 1.5], ['zoom'], 12, 0.2, 15, 0.4],
         'icon-allow-overlap': true,
+      },
+      paint: {
+        'icon-color': adjustColorBrightness(l.style.textColor, 0.2),
+        'icon-halo-color': this.props.isDarkMode ? MAP_COLORS.DARK.STROKE : MAP_COLORS.LIGHT.STROKE,
+        'icon-halo-width': poiStrokeWidth,
       },
     });
 
@@ -494,6 +483,15 @@ class Map extends Component {
     this.map.on('mouseenter', layerId + 'circles', (e) => handlePOIInteraction(e, 'mouseenter'));
     this.map.on('mouseleave', layerId + 'circles', (e) => handlePOIInteraction(e, 'mouseleave'));
     this.map.on('click', layerId + 'circles', (e) => handlePOIInteraction(e, 'click'));
+
+    // Area POIs show their dot here, so they need the same handlers to open the POI popup.
+    this.map.on('mouseenter', layerId + 'polygon-dots', (e) =>
+      handlePOIInteraction(e, 'mouseenter')
+    );
+    this.map.on('mouseleave', layerId + 'polygon-dots', (e) =>
+      handlePOIInteraction(e, 'mouseleave')
+    );
+    this.map.on('click', layerId + 'polygon-dots', (e) => handlePOIInteraction(e, 'click'));
 
     // Add interactions for symbols layer (higher zoom levels)
     this.map.on('mouseenter', layerId, (e) => handlePOIInteraction(e, 'mouseenter'));
@@ -1344,7 +1342,11 @@ class Map extends Component {
     if (USE_PMTILES_SOURCE) {
       const PMTILES_BASE_URL = process.env.REACT_APP_PMTILES_URL;
       const PMTILES_URL = PMTILES_BASE_URL + PMTILES_FILENAME;
-      const pmtilesLoadToken = startDataLoad('pmtiles', 'PMTiles', { file: PMTILES_FILENAME });
+      // A remount (e.g. theme change) starts a fresh load. Keep the archive date that App already read.
+      const pmtilesLoadToken = startDataLoad('pmtiles', 'PMTiles', {
+        file: PMTILES_FILENAME,
+        updatedAt: getDataLoadsSnapshot().sources.pmtiles?.meta?.updatedAt,
+      });
 
       try {
         if (!PMTILES_BASE_URL) {
@@ -2959,6 +2961,11 @@ class Map extends Component {
     this.map.loadImage(arrowSdf, (error, image) => {
       if (error) throw error;
       this.map.addImage('arrowSdf', image, { sdf: true });
+    });
+
+    this.map.loadImage(poiDotSdf, (error, image) => {
+      if (error) throw error;
+      this.map.addImage('poi-dot', image, { sdf: true, pixelRatio: 2 });
     });
 
     Object.entries(arrowIcons).forEach(([key, src]) => {
