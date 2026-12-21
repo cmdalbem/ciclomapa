@@ -230,16 +230,19 @@ describe('Map helpers', () => {
       setFilter,
     });
 
+    const filterFor = (id) => setFilter.mock.calls.find(([layerId]) => layerId === id)?.[1];
+
     map.updateRouteEndpointPoiFilters(true, [-51, -30], [-51.1, -30.1]);
-    expect(setFilter).toHaveBeenCalled();
-    const applied = setFilter.mock.calls[0][1];
-    expect(applied[0]).toBe('all');
-    expect(applied[2][0]).toBe('any');
+    expect(filterFor('estacoes--pmtiles')[0]).toBe('all');
+    expect(filterFor('estacoes--pmtiles')[1][0]).toBe('any');
+    // Circles stay point-only inside route mode, and the area dots take the rest.
+    expect(JSON.stringify(filterFor('estacoes--pmtilescircles'))).toContain('Point');
+    expect(JSON.stringify(filterFor('estacoes--pmtilespolygon-dots'))).toContain('!=');
 
     setFilter.mockClear();
     map.updateRouteEndpointPoiFilters(false);
-    expect(setFilter).toHaveBeenCalled();
-    expect(setFilter.mock.calls[0][1][0]).toBe('any');
+    expect(filterFor('estacoes--pmtiles')[0]).toBe('any');
+    expect(filterFor('estacoes--pmtilespolygon-dots')[0]).toBe('all');
   });
 
   it('syncMapState prefers onMapPositionChange', () => {
