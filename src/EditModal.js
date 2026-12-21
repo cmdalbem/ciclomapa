@@ -25,7 +25,9 @@ class EditModal extends Component {
                 <a
                   target="_blank"
                   rel="noopener noreferrer"
-                  href={getOsmUrl(this.props.lat, this.props.lng, this.props.z)}
+                  href={
+                    this.props.osmUrl || getOsmUrl(this.props.lat, this.props.lng, this.props.z)
+                  }
                 >
                   Editar no OSM
                   <HiOutlineExternalLink className="ml-1" />
