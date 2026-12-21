@@ -16,11 +16,12 @@ import { TbRoad } from 'react-icons/tb';
 import {
   HiOutlineArrowRight,
   HiOutlineBars3BottomLeft,
-  HiOutlineCurrencyDollar,
+  HiOutlineBuildingOffice,
   HiOutlineCalendar,
   HiOutlineChatBubbleLeft,
   HiOutlineClock,
   HiOutlineCreditCard,
+  HiOutlineCurrencyDollar,
   HiOutlineDevicePhoneMobile,
   HiOutlineEnvelope,
   HiOutlineShieldCheck,
@@ -100,17 +101,32 @@ function renderPlaceTypeIconHtml(types) {
 const FAV_HEART_OUTLINE_SVG = `<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" class="react-icon mb-0.5 mr-1" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z"/></svg>`;
 const FAV_HEART_FILLED_SVG = `<svg fill="currentColor" stroke="currentColor" stroke-width="0" viewBox="0 0 24 24" class="react-icon mb-0.5 mr-1" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M11.645 20.91l-.007-.003-.022-.012a15.247 15.247 0 01-.383-.218 25.18 25.18 0 01-4.244-3.17C4.688 15.36 2.25 12.174 2.25 8.25 2.25 5.322 4.714 3 7.688 3A5.5 5.5 0 0112 5.052 5.5 5.5 0 0116.313 3c2.973 0 5.437 2.322 5.437 5.25 0 3.925-2.438 7.111-4.739 9.256a25.175 25.175 0 01-4.244 3.17l-.022.012-.007.004-.002.001h-.002L12 21.12l-1.645-.211z" clip-rule="evenodd"/></svg>`;
 const DIRECTIONS_ICON_SVG = `<svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" class="react-icon mb-0.5 mr-1" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg>`;
+/** Yes/no tags. Only used by the icon review dashboard to flag boolean keys. */
+export const POPUP_BOOLEAN_TAG_KEYS = new Set([
+  'covered',
+  'fee',
+  'lit',
+  'oneway',
+  'oneway:bicycle',
+  'payment:cash',
+  'payment:credit_cards',
+  'payment:debit_cards',
+  'payment:mobile_app',
+  'supervised',
+  'surveillance',
+  'tunnel',
+  'wheelchair',
+]);
+
 /** Icons for the main tag keys. Keys without one keep an empty slot so the labels still line up. */
 export const TAG_KEY_ICONS = {
   capacity: HiOutlineUsers,
   description: HiOutlineBars3BottomLeft,
   ref: HiOutlineHashtag,
-  lit: GiStreetLight,
+  operator: HiOutlineBuildingOffice,
   maxspeed: PiSpeedometer,
-  oneway: HiOutlineArrowRight,
   surface: TbRoad,
   access: HiOutlineKey,
-  covered: PiWarehouse,
   opening_hours: HiOutlineClock,
   bicycle_parking: HiOutlineSquares2X2,
   website: HiOutlineLink,
@@ -118,10 +134,15 @@ export const TAG_KEY_ICONS = {
   email: HiOutlineEnvelope,
   note: HiOutlineChatBubbleLeft,
   'note:pt': HiOutlineChatBubbleLeft,
+  start_date: HiOutlineCalendar,
+  lit: GiStreetLight,
+  oneway: HiOutlineArrowRight,
+  'oneway:bicycle': HiOutlineArrowRight,
+  covered: PiWarehouse,
   wheelchair: PiWheelchair,
   surveillance: HiOutlineVideoCamera,
   supervised: HiOutlineShieldCheck,
-  start_date: HiOutlineCalendar,
+  fee: PiCurrencyDollar,
   'payment:cash': HiOutlineCurrencyDollar,
   'payment:credit_cards': HiOutlineCreditCard,
   'payment:debit_cards': HiOutlineCreditCard,
@@ -135,10 +156,8 @@ export const TAG_KEY_ICONS = {
   'service:bicycle:rental': PiBicycle,
   'service:bicycle:diy': PiHammer,
   'service:bicycle:retail': PiBicycle,
-  fee: PiCurrencyDollar,
   'addr:street': HiOutlineMapPin,
   'addr:housenumber': HiOutlineMapPin,
-  'oneway:bicycle': HiOutlineArrowRight,
 };
 
 /** Key/value tags: labels in the left column, values in the right. */
@@ -461,7 +480,8 @@ class MapPopups {
 
   renderPropertyCell({ key, content, displayName, isDebug, description }) {
     // Keys without an icon get no slot at all, so their labels sit flush left.
-    const KeyIcon = isDebug ? null : TAG_KEY_ICONS[key];
+    // Own properties only: a tag like constructor=yes must not pick up Object.prototype.
+    const KeyIcon = !isDebug && Object.hasOwn(TAG_KEY_ICONS, key) ? TAG_KEY_ICONS[key] : null;
     // Inline glyph on the label's first line, so it sits on the text baseline.
     const iconHtml = KeyIcon
       ? renderToStaticMarkup(
@@ -513,8 +533,11 @@ class MapPopups {
       .filter((key) => (this.mapperMode ? true : !key.startsWith('ciclomapa:')))
       .forEach((key) => {
         const untranslatedValue = properties[key];
-        const translatedName = i18n[key];
-        const translatedValue = i18n[untranslatedValue];
+        // Own properties only, so OSM values like constructor=yes don't match Object.prototype.
+        const translatedName = Object.hasOwn(i18n, key) ? i18n[key] : undefined;
+        const translatedValue = Object.hasOwn(i18n, untranslatedValue)
+          ? i18n[untranslatedValue]
+          : undefined;
         const isLinkTag = key === 'website' || key === 'email' || key === 'facebook';
         const hideFromWayMain = kind === 'way' && poiOnlyTags.has(key);
 
@@ -556,7 +579,7 @@ class MapPopups {
         });
 
         if (!isDebug) {
-          (TAG_KEY_ICONS[key] ? mainCells : mainCellsWithoutIcon).push(cell);
+          (Object.hasOwn(TAG_KEY_ICONS, key) ? mainCells : mainCellsWithoutIcon).push(cell);
           return;
         }
 
@@ -572,10 +595,13 @@ class MapPopups {
     const primaryCells = debugPrimary.map((item) => item.cell);
 
     const mapperTagsHtml = this.renderMapperTagsHtml(primaryCells, debugOther);
-    const mainHtml =
-      mainCells.length > 0
-        ? `<div class="mt-4 md:text-sm text-xs"><div class="${TAG_GRID_CLASS}" style="${TAG_GRID_STYLE}">${[...mainCells, ...mainCellsWithoutIcon].join('')}</div></div>`
+    // Iconed rows first, then the rest. Either list alone is enough to show the grid.
+    const rowCells = [...mainCells, ...mainCellsWithoutIcon];
+    const rowsHtml =
+      rowCells.length > 0
+        ? `<div class="${TAG_GRID_CLASS}" style="${TAG_GRID_STYLE}">${rowCells.join('')}</div>`
         : '';
+    const mainHtml = rowsHtml ? `<div class="mt-4 md:text-sm text-xs">${rowsHtml}</div>` : '';
 
     return { mainHtml, mapperTagsHtml };
   }
