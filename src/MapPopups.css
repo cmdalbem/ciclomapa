@@ -56,6 +56,12 @@
   border-radius: 12px;
 }
 
+/* Comment popups have no action buttons, so min-content would shrink to the longest word. */
+.popup-comment .mapboxgl-popup-content {
+  width: 478px;
+  max-width: 100%;
+}
+
 .popup-big .mapboxgl-popup-close-button {
   font-size: 18px;
   width: 42px;
