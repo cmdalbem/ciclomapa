@@ -127,18 +127,11 @@
 }
 
 /* Raw OSM tags shown only in debug mode, separated from the translated main grid. */
-/* Key/value tags: a hairline on top of every row, the first one included. Each row is a
-   wrapper with display: contents (the "contents" class), so the rules reach the label and
-   value grid items. The yes/no group items share data-popup-tag but are not rows. */
+/* Key/value tags: no lines between rows, just a bit of air. Each row is a wrapper with
+   display: contents (the "contents" class), so the rules reach the label and value grid
+   items. The yes/no group items share data-popup-tag but are not rows. */
 .popup-big [data-popup-tag].contents > * {
-  padding-block: 6px;
-  border-top: 1px solid color-mix(in srgb, var(--popup-text-color) 15%, transparent);
-}
-
-/* Closing line under the last row. Every other row already has its top line, so adding
-   a bottom line to each row would double them up. */
-.popup-big [data-popup-tag].contents:last-child > * {
-  border-bottom: 1px solid color-mix(in srgb, var(--popup-text-color) 15%, transparent);
+  padding-block: 4px;
 }
 
 .popup-big [data-popup-tag].contents > :first-child {

@@ -28,7 +28,6 @@ import {
   HiOutlineVideoCamera,
   HiOutlineWrench,
   HiOutlineWrenchScrewdriver,
-  HiOutlineHashtag,
   HiOutlineKey,
   HiOutlineLink,
   HiOutlineMapPin,
@@ -122,7 +121,6 @@ export const POPUP_BOOLEAN_TAG_KEYS = new Set([
 export const TAG_KEY_ICONS = {
   capacity: HiOutlineUsers,
   description: HiOutlineBars3BottomLeft,
-  ref: HiOutlineHashtag,
   operator: HiOutlineBuildingOffice,
   maxspeed: PiSpeedometer,
   surface: TbRoad,
@@ -505,7 +503,7 @@ class MapPopups {
           />
         )
       : '';
-    const labelColor = isDebug ? 'text-red-500 font-mono' : '';
+    const labelColor = isDebug ? 'text-red-500 font-medium' : 'opacity-70';
     const safeName = escapeHtml(displayName);
 
     const labelHtml =
@@ -521,7 +519,7 @@ class MapPopups {
     return `
       <div data-popup-tag="${escapeHtml(key)}" data-popup-tag-kind="${isDebug ? 'debug' : 'main'}" class="contents">
         <div class="shrink-0" style="${KeyIcon ? 'padding-left: 1.25em; text-indent: -1.25em;' : ''}">${labelHtml}</div>
-        <div class="min-w-0 text-right overflow-ellipsis overflow-hidden${isDebug ? ' font-mono' : ' font-medium'}">
+        <div class="min-w-0 overflow-ellipsis overflow-hidden${isDebug ? ' font-mono' : ''}">
           ${content}
         </div>
       </div>`;
