@@ -1125,6 +1125,7 @@ class MapPopups {
       ? escapeHtml(addressFromOsm)
       : `<span class="poi-popup-address-skeleton" aria-hidden="true">
               <span class="poi-popup-address-skeleton__line"></span>
+              <span class="poi-popup-address-skeleton__line"></span>
             </span>`;
 
     let html = `
