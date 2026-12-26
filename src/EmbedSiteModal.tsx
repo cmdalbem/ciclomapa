@@ -23,9 +23,8 @@ export const DEFAULT_EMBED_WIDTH = '100%';
 export const DEFAULT_EMBED_HEIGHT = '400';
 export const EMBED_DIALOG_WIDTH = 640;
 
-// The preview is smaller than the app map, so the same zoom looks tighter.
-// One level out is a rough stand-in for that size gap.
-const EMBED_ZOOM_OUT = 2;
+// The preview is smaller than the app map, so the dialog always starts at this zoom.
+const EMBED_INITIAL_ZOOM = 10;
 
 type Viewport = { lat: number; lng: number; zoom: number };
 
@@ -638,9 +637,7 @@ export default function EmbedSiteModal({
       return;
     }
     const captured = readViewport(getViewport, lat, lng, zoom);
-    const current = captured
-      ? { ...captured, zoom: Math.max(0, captured.zoom - EMBED_ZOOM_OUT) }
-      : null;
+    const current = captured ? { ...captured, zoom: EMBED_INITIAL_ZOOM } : null;
     setViewport(current);
     aimPreview(current);
     if (current) {
@@ -649,7 +646,7 @@ export default function EmbedSiteModal({
       setZoomInput(formatEmbedZoom(current.zoom));
       syncedCameraRef.current = current;
     }
-    // Capture the map camera once, when the dialog opens, one zoom level out.
+    // Capture the map center once, when the dialog opens, and start at zoom 10.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 

@@ -207,8 +207,17 @@ describe('EmbedSiteModal', () => {
     expect(preview.getAttribute('src')).toContain('z=11.00');
   });
 
-  it('starts the preview on the map center, one zoom level out', () => {
-    renderModal();
+  it('starts the preview on the map center at zoom 10', () => {
+    render(
+      <MemoryRouter initialEntries={['/curitiba?incorporar&lat=-25.4&lng=-49.2&z=15']}>
+        <EmbedSiteModal
+          area="Curitiba, Paraná, Brasil"
+          lat={viewport.lat}
+          lng={viewport.lng}
+          zoom={15}
+        />
+      </MemoryRouter>
+    );
     const preview = screen.getByTitle('Prévia do mapa incorporado');
     expect(preview.getAttribute('src')).toContain('lat=-25.4284000');
     expect(preview.getAttribute('src')).toContain('lng=-49.2733000');
