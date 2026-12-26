@@ -237,6 +237,7 @@ type BodyProps = {
   heightInput: string;
   width: string | null;
   height: string | null;
+  previewHeight: string;
   previewSrc: string;
   previewRef: React.RefObject<HTMLIFrameElement | null>;
   snippet: string;
@@ -267,6 +268,7 @@ function EmbedDialogBody({
   heightInput,
   width,
   height,
+  previewHeight,
   previewSrc,
   previewRef,
   snippet,
@@ -300,13 +302,13 @@ function EmbedDialogBody({
 
       <div>
         <div className="overflow-hidden rounded-xl border border-black border-opacity-10">
-          {previewSrc && height ? (
+          {previewSrc && previewHeight ? (
             <iframe
               ref={previewRef}
               src={previewSrc}
               title="Prévia do mapa incorporado"
               width={width || '100%'}
-              height={Number(height)}
+              height={Number(previewHeight)}
               style={{ border: 0, maxWidth: '100%', display: 'block' }}
             />
           ) : (
@@ -587,6 +589,8 @@ export default function EmbedSiteModal({
   const [theme, setTheme] = useState<ThemePreference>('system');
   const [widthInput, setWidthInput] = useState(DEFAULT_EMBED_WIDTH);
   const [heightInput, setHeightInput] = useState(DEFAULT_EMBED_HEIGHT);
+  // Last valid height, so a half-typed draft does not tear down the preview.
+  const [previewHeight, setPreviewHeight] = useState(DEFAULT_EMBED_HEIGHT);
   const [copied, setCopied] = useState(false);
   const copiedTimerRef = useRef<number | null>(null);
   const [cameraPending, setCameraPending] = useState(false);
@@ -623,6 +627,7 @@ export default function EmbedSiteModal({
       setTheme('system');
       setWidthInput(DEFAULT_EMBED_WIDTH);
       setHeightInput(DEFAULT_EMBED_HEIGHT);
+      setPreviewHeight(DEFAULT_EMBED_HEIGHT);
       setCopied(false);
       if (copiedTimerRef.current != null) {
         window.clearTimeout(copiedTimerRef.current);
@@ -687,12 +692,13 @@ export default function EmbedSiteModal({
       const next = viewportFromEmbedSearch(search);
       const asked = previewCameraRef.current;
       if (!next || !asked) return;
-      if (sameViewport(next, asked)) {
-        seenPreviewCameraRef.current = true;
+      // Until the iframe shows the camera we asked for, ignore the previous document.
+      if (!seenPreviewCameraRef.current) {
+        if (sameViewport(next, asked)) seenPreviewCameraRef.current = true;
         return;
       }
-      // Ignore the previous document while the iframe is still loading the camera we asked for.
-      if (!seenPreviewCameraRef.current || sameViewport(next, viewportRef.current)) return;
+      // After that, a move back to the asked camera is just another camera.
+      if (sameViewport(next, viewportRef.current)) return;
       setViewport(next);
     }, 100);
     return () => window.clearInterval(timer);
@@ -737,6 +743,10 @@ export default function EmbedSiteModal({
     if (field === 'lng') setLngInput(formatEmbedLng(current.lng));
     if (field === 'zoom') setZoomInput(formatEmbedZoom(current.zoom));
   };
+
+  useEffect(() => {
+    if (height) setPreviewHeight(height);
+  }, [height]);
 
   const snippet =
     viewport && parsedLat != null && parsedLng != null && parsedZoom != null && width && height
@@ -794,6 +804,7 @@ export default function EmbedSiteModal({
       heightInput={heightInput}
       width={width}
       height={height}
+      previewHeight={previewHeight}
       previewSrc={previewSrc}
       previewRef={previewRef}
       snippet={snippet}

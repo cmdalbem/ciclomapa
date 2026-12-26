@@ -161,6 +161,14 @@ describe('App city / slug helpers', () => {
     expect(app.state.lng).toBeCloseTo(-38.4812772);
   });
 
+  it('keeps an embed camera even when it is outside the slug city', () => {
+    const app = mountApp('/salvador?embed=true&lat=-25.4469028&lng=-49.2580746&z=12.27').current;
+    expect(app.urlViewportFitsRouteCity()).toBe(false);
+    expect(app.state.lat).toBeCloseTo(-25.4469028);
+    expect(app.state.lng).toBeCloseTo(-49.2580746);
+    expect(app.state.zoom).toBeCloseTo(12.27);
+  });
+
   it('keeps a URL camera that is still in the slug city', () => {
     const app = mountApp('/salvador?lat=-13.0100000&lng=-38.5100000&z=14').current;
     expect(app.hasExplicitViewportInURL()).toBe(true);
