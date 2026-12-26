@@ -95,6 +95,7 @@ export default function AppLayout({
               shouldShowCityBoundary={handlers.shouldShowCityBoundary}
               updateLengths={handlers.updateLengths}
               embedMode={state.embedMode}
+              embedPreview={state.embedPreview}
               debugMode={state.debugMode}
               isDarkMode={state.isDarkMode}
               setMapRef={handlers.setMapRef}

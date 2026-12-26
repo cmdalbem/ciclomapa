@@ -241,8 +241,8 @@ class Map extends Component {
   }
 
   /**
-   * Clean mode: hide map-supplied symbol layers that render text (streets, places, POIs, etc.), not CicloMapa data.
-   * When clean mode is off, restore each layer’s original visibility from the style.
+   * Hide map-supplied symbol layers that render text (streets, places, POIs, etc.), not CicloMapa data.
+   * Used by clean mode and by the embed dialog preview. When both are off, restore each layer’s original visibility.
    */
   applyCleanModeBasemapLabels() {
     const map = this.map;
@@ -264,7 +264,7 @@ class Map extends Component {
       this.basemapTextLayerDefaultVisibility = defaults;
     }
 
-    const hide = Boolean(this.props.cleanMode);
+    const hide = Boolean(this.props.cleanMode || this.props.embedPreview);
     for (const layer of styleLayers) {
       if (layer.type !== 'symbol') continue;
       if (CICLOMAPA_DATA_SOURCES.has(layer.source)) continue;
@@ -1854,7 +1854,10 @@ class Map extends Component {
       this.applyFavoriteMarkers(this.props.favorites);
     }
 
-    if (this.props.cleanMode !== prevProps.cleanMode) {
+    if (
+      this.props.cleanMode !== prevProps.cleanMode ||
+      this.props.embedPreview !== prevProps.embedPreview
+    ) {
       this.applyCleanModeBasemapLabels();
       this.updateLayerVisibility();
     }
