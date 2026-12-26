@@ -138,6 +138,35 @@ describe('MapPopups POI address helpers', () => {
       expect(el.style.getPropertyValue('--popup-text-color')).toBe('');
     });
 
+    it('escapes the cycleway name in the popup html', () => {
+      popupEl();
+      const popups = createPopups({});
+      popups.showCyclewayPopup(
+        {
+          lngLat: { lng: -46.63, lat: -23.55 },
+          features: [
+            {
+              id: 1,
+              source: 'geojson',
+              properties: {
+                id: 'way/1',
+                name: '<img src=x onerror=alert(1)>',
+                highway: 'cycleway',
+              },
+            },
+          ],
+        },
+        {
+          id: 'ciclovia',
+          name: 'Ciclovia',
+          style: { lineColor: '#386641', textColor: '#FFFFFF' },
+        }
+      );
+      const html = popups.cyclewayPopup.setHTML.mock.calls[0][0];
+      expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
+      expect(html).not.toContain('<img src=x onerror=alert(1)>');
+    });
+
     it('still tints production typology popups', () => {
       const el = popupEl();
       const popups = createPopups({});

@@ -43,7 +43,10 @@ class EditModal extends Component {
           <img src="/osm.svg" alt="OpenStreetMap" className="h-24 w-24 mb-4" />
           <p>
             Você vai ser levado ao OpenStreetMap (OSM), o banco de dados aberto de mapas que
-            alimenta o CicloMapa. O editor abre na área que você está vendo, e suas mudanças
+            alimenta o CicloMapa.{' '}
+            {this.props.osmUrl
+              ? 'A página deste local abre no OSM, e suas mudanças'
+              : 'O editor abre na área que você está vendo, e suas mudanças'}{' '}
             aparecem aqui na próxima atualização dos dados.
           </p>
 

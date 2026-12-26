@@ -544,6 +544,17 @@ function TopBar(props) {
                     <IconMap aria-hidden />
                     Legenda do mapa
                   </button>
+                  <button
+                    type="button"
+                    className="topbar-menu-row"
+                    onClick={() => {
+                      setOverflowOpen(false);
+                      showEmbedDialog();
+                    }}
+                  >
+                    <IconEmbed aria-hidden />
+                    Incorporar no seu site
+                  </button>
                   <div className="topbar-menu-divider" />
                   <Link
                     to={PRIVACY_POLICY_PATH}

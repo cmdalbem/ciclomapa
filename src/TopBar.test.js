@@ -291,6 +291,16 @@ describe('TopBar (mobile)', () => {
     expect(menu).not.toHaveTextContent('Métricas');
   });
 
+  it('opens the embed dialog from the mobile drawer', async () => {
+    renderTopBar();
+    fireEvent.click(screen.getByRole('button', { name: 'Mais opções' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Incorporar no seu site' }));
+    expect(screen.getByTestId('location')).toHaveTextContent('/porto-alegre?incorporar');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Mais opções' })).not.toBeInTheDocument()
+    );
+  });
+
   it('closes the drawer after Sobre or Legenda do mapa', async () => {
     renderTopBar();
     fireEvent.click(screen.getByRole('button', { name: 'Mais opções' }));

@@ -1032,7 +1032,7 @@ class MapPopups {
                 <div class="md:text-2xl text-lg mt-2 md:mb-5 mb-3 tracking-tight">
                     ${
                       properties.name
-                        ? properties.name
+                        ? escapeHtml(properties.name)
                         : '<span class="italic opacity-50">Via sem nome</span>'
                     }
                 </div>
