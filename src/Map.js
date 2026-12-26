@@ -42,7 +42,7 @@ import Analytics from './Analytics.js';
 import AirtableDatabase from './AirtableDatabase.js';
 import CommentModal from './CommentModal.js';
 import NewCommentCursor from './NewCommentCursor.js';
-import MapPopups from './MapPopups.js';
+import MapPopups, { BICYCLE_PARKING_TYPES } from './MapPopups.js';
 import { readFavorites, removeFavorite, toggleFavorite } from './favoritesStore';
 import { adjustColorBrightness } from './utils/utils.js';
 import debounce from 'lodash.debounce';
@@ -50,6 +50,7 @@ import { getCurrentSunPosition } from './sunPositionUtils';
 import { arrowIconsByLayer, arrowIcons, arrowSdf, iconsMap, poiDotSdf } from './features/map/icons';
 import { flyMapTo } from './features/map/mapCamera.js';
 import userLocationCache from './features/geolocation/userLocationCache.js';
+import { POPUP_SHEET_PEEK_PX } from './components/MobilePopupSheet.jsx';
 
 import './Map.css';
 
@@ -85,6 +86,24 @@ const PMTILES_LAYER_SUFFIX = '--pmtiles';
 /** Splits a POI layer by geometry: the circles layer is points only, the area dots take the rest. */
 const POI_POINT_GEOMETRY = ['==', ['geometry-type'], 'Point'];
 const POI_NON_POINT_GEOMETRY = ['!=', ['geometry-type'], 'Point'];
+
+/** Unnamed bike parkings use the type translation as the marker label. */
+const BIKE_PARKING_TYPE_LABEL_MATCH = ['match', ['to-string', ['get', 'bicycle_parking']]];
+for (const [value, note] of Object.entries(BICYCLE_PARKING_TYPES)) {
+  if (note.label) {
+    BIKE_PARKING_TYPE_LABEL_MATCH.push(value, note.label);
+  }
+}
+BIKE_PARKING_TYPE_LABEL_MATCH.push('');
+
+const BIKE_PARKING_LABEL_FIELD = [
+  'case',
+  ['all', ['has', 'name'], ['!=', ['to-string', ['get', 'name']], '']],
+  ['get', 'name'],
+  ['has', 'bicycle_parking'],
+  BIKE_PARKING_TYPE_LABEL_MATCH,
+  '',
+];
 
 const MISSING_BASEMAP_IMAGES = new Set([
   'turning-circle-outline',
@@ -386,7 +405,12 @@ class Map extends Component {
       description: l.description,
       minzoom: l.zoomThreshold,
       layout: {
-        'text-field': l.name !== 'Estações' ? ['get', 'name'] : '',
+        'text-field':
+          l.icon === 'poi-bikeparking'
+            ? BIKE_PARKING_LABEL_FIELD
+            : l.name !== 'Estações'
+              ? ['get', 'name']
+              : '',
         'text-font': ['IBM Plex Sans Medium'],
         'text-letter-spacing': 0.05,
         'text-max-width': 8,
@@ -822,7 +846,8 @@ class Map extends Component {
     this.map.easeTo({
       center: [lng, lat],
       zoom: 17,
-      padding: { bottom: 50 },
+      // Clear the peek sheet so the selected place stays visible above it.
+      padding: { bottom: POPUP_SHEET_PEEK_PX },
     });
   }
 

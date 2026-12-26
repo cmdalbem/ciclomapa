@@ -25,7 +25,9 @@ class EditModal extends Component {
                 <a
                   target="_blank"
                   rel="noopener noreferrer"
-                  href={getOsmUrl(this.props.lat, this.props.lng, this.props.z)}
+                  href={
+                    this.props.osmUrl || getOsmUrl(this.props.lat, this.props.lng, this.props.z)
+                  }
                 >
                   Editar no OSM
                   <HiOutlineExternalLink className="ml-1" />
@@ -42,7 +44,7 @@ class EditModal extends Component {
           <p>
             Você vai ser levado ao OpenStreetMap (OSM), o banco de dados aberto de mapas que
             alimenta o CicloMapa. O editor abre na área que você está vendo, e suas mudanças
-            aparecem aqui em até um dia.
+            aparecem aqui na próxima atualização dos dados.
           </p>
 
           <p className="mb-6 mt-3">

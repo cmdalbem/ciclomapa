@@ -1,5 +1,41 @@
 import mapboxgl from 'mapbox-gl';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { GiStreetLight } from 'react-icons/gi';
+import { MdOutlineTireRepair } from 'react-icons/md';
+import {
+  PiBicycle,
+  PiCurrencyDollar,
+  PiGear,
+  PiHammer,
+  PiPhone,
+  PiSpeedometer,
+  PiWarehouse,
+  PiWheelchair,
+} from 'react-icons/pi';
+import { TbRoad } from 'react-icons/tb';
+import {
+  HiOutlineArrowRight,
+  HiOutlineBars3BottomLeft,
+  HiOutlineBuildingOffice,
+  HiOutlineCalendar,
+  HiOutlineChatBubbleLeft,
+  HiOutlineClock,
+  HiOutlineCreditCard,
+  HiOutlineCurrencyDollar,
+  HiOutlineDevicePhoneMobile,
+  HiOutlineEnvelope,
+  HiOutlineShieldCheck,
+  HiOutlineVideoCamera,
+  HiOutlineWrench,
+  HiOutlineWrenchScrewdriver,
+  HiOutlineKey,
+  HiOutlineLink,
+  HiOutlineMapPin,
+  HiOutlineSparkles,
+  HiOutlineSquares2X2,
+  HiOutlineUsers,
+  HiPencilSquare,
+} from 'react-icons/hi2';
 
 import './MapPopups.css';
 import './components/MapperBox.css';
@@ -17,7 +53,15 @@ import {
 } from './config/constants.js';
 import { getPlaceTypeIconElement } from './GooglePlacesGeocoder.js';
 import { isFavorite, isFavoriteById } from './favoritesStore';
+import { MobilePopup } from './components/MobilePopupSheet';
 import { API_TYPES, trackCall } from './dev/apiTracker.js';
+import bikeParkingAnchorsIcon from './img/icons/bike-parkings/anchors.svg';
+import bikeParkingBollardIcon from './img/icons/bike-parkings/bollard.svg';
+import bikeParkingHelixIcon from './img/icons/bike-parkings/helix.svg';
+import bikeParkingStandsIcon from './img/icons/bike-parkings/stands.svg';
+import bikeParkingWallLoopsIcon from './img/icons/bike-parkings/wall_loops.svg';
+import bikeParkingWaveIcon from './img/icons/bike-parkings/wave.svg';
+import bikeParkingWideStandsIcon from './img/icons/bike-parkings/wide_stands.svg';
 
 /** POI address line from Overpass tags; Nominatim fallback (https://operations.osmfoundation.org/policies/nominatim/). */
 
@@ -65,8 +109,274 @@ function renderPlaceTypeIconHtml(types) {
 const FAV_HEART_OUTLINE_SVG = `<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" class="react-icon mb-0.5 mr-1" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z"/></svg>`;
 const FAV_HEART_FILLED_SVG = `<svg fill="currentColor" stroke="currentColor" stroke-width="0" viewBox="0 0 24 24" class="react-icon mb-0.5 mr-1" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M11.645 20.91l-.007-.003-.022-.012a15.247 15.247 0 01-.383-.218 25.18 25.18 0 01-4.244-3.17C4.688 15.36 2.25 12.174 2.25 8.25 2.25 5.322 4.714 3 7.688 3A5.5 5.5 0 0112 5.052 5.5 5.5 0 0116.313 3c2.973 0 5.437 2.322 5.437 5.25 0 3.925-2.438 7.111-4.739 9.256a25.175 25.175 0 01-4.244 3.17l-.022.012-.007.004-.002.001h-.002L12 21.12l-1.645-.211z" clip-rule="evenodd"/></svg>`;
 const DIRECTIONS_ICON_SVG = `<svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" class="react-icon mb-0.5 mr-1" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg>`;
-const COMMENT_ICON_SVG = `<svg fill="currentColor" viewBox="0 0 12 12" class="react-icon mb-0.5 mr-1" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" clip-rule="evenodd" d="M5.5 1.28953e-06C6.7728 1.28953e-06 8.02305 0.101033 9.24609 0.293947C10.2822 0.458667 11 1.43545 11 2.5332V5.92969C10.9998 7.02731 10.2821 8.00424 9.24609 8.16895C8.23004 8.32913 7.19514 8.42589 6.14453 8.4541C6.09235 8.4552 6.0421 8.47721 6.00488 8.5166L3.81348 10.877C3.75856 10.936 3.6884 10.9759 3.6123 10.9922C3.53618 11.0085 3.45745 10.9997 3.38574 10.9678C3.314 10.9358 3.25216 10.882 3.20898 10.8125C3.16593 10.7431 3.14273 10.6615 3.14258 10.5781V8.34668C2.67824 8.30092 2.21523 8.24099 1.75391 8.16797C0.717811 8.00437 0 7.02649 0 5.92871V2.53418C0 1.4364 0.717811 0.457542 1.75391 0.293947C2.99428 0.0978829 4.24634 -0.00041067 5.5 1.28953e-06ZM4.75 4H2.75V5L4.75 5.01465V7H5.75V5.01465L7.75 5V4H5.75V2H4.75V4Z"/></svg>`;
-const EDIT_ICON_SVG = `<svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 12 12" class="react-icon mb-0.5 mr-1" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M1 8.91695V11H3.08304L8.91638 5.16667L6.83333 3.08362L1 8.91695ZM10.8375 3.24552C11.0542 3.02888 11.0542 2.67893 10.8375 2.4623L9.5377 1.16248C9.32107 0.945841 8.97111 0.945841 8.75448 1.16248L7.73795 2.179L9.821 4.26205L10.8375 3.24552Z"/></svg>`;
+/** Yes/no tags. Only used by the icon review dashboard to flag boolean keys. */
+export const POPUP_BOOLEAN_TAG_KEYS = new Set([
+  'covered',
+  'fee',
+  'lit',
+  'oneway',
+  'oneway:bicycle',
+  'payment:cash',
+  'payment:credit_cards',
+  'payment:debit_cards',
+  'payment:mobile_app',
+  'supervised',
+  'surveillance',
+  'tunnel',
+  'wheelchair',
+]);
+
+/** Icons for the main tag keys. Keys without one keep an empty slot so the labels still line up. */
+export const TAG_KEY_ICONS = {
+  capacity: HiOutlineUsers,
+  description: HiOutlineBars3BottomLeft,
+  operator: HiOutlineBuildingOffice,
+  maxspeed: PiSpeedometer,
+  surface: TbRoad,
+  access: HiOutlineKey,
+  opening_hours: HiOutlineClock,
+  bicycle_parking: HiOutlineSquares2X2,
+  website: HiOutlineLink,
+  phone: PiPhone,
+  email: HiOutlineEnvelope,
+  note: HiOutlineChatBubbleLeft,
+  'note:pt': HiOutlineChatBubbleLeft,
+  start_date: HiOutlineCalendar,
+  lit: GiStreetLight,
+  oneway: HiOutlineArrowRight,
+  'oneway:bicycle': HiOutlineArrowRight,
+  covered: PiWarehouse,
+  wheelchair: PiWheelchair,
+  surveillance: HiOutlineVideoCamera,
+  supervised: HiOutlineShieldCheck,
+  fee: PiCurrencyDollar,
+  'payment:cash': HiOutlineCurrencyDollar,
+  'payment:credit_cards': HiOutlineCreditCard,
+  'payment:debit_cards': HiOutlineCreditCard,
+  'payment:mobile_app': HiOutlineDevicePhoneMobile,
+  'service:bicycle:repair': HiOutlineWrench,
+  'service:bicycle:tools': HiOutlineWrenchScrewdriver,
+  'service:bicycle:pump': MdOutlineTireRepair,
+  'service:bicycle:second_hand': PiBicycle,
+  'service:bicycle:cleaning': HiOutlineSparkles,
+  'service:bicycle:parts': PiGear,
+  'service:bicycle:rental': PiBicycle,
+  'service:bicycle:diy': PiHammer,
+  'service:bicycle:retail': PiBicycle,
+  'addr:street': HiOutlineMapPin,
+  'addr:housenumber': HiOutlineMapPin,
+};
+
+/**
+ * Documented bicycle_parking values from the OSM wiki, sorted by Taginfo usage.
+ * https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+ * Counts are objects tagged bicycle_parking=* on 2026-12-26, out of 807,649.
+ * https://taginfo.openstreetmap.org/keys/bicycle_parking
+ * Each type has the Taginfo count and share on one comment line, then the OSM wiki description,
+ * then a link to that documentation.
+ * label is the Portuguese name shown in the popup. icon is set when a matching SVG exists.
+ * text is set when we have a description.
+ * Text adapted from the bike de boa guide (github.com/bikedeboa/bikedeboa, MIT, Cristiano Dalbem).
+ * Icons live in src/img/icons/bike-parkings, named after the OSM bicycle_parking value.
+ * The icon is drawn small on the Tipo row.
+ */
+export const BICYCLE_PARKING_TYPES = {
+  // 494,176 · 61.19%
+  // A bent piece of metal against which you can lean your entire bicycle.
+  // Makes it possible to lock the frame and a wheel to it.
+  // https://wiki.openstreetmap.org/wiki/Tag:bicycle_parking=stands
+  stands: {
+    label: 'U invertido',
+    icon: bikeParkingStandsIcon,
+    text: 'Se bem fixado no chão é considerado o melhor tipo de bicicletário. Dá pra prender o quadro e usar cadeado ulock.',
+  },
+  // 147,762 · 18.30%
+  // Narrow slots that stabilize both sides of a single bicycle wheel,
+  // without providing support to the bicycle frame. Often called wheelbenders.
+  // The rack does not have to be mounted on a wall.
+  // https://wiki.openstreetmap.org/wiki/Tag:bicycle_parking=wall_loops
+  wall_loops: {
+    label: 'De roda',
+    icon: bikeParkingWallLoopsIcon,
+    text: 'Também conhecido como entorta-roda, porque a bicicleta fica mal apoiada e não dá pra prender o quadro. Infelizmente é muito comum no Brasil.',
+  },
+  // 33,289 · 4.12%
+  // A rack can hold several bicycles. Often called wheelbenders.
+  // This type of parking lacks side-support for the bicycle frame.
+  // https://wiki.openstreetmap.org/wiki/Tag:bicycle_parking=rack
+  rack: {
+    label: 'Rack',
+    icon: null,
+    text: 'A descrição do OSM é incerta e provavelmente mal utilizada no Brasil. Costuma ser um cabide ou uma fileira de argolas.',
+  },
+  // 29,083 · 3.60%
+  // A custom-built closed shed in which many bikes can be stored,
+  // possibly with individual stands inside.
+  // https://wiki.openstreetmap.org/wiki/Tag:bicycle_parking=shed
+  shed: {
+    label: 'Abrigo',
+    icon: null,
+    text: 'Abrigo fechado pra guardar várias bikes, às vezes com suportes dentro. Costuma ser mais seguro do que deixar a bike na rua.',
+  },
+  // 23,680 · 2.93%
+  // A special kind of bollard designed for bike locking. Generally, the bike is locked
+  // to the central pole and arms of some sort prevent thieves from simply lifting the bike over the pole.
+  // https://wiki.openstreetmap.org/wiki/Tag:bicycle_parking=bollard
+  bollard: {
+    label: 'Bollard',
+    icon: bikeParkingBollardIcon,
+    text: 'Poste feito pra prender a bike. A argola, ou os braços, impedem que ela seja levantada por cima. Se o cadeado alcançar, dá pra prender o quadro.',
+  },
+  // 12,676 · 1.57%
+  // A modern variation of wall-loops. The bicycle is supported by an additional frame.
+  // Makes it possible to lock the frame and a wheel to it.
+  // https://wiki.openstreetmap.org/wiki/Tag:bicycle_parking=safe_loops
+  safe_loops: {
+    label: 'De roda com apoio',
+    icon: null,
+    text: 'Parecido com o de roda, mas com uma estrutura a mais que segura a bike. Dá pra prender o quadro e a roda.',
+  },
+  // 8,707 · 1.08%
+  // A single metal tube bent into multiple loops, to which multiple bikes can be locked
+  // at a single point, perpendicular to the stand.
+  // https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+  wave: {
+    label: 'Onda',
+    icon: bikeParkingWaveIcon,
+    text: 'Um tubo só, dobrado em várias ondas. A bike encosta de lado e normalmente só dá pra prender num ponto, então ela tomba com mais facilidade do que num U invertido.',
+  },
+  // 8,683 · 1.08%
+  // Parking takes the form of lockers which enclose bicycles fully and individually,
+  // typically secured with some form of key or combination system.
+  // https://wiki.openstreetmap.org/wiki/Tag:bicycle_parking=lockers
+  lockers: {
+    label: 'Armários',
+    icon: null,
+    text: 'Cada bike fica num armário fechado, geralmente com chave ou senha. É dos tipos mais seguros, e aparece bastante em estação.',
+  },
+  // 8,576 · 1.06%
+  // Like shed, but with a proper building, which means that bicycles are protected
+  // from the elements.
+  // https://wiki.openstreetmap.org/wiki/Tag:bicycle_parking=building
+  building: {
+    label: 'Edifício',
+    icon: null,
+    text: 'Parecido com um abrigo, mas num prédio de verdade, então a bike fica protegida do tempo. Pode ter horário e controle de acesso.',
+  },
+  // 8,500 · 1.05%
+  // A type of stand with a wide bent piece of metal against which you can lean your
+  // entire bicycle. Wider than a regular stand: one can park bicycles on each side without
+  // handlebars standing in the way.
+  // https://wiki.openstreetmap.org/wiki/Tag:bicycle_parking=wide_stands
+  wide_stands: {
+    label: 'U invertido grande',
+    icon: bikeParkingWideStandsIcon,
+    text: 'Versão maior do U invertido, normalmente bem fixada no chão. Dá pra prender o quadro e usar cadeado ulock.',
+  },
+  // 6,377 · 0.79%
+  // An area designated for the parking of bicycles, but without any kind of
+  // racks or stands. No security.
+  // https://wiki.openstreetmap.org/wiki/Tag:bicycle_parking=floor
+  floor: {
+    label: 'Área livre',
+    icon: null,
+    text: 'Área marcada pra deixar bike, sem suporte nenhum. Não tem onde prender a bike no local.',
+  },
+  // 4,087 · 0.51%
+  // An anchor: a relatively small loop, through which a lock is threaded to park
+  // one's bicycle, hammered into a wall, the ground, or boulders, or mounted on a post.
+  // https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+  anchors: {
+    label: 'Pendurado',
+    icon: bikeParkingAnchorsIcon,
+    text: 'Também conhecido como varal, lembra uma goleira com ganchos na parede. Cuidado: alguns só deixam prender pela roda, a menos que se use uma trava flexível.',
+  },
+  // 2,031 · 0.25%
+  // A metal structure with holders where the handlebar of a bicycle may be mounted
+  // in order to park the bicycle. The bicycle often has one or both wheels off the ground.
+  // https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+  handlebar_holder: { label: null, icon: null, text: null },
+  // 1,999 · 0.25%
+  // Slots in the ground for a wheel. No security.
+  // https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+  ground_slots: { label: 'Fendas no chão', icon: null, text: null },
+  // 1,793 · 0.22%
+  // A two-tier rack, where two bicycles can be stored above each other.
+  // https://wiki.openstreetmap.org/wiki/Tag:bicycle_parking=two-tier
+  'two-tier': { label: null, icon: null, text: null },
+  // 1,329 · 0.16%
+  // Notably large or well-used railings, fences, or other street furniture which
+  // nobody objects to having bikes chained to for short periods of time.
+  // https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+  informal: { label: 'Informal', icon: null, text: null },
+  // 1,081 · 0.13%
+  // Indicates bicycle parking is explicitly disallowed. Not a parking type.
+  // https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+  no: { icon: null, text: null },
+  // 636 · 0.08%
+  // A lean-to bracket with possibility to use a lock through eyelet.
+  // The seat tube can be held by the stand.
+  // https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+  lean_and_stick: { icon: null, text: null },
+  // 315 · 0.04%
+  // A combination of container and stand in which many bikes can be stored,
+  // the front wheel being encased to prevent removal.
+  // https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+  streetpod: { label: null, icon: null, text: null },
+  // 199 · 0.02%
+  // Bicycle is parked or hanged in vertical position.
+  // https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+  upright_stands: { icon: null, text: null },
+  // 199 · 0.02%
+  // A bar where you place the tip of your saddle, lifting the rear wheel off the ground.
+  // https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+  saddle_holder: { icon: null, text: null },
+  // 177 · 0.02%
+  // A bar attached to a wall and designed as a bike parking.
+  // As a rule, separate places for bikes are not marked.
+  // https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+  crossbar: { icon: null, text: null },
+  // 89 · 0.01%
+  // A bicycle tree.
+  // https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+  tree: { label: 'Árvore', icon: null, text: null },
+  // 89 · 0.01%
+  // A stand which features two chains and the ability to lock the bike from the frame.
+  // https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+  arcadia: { icon: null, text: null },
+  // 56 · 0.01%
+  // A stand featuring a turning bar, with which the bicycle is locked.
+  // Having two lock points, it makes possible to attach both the frame and wheel.
+  // The lock is activated using NFC or an app.
+  // https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+  smart_dock: { icon: null, text: null },
+  // 28 · <0.01%
+  // A log with slots used as an improvised, antique-style parking lot.
+  // It does not protect bicycles from theft.
+  // https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+  log_with_slots: { icon: null, text: null },
+  // 17 · <0.01%
+  // Tense rope. Makes it possible to lock the frame and a wheel to it.
+  // https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+  rope: { label: 'Corda', icon: null, text: null },
+  // 12 · <0.01%
+  // A single metal helix, made usually from a steel tube. The slots are not vertical.
+  // https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+  helix: {
+    label: 'Hélice',
+    icon: bikeParkingHelixIcon,
+    text: 'Uma mola de metal, comum em bicicletário de design. Os vãos são inclinados, a bike fica mal apoiada e pode cair. Se for usar, prende bem o quadro.',
+  },
+};
+
+/** Key/value tags: labels in the left column, values in the right. */
+// Cells stretch to the row height so the row lines line up. Text starts at the top of each cell.
+const TAG_GRID_CLASS = 'grid';
+const TAG_GRID_STYLE = 'grid-template-columns: fit-content(10rem) minmax(0, 1fr)';
+const COMMENT_ICON_SVG = `<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" class="react-icon mb-0.5 mr-1" height="1em" width="1em" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>`;
+const EDIT_ICON_SVG = renderToStaticMarkup(
+  <HiPencilSquare aria-hidden="true" className="react-icon mb-0.5 mr-1" height="1em" width="1em" />
+);
 const STREET_VIEW_ICON_SVG = `<svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" class="react-icon mb-0.5 mr-1" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
 const MAPILLARY_ICON_SVG = `<svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" class="react-icon mb-0.5 mr-1" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>`;
 
@@ -269,10 +579,12 @@ class MapPopups {
     // "closeOnClick: false" enables chaining clicks continually
     //   from POI to POI, otherwise clicking on another POI would
     //   just close the popup from the previous one.
-    this.cyclewayPopup = new mapboxgl.Popup({
-      className: 'popup-big',
-      closeOnClick: true,
-    });
+    this.cyclewayPopup = IS_MOBILE
+      ? new MobilePopup()
+      : new mapboxgl.Popup({
+          className: 'popup-big',
+          closeOnClick: true,
+        });
     this.cyclewayPopup.on('close', (e) => {
       if (this.selectedCycleway) {
         try {
@@ -290,27 +602,35 @@ class MapPopups {
       this.selectedCyclewayFeatureState = null;
     });
 
-    this.commentPopup = new mapboxgl.Popup({
-      className: 'popup-big',
-      closeOnClick: true,
-      offset: 25,
-    });
+    this.commentPopup = IS_MOBILE
+      ? new MobilePopup()
+      : new mapboxgl.Popup({
+          className: 'popup-big popup-comment',
+          closeOnClick: true,
+          offset: 25,
+          // Mapbox defaults to 240px. Comment text has no action buttons to size the card.
+          maxWidth: '478px',
+        });
 
-    this.poiPopup = new mapboxgl.Popup({
-      className: 'popup-big',
-      closeOnClick: true,
-      offset: 25,
-    });
+    this.poiPopup = IS_MOBILE
+      ? new MobilePopup()
+      : new mapboxgl.Popup({
+          className: 'popup-big',
+          closeOnClick: true,
+          offset: 25,
+        });
     this.poiPopup.on('close', () => {
       this.poiAddressAbortController?.abort();
       this.poiAddressAbortController = null;
     });
 
-    this.searchResultPopup = new mapboxgl.Popup({
-      className: 'popup-big',
-      closeOnClick: true,
-      offset: 25,
-    });
+    this.searchResultPopup = IS_MOBILE
+      ? new MobilePopup()
+      : new mapboxgl.Popup({
+          className: 'popup-big',
+          closeOnClick: true,
+          offset: 25,
+        });
 
     this.routeTooltips = [];
     this.poiAddressAbortController = null;
@@ -388,7 +708,25 @@ class MapPopups {
   }
 
   renderPropertyCell({ key, content, displayName, isDebug, description }) {
-    const labelColor = isDebug ? 'text-red-500 font-mono' : 'opacity-50';
+    // Keys without an icon get no slot at all, so their labels sit flush left.
+    // Own properties only: a tag like constructor=yes must not pick up Object.prototype.
+    const KeyIcon = !isDebug && Object.hasOwn(TAG_KEY_ICONS, key) ? TAG_KEY_ICONS[key] : null;
+    // Inline glyph on the label's first line, so it sits on the text baseline.
+    const iconHtml = KeyIcon
+      ? renderToStaticMarkup(
+          <KeyIcon
+            aria-hidden="true"
+            style={{
+              display: 'inline-block',
+              width: '1em',
+              height: '1em',
+              verticalAlign: '-0.125em',
+              marginRight: '0.25em',
+            }}
+          />
+        )
+      : '';
+    const labelColor = isDebug ? 'text-red-500 font-medium' : 'opacity-70';
     const safeName = escapeHtml(displayName);
 
     const labelHtml =
@@ -399,12 +737,12 @@ class MapPopups {
             </button>
             ${this.renderDebugTagTooltip(description)}
           </div>`
-        : `<div class="${labelColor}">${safeName}</div>`;
+        : `<div class="${labelColor}">${iconHtml}${safeName}</div>`;
 
     return `
-      <div data-popup-tag="${escapeHtml(key)}" data-popup-tag-kind="${isDebug ? 'debug' : 'main'}">
-        ${labelHtml}
-        <div class="overflow-ellipsis overflow-hidden${isDebug ? ' font-mono' : ''}">
+      <div data-popup-tag="${escapeHtml(key)}" data-popup-tag-kind="${isDebug ? 'debug' : 'main'}" class="contents">
+        <div class="shrink-0" style="${KeyIcon ? 'padding-left: 1.25em; text-indent: -1.25em;' : ''}">${labelHtml}</div>
+        <div class="min-w-0 overflow-ellipsis overflow-hidden${isDebug ? ' font-mono' : ''}">
           ${content}
         </div>
       </div>`;
@@ -412,6 +750,8 @@ class MapPopups {
 
   renderProperties(properties, { kind = 'poi' } = {}) {
     const mainCells = [];
+    // Keys without an icon go after the ones with one.
+    const mainCellsWithoutIcon = [];
     const debugPrimary = [];
     const debugOther = [];
     // Pedestrian/a11y tags that show up on shared paths but don't belong in the
@@ -422,8 +762,11 @@ class MapPopups {
       .filter((key) => (this.mapperMode ? true : !key.startsWith('ciclomapa:')))
       .forEach((key) => {
         const untranslatedValue = properties[key];
-        const translatedName = i18n[key];
-        const translatedValue = i18n[untranslatedValue];
+        // Own properties only, so OSM values like constructor=yes don't match Object.prototype.
+        const translatedName = Object.hasOwn(i18n, key) ? i18n[key] : undefined;
+        const translatedValue = Object.hasOwn(i18n, untranslatedValue)
+          ? i18n[untranslatedValue]
+          : undefined;
         const isLinkTag = key === 'website' || key === 'email' || key === 'facebook';
         const hideFromWayMain = kind === 'way' && poiOnlyTags.has(key);
 
@@ -456,16 +799,37 @@ class MapPopups {
           return;
         }
 
+        let cellContent = content;
+        if (!isDebug && key === 'bicycle_parking') {
+          const note = Object.hasOwn(BICYCLE_PARKING_TYPES, untranslatedValue)
+            ? BICYCLE_PARKING_TYPES[untranslatedValue]
+            : null;
+          if (note?.label) {
+            content = escapeHtml(note.label);
+          }
+          cellContent = content;
+          if (note?.icon) {
+            cellContent = `<span class="popup-parking-icon" style="--parking-icon: url('${note.icon}')" aria-hidden="true"></span>${content}`;
+          }
+          if (note?.text) {
+            cellContent += `<p class="mt-1 mb-0 text-sm opacity-70 leading-snug">${escapeHtml(note.text)}</p>`;
+          }
+        }
+
         const cell = this.renderPropertyCell({
           key,
-          content,
+          content: cellContent,
           displayName: isDebug ? key : translatedName || key,
           isDebug,
           description: isDebug ? getOsmDebugTagDescription(key) : undefined,
         });
 
         if (!isDebug) {
-          mainCells.push(cell);
+          if (key === 'bicycle_parking') {
+            mainCells.unshift(cell);
+            return;
+          }
+          (Object.hasOwn(TAG_KEY_ICONS, key) ? mainCells : mainCellsWithoutIcon).push(cell);
           return;
         }
 
@@ -481,10 +845,13 @@ class MapPopups {
     const primaryCells = debugPrimary.map((item) => item.cell);
 
     const mapperTagsHtml = this.renderMapperTagsHtml(primaryCells, debugOther);
-    const mainHtml =
-      mainCells.length > 0
-        ? `<div class="mt-4 md:text-sm text-xs"><div class="grid grid-cols-2 gap-3">${mainCells.join('')}</div></div>`
+    // Iconed rows first, then the rest. Either list alone is enough to show the grid.
+    const rowCells = [...mainCells, ...mainCellsWithoutIcon];
+    const rowsHtml =
+      rowCells.length > 0
+        ? `<div class="${TAG_GRID_CLASS}" style="${TAG_GRID_STYLE}">${rowCells.join('')}</div>`
         : '';
+    const mainHtml = rowsHtml ? `<div class="mt-4 text-sm popup-body">${rowsHtml}</div>` : '';
 
     return { mainHtml, mapperTagsHtml };
   }
@@ -495,12 +862,12 @@ class MapPopups {
 
     const visibleCells = primaryCells.length > 0 ? primaryCells : debugOther;
     const collapsedCells = primaryCells.length > 0 ? debugOther : [];
-    const primaryGrid = `<div class="grid grid-cols-2 gap-3">${visibleCells.join('')}</div>`;
+    const primaryGrid = `<div class="${TAG_GRID_CLASS}" style="${TAG_GRID_STYLE}">${visibleCells.join('')}</div>`;
     const moreBlock =
       collapsedCells.length > 0
         ? `<details class="popup-debug-tags__more">
             <summary class="popup-debug-tags__more-summary">Ver mais (${collapsedCells.length})</summary>
-            <div class="grid grid-cols-2 gap-3 popup-debug-tags__more-grid">${collapsedCells.join('')}</div>
+            <div class="${TAG_GRID_CLASS} popup-debug-tags__more-grid" style="${TAG_GRID_STYLE}">${collapsedCells.join('')}</div>
           </details>`
         : '';
 
@@ -529,7 +896,7 @@ class MapPopups {
     const actionsHtml = this.renderMapperLocationActions(coordinates);
     if (!mapperTagsHtml && !actionsHtml) return '';
     return `
-      <div class="cm-mapper-box mt-4 md:text-sm text-xs" data-mapper-box>
+      <div class="cm-mapper-box mt-4 text-sm popup-body" data-mapper-box>
         <div class="cm-mapper-box__label">Modo mapeador</div>
         ${mapperTagsHtml}
         ${actionsHtml}
@@ -598,7 +965,7 @@ class MapPopups {
       : '<span class="font-medium italic opacity-50">Local</span>';
     const addressLine = address ? escapeHtml(address) : '';
     const addressBlock = addressLine
-      ? `<div class="text-xs md:text-sm break-words opacity-60 leading-snug">${addressLine}</div>`
+      ? `<div class="text-sm break-words opacity-60 leading-snug">${addressLine}</div>`
       : '';
 
     const iconHtml = renderPlaceTypeIconHtml(placeTypes);
@@ -614,7 +981,7 @@ class MapPopups {
             <div class="flex items-start gap-3 mt-2 mb-3">
                 <div class="flex-shrink-0 flex items-start justify-center pt-0.5" aria-hidden="true">${iconHtml}</div>
                 <div class="flex-1 min-w-0">
-                    <div class="text-base md:text-lg font-semibold leading-tight tracking-tight break-words">${titleHtml}</div>
+                    <div class="text-base md:text-lg font-semibold leading-none tracking-tight break-words">${titleHtml}</div>
                     ${addressBlock}
                 </div>
             </div>
@@ -633,9 +1000,9 @@ class MapPopups {
   }
 
   /** Footer for map feature popups (POI, cycleway, …). Favorite control lives only in {@link getSearchResultFooter}. */
-  getFooter(osmUrl, color = 'black', coordinates = null) {
+  getFooter(osmUrl, coordinates = null) {
     return `
-            <div class="popup-footer-outer -mb-6 md:mt-8 mt-5 pt-4 pb-4 rounded-bl-lg rounded-br-lg" >
+            <div class="popup-footer-outer -mb-6 md:mt-5 mt-4 pt-2 pb-4 rounded-bl-lg rounded-br-lg" >
                 <div class="popup-footer-actions flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 px-4">
                 ${
                   (coordinates &&
@@ -650,19 +1017,21 @@ class MapPopups {
                   ''
                 }
 
-                <a class="flex-shrink-0 border border-opacity-25 border-${color} px-3 py-1.5 text-sm rounded-full whitespace-nowrap"
-                    target="_blank" rel="noopener"
-                    href="${osmUrl}"
+                <button type="button" class="flex-shrink-0 border bg-transparent text-inherit px-3 py-1.5 text-sm rounded-full whitespace-nowrap"
+                    style="border-color: color-mix(in srgb, var(--popup-text-color) 35%, transparent)"
+                    data-osm-url="${escapeHtml(osmUrl)}"
+                    onclick="document.dispatchEvent(new CustomEvent('openEditMapFromPopup', { detail: this.dataset.osmUrl }))"
                 >
                     ${EDIT_ICON_SVG}
                     Editar
-                </a>
+                </button>
 
                 ${
                   ENABLE_COMMENTS
                     ? `
                 <a  href="#"
-                    class="flex-shrink-0 border border-opacity-25 border-${color} px-3 py-1.5 text-sm rounded-full whitespace-nowrap"
+                    class="flex-shrink-0 border px-3 py-1.5 text-sm rounded-full whitespace-nowrap"
+                    style="border-color: color-mix(in srgb, var(--popup-text-color) 35%, transparent)"
                     onClick="document.dispatchEvent(new Event('newComment'));"
                 >
                     ${COMMENT_ICON_SVG}
@@ -678,43 +1047,40 @@ class MapPopups {
   showCommentPopup(e) {
     const coords = e.features[0].geometry.coordinates.slice();
     const properties = e.features[0].properties;
+    // Arrays and objects get serialized by Mapbox.
+    const tags = properties.tags ? JSON.parse(properties.tags).filter((t) => t !== 'Outros') : [];
+    const tagsHtml =
+      tags.length > 0
+        ? `<div class="flex flex-wrap gap-1.5 mt-3">${tags
+            .map(
+              (t) => `
+                    <div
+                        class="inline-flex items-center py-0 px-2 rounded-full font-semibold tracking-wide"
+                        style="background-color: var(--popup-text-color); color: var(--popup-text-color-on-primary);"
+                    >
+                        ${escapeHtml(t)}
+                    </div>`
+            )
+            .join('')}</div>`
+        : '';
+    const when = formatTimeAgo(properties.createdAt, { capitalizeFirstLetter: true });
 
-    let html = `
-            <div style="color: gray;">
-                ${formatTimeAgo(properties.createdAt, { capitalizeFirstLetter: true })}
-            </div>
-
-            <div style="
-                margin-top: .5em;
-                font-size: 18px;">
-                ${escapeHtml(properties.text)}
+    const html = `
+            <div>
+                ${tagsHtml}
+                <div class="mt-2 text-sm leading-snug break-words">
+                    ${escapeHtml(properties.text)}
+                </div>
+                <div class="mt-4 text-sm opacity-70 leading-snug">
+                    ${when ? `<div>${when}</div>` : ''}
+                    <div class="mt-1">
+                        Comentário enviado por alguém no CicloMapa para ajudar a melhorar o
+                        mapeamento neste ponto. Não é uma edição do OpenStreetMap: o mapa em si
+                        só muda quando alguém edita o OSM.
+                    </div>
+                </div>
             </div>
         `;
-
-    if (properties.tags) {
-      // Arrays and objects get serialized by Mapbox system
-      const tags = JSON.parse(properties.tags).filter((t) => t !== 'Outros');
-
-      if (tags.length > 0) {
-        html += `
-                <div style="
-                    margin-top: 2em;
-                    font-size: 14px;
-                    font
-                ">
-            `;
-
-        tags.forEach((t) => {
-          html += `
-                    <div class="inline-block py-1 px-3 rounded-full bg-gray-800 text-gray-300 mt-2 text-xs">
-                        ${escapeHtml(t)}
-                    </div>
-                `;
-        });
-
-        html += `</div>`;
-      }
-    }
 
     this.commentPopup.setLngLat(coords).setHTML(html).addTo(this.map);
     // Disabled while we probably don't really need it
@@ -751,7 +1117,7 @@ class MapPopups {
         ? '<span>Bicicletário/paraciclo</span>'
         : `<span class="font-medium italic opacity-50">${poiTypeMapFallback[poiType]}</span>`;
 
-    const addressClassesBase = 'text-xs md:text-sm break-words opacity-60 leading-snug';
+    const addressClassesBase = 'text-sm break-words opacity-60 leading-snug';
     const addressAttrs = addressFromOsm
       ? 'data-poi-address-slot'
       : 'data-poi-address-slot data-poi-address-pending aria-busy="true" aria-label="Carregando endereço"';
@@ -759,13 +1125,14 @@ class MapPopups {
       ? escapeHtml(addressFromOsm)
       : `<span class="poi-popup-address-skeleton" aria-hidden="true">
               <span class="poi-popup-address-skeleton__line"></span>
+              <span class="poi-popup-address-skeleton__line"></span>
             </span>`;
 
     let html = `
             <div class="flex items-start space-x-3 mt-2 mb-3">
                 <img src="${iconSrc}" class="w-9 h-9 md:w-10 md:h-10 flex-shrink-0 mt-0.5 md:mt-1 object-contain" alt="" />
                 <div class="flex-1 min-w-0">
-                    <div class="text-base md:text-lg font-semibold leading-tight tracking-tight break-words">${titleHtml}</div>
+                    <div class="text-base md:text-lg font-semibold leading-none tracking-tight break-words">${titleHtml}</div>
                     <div class="${addressClassesBase}" ${addressAttrs}>${addressInner}</div>
                 </div>
             </div>
@@ -774,7 +1141,7 @@ class MapPopups {
               kind: 'poi',
             })}
 
-            ${this.getFooter(osmUrl, 'white', [coords.lng, coords.lat])}
+            ${this.getFooter(osmUrl, [coords.lng, coords.lat])}
         `;
 
     this.poiPopup.setLngLat(coords).setHTML(html).addTo(this.map);
@@ -904,7 +1271,7 @@ class MapPopups {
                   kind: 'way',
                 })}
 
-                ${this.getFooter(osmUrl, 'black', [coords.lng, coords.lat])}
+                ${this.getFooter(osmUrl, [coords.lng, coords.lat])}
             </div>
         `;
 

@@ -48,11 +48,19 @@
 }
 
 .popup-big .mapboxgl-popup-content {
-  padding: 24px 16px;
-  min-width: 478px;
+  padding: 12px 16px 24px;
+  font-size: 14px;
+  /* Only as wide as the widest unbreakable piece, the action buttons. Long titles wrap. */
+  width: min-content;
   box-shadow: 0 5px 10px rgba(0, 0, 0, 0.1);
   /* box-shadow: 0 5px 10px rgba(0, 0, 0, 0.3); */
   border-radius: 12px;
+}
+
+/* Comment popups have no action buttons, so min-content would shrink to the longest word. */
+.popup-comment .mapboxgl-popup-content {
+  width: 478px;
+  max-width: 100%;
 }
 
 .popup-big .mapboxgl-popup-close-button {
@@ -87,17 +95,24 @@
 }
 
 .popup-big .poi-popup-address-skeleton {
-  display: block;
+  display: flex;
+  flex-direction: column;
   width: 100%;
 }
 
+/* Two lines: the loaded address wraps that often, and the sheet measures this placeholder. */
 .popup-big .poi-popup-address-skeleton__line {
   display: block;
   width: 70%;
   height: 1em;
   min-height: 12px;
+  margin: 0.1875em 0;
   border-radius: 4px;
   animation: poi-popup-address-skeleton-pulse 1.15s ease-in-out infinite;
+}
+
+.popup-big .poi-popup-address-skeleton__line + .poi-popup-address-skeleton__line {
+  width: 48%;
 }
 
 .theme-light .popup-big .poi-popup-address-skeleton__line {
@@ -126,6 +141,17 @@
 }
 
 /* Raw OSM tags shown only in debug mode, separated from the translated main grid. */
+/* Key/value tags: no lines between rows, just a bit of air. Each row is a wrapper with
+   display: contents (the "contents" class), so the rules reach the label and value grid
+   items. The yes/no group items share data-popup-tag but are not rows. */
+.popup-big [data-popup-tag].contents > * {
+  padding-block: 4px;
+}
+
+.popup-big [data-popup-tag].contents > :first-child {
+  padding-right: 12px;
+}
+
 .popup-big .popup-debug-tags {
   border-top: 1px solid color-mix(in srgb, var(--popup-text-color) 18%, transparent);
 }
@@ -279,12 +305,12 @@
 @media (min-width: 320px) and (max-width: 480px) {
   .popup-big.mapboxgl-popup {
     position: fixed;
-    bottom: 8px;
-    left: 8px;
-    right: 8px;
+    bottom: 0;
+    left: 0;
+    right: 0;
     top: unset;
     z-index: 10;
-    max-width: calc(100% - 16px) !important;
+    max-width: 100% !important;
     transform: translateY(0) !important;
   }
 
@@ -303,8 +329,8 @@
   .popup-big .mapboxgl-popup-content {
     min-width: auto;
     width: 100%;
-    /* border-bottom-left-radius: 0; */
-    /* border-bottom-right-radius: 0; */
+    /* Edge to edge and rounded only on top, so it reads as a drawer. */
+    border-radius: 16px 16px 0 0;
   }
 }
 
@@ -317,4 +343,165 @@
 .theme-dark .popup-fav-btn--active {
   color: var(--color-favorite-accent-dark) !important;
   border-color: var(--color-favorite-accent-dark) !important;
+}
+
+/* Bike parking type glyph, sized like the other tag icons. */
+.popup-big .popup-parking-icon {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: 0.3em;
+  vertical-align: -0.125em;
+  background-color: currentColor;
+  -webkit-mask: var(--parking-icon) center / contain no-repeat;
+  mask: var(--parking-icon) center / contain no-repeat;
+}
+
+/* Mobile drawer (MobilePopupSheet, built on Base UI). Only rendered on small screens. */
+.popup-sheet-viewport {
+  --bleed: 3rem;
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.popup-sheet-viewport::after {
+  content: '';
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  height: var(--bleed);
+  pointer-events: none;
+  background: var(--popup-bg-color);
+  /* Behind the sheet. On top, this strip covers the last rows of the peek. */
+  z-index: -1;
+}
+
+.popup-sheet-viewport[data-closed]::after,
+.popup-sheet-viewport:has([data-swiping])::after {
+  opacity: 0;
+}
+
+.popup-sheet-root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 92dvh;
+  max-height: 92dvh;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 16px 16px 0 0;
+  background: var(--popup-bg-color);
+  pointer-events: auto;
+  touch-action: none;
+  outline: none;
+  z-index: 1;
+  transform: translateY(calc(var(--drawer-snap-point-offset) + var(--drawer-swipe-movement-y)));
+  padding-bottom: max(0px, calc(var(--drawer-snap-point-offset) + var(--drawer-swipe-movement-y)));
+  transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.popup-sheet-root[data-starting-style],
+.popup-sheet-root[data-ending-style] {
+  transform: translateY(calc(100% + 2px));
+  padding-bottom: 0;
+}
+
+.popup-sheet-root[data-ending-style] {
+  transition-duration: calc(var(--drawer-swipe-strength) * 0.28s);
+}
+
+.popup-sheet-root[data-swiping] {
+  transition-duration: 0ms;
+}
+
+.popup-sheet-scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  /* At the peek, a drag has to move the sheet. Inner scrolling starts only when expanded. */
+  overflow: hidden;
+  touch-action: none;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.popup-sheet-root--expanded .popup-sheet-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: auto;
+}
+
+.popup-sheet-root .mapboxgl-popup-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+  /* Leave room for the close button in the top-right corner. */
+  padding: 12px 12px 12px 16px;
+  border-radius: 0;
+  /* The sheet root already paints the fill. A second translucent layer made the
+     header and body look different. */
+  background: transparent;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popup-sheet-root {
+    transition: none;
+  }
+}
+
+/* Cycleway popups wrap everything in one div, so that wrapper has to be the flex column. */
+.popup-sheet-root .mapboxgl-popup-content > div:has(> .popup-footer-outer) {
+  display: flex;
+  flex-direction: column;
+}
+
+.popup-sheet-root .popup-footer-outer {
+  order: 1;
+  margin: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+/* Content already has the 16px inset. The desktop footer adds another px-4. */
+.popup-sheet-root .popup-footer-actions {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.popup-sheet-root .popup-body {
+  order: 2;
+}
+
+.popup-sheet-root .popup-sheet-handle {
+  position: relative;
+  width: 40px;
+  height: 5px;
+  margin: 8px auto 4px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--popup-text-color) 30%, transparent);
+  cursor: grab;
+}
+
+.theme-light .popup-sheet-viewport,
+.theme-light .popup-sheet-root {
+  --popup-bg-color: #fff;
+  --popup-text-color: black;
+  --popup-text-color-on-primary: white;
+}
+
+.theme-dark .popup-sheet-viewport,
+.theme-dark .popup-sheet-root {
+  --popup-bg-color: #1a1a1a;
+  --popup-text-color: white;
+  --popup-text-color-on-primary: black;
 }

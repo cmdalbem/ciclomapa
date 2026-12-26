@@ -205,7 +205,7 @@ describe('MapPopups POI address helpers', () => {
       });
 
       expect(html).toContain('data-popup-tag-kind="main"');
-      expect(html).toContain('Iluminado?');
+      expect(html).toContain('Iluminado');
       expect(html).toContain('Superfície');
       expect(html).not.toContain('cursor-help');
       expect(html).not.toContain('data-mapper-box');
@@ -236,8 +236,8 @@ describe('MapPopups POI address helpers', () => {
       expect(html).toContain('Valores comuns');
       expect(html).toMatch(/cycleway/);
       expect(html).toMatch(/designated|faixas separadas|survey/);
-      expect(html).toContain('Iluminado?');
-      expect(html.indexOf('Iluminado?')).toBeLessThan(html.indexOf('data-mapper-box'));
+      expect(html).toContain('Iluminado');
+      expect(html.indexOf('Iluminado')).toBeLessThan(html.indexOf('data-mapper-box'));
     });
 
     it('shows typology tags first and collapses the rest under Ver mais', () => {
@@ -283,10 +283,10 @@ describe('MapPopups POI address helpers', () => {
         { kind: 'poi' }
       );
 
-      expect(wayHtml).not.toContain('Acessível por cadeira de rodas?');
+      expect(wayHtml).not.toContain('Acessível por cadeira de rodas');
       expect(wayHtml).not.toContain('data-popup-tag="wheelchair"');
-      expect(wayHtml).toContain('Iluminado?');
-      expect(poiHtml).toContain('Acessível por cadeira de rodas?');
+      expect(wayHtml).toContain('Iluminado');
+      expect(poiHtml).toContain('Acessível por cadeira de rodas');
       expect(poiHtml).toContain('data-popup-tag="wheelchair"');
     });
 
@@ -298,7 +298,7 @@ describe('MapPopups POI address helpers', () => {
         { kind: 'way' }
       );
 
-      expect(html).not.toContain('Acessível por cadeira de rodas?');
+      expect(html).not.toContain('Acessível por cadeira de rodas');
       expect(html).toContain('data-mapper-box');
       expect(html).toContain('data-popup-tag="wheelchair"');
       expect(html).toContain('data-popup-tag-kind="debug"');
@@ -328,6 +328,10 @@ describe('MapPopups POI address helpers', () => {
       expect(html).toContain('&lt;script&gt;');
       expect(html).toContain('ok');
       expect(html).not.toContain('Outros');
+      expect(html.indexOf('ok')).toBeLessThan(html.indexOf('&lt;img src=x onerror=alert(1)&gt;'));
+      expect(html.indexOf('&lt;img src=x onerror=alert(1)&gt;')).toBeLessThan(
+        html.indexOf('Não é uma edição do OpenStreetMap')
+      );
     });
   });
 

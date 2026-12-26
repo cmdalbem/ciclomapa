@@ -1,7 +1,8 @@
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 
 import { Button, Dropdown, Segmented, Tooltip } from 'antd';
+import { Drawer } from '@base-ui/react/drawer';
 
 import {
   HiOutlineMap as IconMap,
@@ -43,6 +44,7 @@ import {
 
 import EditModal from './EditModal.js';
 import Logo from './components/Logo';
+import { popupSheet } from './components/MobilePopupSheet.jsx';
 
 import './TopBar.css';
 
@@ -82,7 +84,28 @@ function TopBar(props) {
   const overflowHoverClickKeptOpenRef = useRef(false);
   const overflowIgnoreCloseRef = useRef(false);
 
-  const openEditModal = useCallback(() => setEditModal(true), []);
+  const openEditModal = useCallback(() => {
+    // The mobile sheet sits above Ant's modal layer, so close it first.
+    popupSheet.close();
+    setEditModal(true);
+  }, []);
+  // Feature link from a popup, so the dialog's action opens that feature. Null from the menu.
+  const [popupEditUrl, setPopupEditUrl] = useState(null);
+
+  // Popups dispatch this from their "Editar" button. It goes through the same first-time
+  // dialog as the menu item; after it's dismissed, the feature's OSM page opens directly.
+  useEffect(() => {
+    const onEditFromPopup = (e) => {
+      if (hasDismissedEditModal) {
+        window.open(e.detail, '_blank', 'noopener,noreferrer');
+        return;
+      }
+      setPopupEditUrl(e.detail);
+      openEditModal();
+    };
+    document.addEventListener('openEditMapFromPopup', onEditFromPopup);
+    return () => document.removeEventListener('openEditMapFromPopup', onEditFromPopup);
+  }, [hasDismissedEditModal, openEditModal]);
   const closeEditModal = useCallback(() => setEditModal(false), []);
   const onEditModalCheckboxChange = useCallback((e) => {
     setHasDismissedEditModal(e.target.checked);
@@ -118,6 +141,7 @@ function TopBar(props) {
           const editZoom = vp ? vp.zoom : currentZoom;
           window.open(getOsmUrl(editLat, editLng, editZoom), '_blank', 'noopener,noreferrer');
         } else {
+          setPopupEditUrl(null);
           openEditModal();
         }
       }
@@ -398,53 +422,76 @@ function TopBar(props) {
                   )}
                 </div>
 
-                <Dropdown
-                  menu={{
-                    ...overflowMenu,
-                    className: 'topbar-nav-overflow-menu',
-                    // The Colaborar flyout is portaled outside the dropdown, so it needs the same class.
-                    classNames: { root: 'topbar-menu-dropdown' },
-                  }}
-                  trigger={['hover', 'click']}
-                  mouseEnterDelay={0.05}
-                  open={overflowOpen}
-                  onOpenChange={(nextOpen, info) => {
-                    if (nextOpen) {
-                      setOverflowOpen(true);
-                      return;
-                    }
-                    if (info?.source !== 'menu' && overflowIgnoreCloseRef.current) {
-                      overflowIgnoreCloseRef.current = false;
-                      overflowHoverClickKeptOpenRef.current = true;
-                      return;
-                    }
-                    overflowOpenedByHoverRef.current = false;
-                    overflowHoverClickKeptOpenRef.current = false;
-                    setOverflowOpen(false);
-                  }}
-                  placement="bottomRight"
-                  classNames={{ root: 'topbar-menu-dropdown topbar-nav-overflow-dropdown' }}
-                >
+                {IS_MOBILE ? (
                   <Button
                     className="glass-bg topbar-nav-overflow"
                     shape="circle"
-                    size={IS_MOBILE ? 'large' : 'middle'}
+                    size="large"
                     aria-label="Mais opções"
+                    aria-expanded={overflowOpen}
+                    aria-haspopup="dialog"
                     icon={<IconMore aria-hidden />}
-                    onMouseEnter={() => {
-                      overflowOpenedByHoverRef.current = true;
-                    }}
-                    onClickCapture={() => {
-                      if (
-                        overflowOpen &&
-                        overflowOpenedByHoverRef.current &&
-                        !overflowHoverClickKeptOpenRef.current
-                      ) {
-                        overflowIgnoreCloseRef.current = true;
-                      }
+                    onClick={() => {
+                      // The place sheet sits under this menu, so close it first.
+                      popupSheet.close();
+                      setOverflowOpen(true);
                     }}
                   />
-                </Dropdown>
+                ) : (
+                  <Dropdown
+                    menu={{
+                      ...overflowMenu,
+                      className: 'topbar-nav-overflow-menu',
+                      // The Colaborar flyout is portaled outside the dropdown, so it needs the same class.
+                      classNames: { root: 'topbar-menu-dropdown' },
+                    }}
+                    trigger={['hover', 'click']}
+                    mouseEnterDelay={0.05}
+                    open={overflowOpen}
+                    onOpenChange={(nextOpen, info) => {
+                      if (nextOpen) {
+                        setOverflowOpen(true);
+                        return;
+                      }
+                      if (info?.source !== 'menu' && overflowIgnoreCloseRef.current) {
+                        overflowIgnoreCloseRef.current = false;
+                        overflowHoverClickKeptOpenRef.current = true;
+                        return;
+                      }
+                      overflowOpenedByHoverRef.current = false;
+                      overflowHoverClickKeptOpenRef.current = false;
+                      setOverflowOpen(false);
+                    }}
+                    placement="bottomRight"
+                    classNames={{ root: 'topbar-menu-dropdown topbar-nav-overflow-dropdown' }}
+                  >
+                    <Button
+                      className="glass-bg topbar-nav-overflow"
+                      shape="circle"
+                      size="middle"
+                      aria-label="Mais opções"
+                      icon={<IconMore aria-hidden />}
+                      onMouseEnter={() => {
+                        // Only a pointer that opens the closed menu counts as a hover-open.
+                        if (!overflowOpen) overflowOpenedByHoverRef.current = true;
+                      }}
+                      onClickCapture={() => {
+                        // A click that opens the closed menu is not a hover-open, so the
+                        // next click should close it.
+                        if (!overflowOpen) {
+                          overflowOpenedByHoverRef.current = false;
+                          return;
+                        }
+                        if (
+                          overflowOpenedByHoverRef.current &&
+                          !overflowHoverClickKeptOpenRef.current
+                        ) {
+                          overflowIgnoreCloseRef.current = true;
+                        }
+                      }}
+                    />
+                  </Dropdown>
+                )}
               </div>
             ) : embedPreview ? null : (
               <Button
@@ -463,11 +510,100 @@ function TopBar(props) {
         </div>
       </div>
 
+      {IS_MOBILE && !embedMode ? (
+        <Drawer.Root open={overflowOpen} onOpenChange={setOverflowOpen}>
+          <Drawer.Portal>
+            <Drawer.Backdrop className="topbar-menu-backdrop" />
+            <Drawer.Viewport className="topbar-menu-viewport">
+              <Drawer.Popup className="topbar-menu-drawer">
+                <Drawer.Title className="sr-only">Mais opções</Drawer.Title>
+                <Drawer.Description className="sr-only">
+                  Sobre, legenda, links e tema do CicloMapa.
+                </Drawer.Description>
+                <div className="topbar-menu-handle" aria-hidden />
+                <Drawer.Content className="flex flex-col px-2 pb-2">
+                  <button
+                    type="button"
+                    className="topbar-menu-row"
+                    onClick={() => {
+                      setOverflowOpen(false);
+                      openAboutModal();
+                    }}
+                  >
+                    <IconAbout aria-hidden />
+                    Sobre
+                  </button>
+                  <button
+                    type="button"
+                    className="topbar-menu-row"
+                    onClick={() => {
+                      setOverflowOpen(false);
+                      openLayersLegendModal();
+                    }}
+                  >
+                    <IconMap aria-hidden />
+                    Legenda do mapa
+                  </button>
+                  <div className="topbar-menu-divider" />
+                  <Link
+                    to={PRIVACY_POLICY_PATH}
+                    className="topbar-menu-row"
+                    onClick={() => setOverflowOpen(false)}
+                  >
+                    Aviso de Privacidade
+                  </Link>
+                  <a
+                    href={TELEGRAM_COMMUNITY_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="topbar-menu-row"
+                    onClick={() => setOverflowOpen(false)}
+                  >
+                    <span>Comunidade no Telegram</span>
+                    <IconExternal aria-hidden className="opacity-60" />
+                  </a>
+                  <div className="topbar-menu-divider" />
+                  <div className="px-2 pb-1 pt-2">
+                    <Segmented
+                      block
+                      aria-label="Tema"
+                      value={themePreference}
+                      onChange={setThemePreference}
+                      options={[
+                        {
+                          value: 'light',
+                          icon: <IconSun aria-hidden />,
+                          label: <span className="sr-only">Claro</span>,
+                          tooltip: 'Claro',
+                        },
+                        {
+                          value: 'dark',
+                          icon: <IconMoon aria-hidden />,
+                          label: <span className="sr-only">Escuro</span>,
+                          tooltip: 'Escuro',
+                        },
+                        {
+                          value: 'system',
+                          icon: <IconSystemTheme aria-hidden />,
+                          label: <span className="sr-only">Sistema</span>,
+                          tooltip: 'Sistema',
+                        },
+                      ]}
+                    />
+                  </div>
+                </Drawer.Content>
+              </Drawer.Popup>
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>
+      ) : null}
+
       <EditModal
         open={editModal}
         lat={currentLat}
         lng={currentLng}
         z={currentZoom}
+        osmUrl={popupEditUrl}
         onClose={closeEditModal}
         onCheckboxChange={onEditModalCheckboxChange}
       />
