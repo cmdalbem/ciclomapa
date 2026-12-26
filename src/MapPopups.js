@@ -1046,43 +1046,40 @@ class MapPopups {
   showCommentPopup(e) {
     const coords = e.features[0].geometry.coordinates.slice();
     const properties = e.features[0].properties;
+    // Arrays and objects get serialized by Mapbox.
+    const tags = properties.tags ? JSON.parse(properties.tags).filter((t) => t !== 'Outros') : [];
+    const tagsHtml =
+      tags.length > 0
+        ? `<div class="flex flex-wrap gap-1.5 mt-3">${tags
+            .map(
+              (t) => `
+                    <div
+                        class="inline-flex items-center py-0 px-2 rounded-full font-semibold tracking-wide"
+                        style="background-color: var(--popup-text-color); color: var(--popup-text-color-on-primary);"
+                    >
+                        ${escapeHtml(t)}
+                    </div>`
+            )
+            .join('')}</div>`
+        : '';
+    const when = formatTimeAgo(properties.createdAt, { capitalizeFirstLetter: true });
 
-    let html = `
-            <div style="color: gray;">
-                ${formatTimeAgo(properties.createdAt, { capitalizeFirstLetter: true })}
-            </div>
-
-            <div style="
-                margin-top: .5em;
-                font-size: 18px;">
-                ${escapeHtml(properties.text)}
+    const html = `
+            <div>
+                ${tagsHtml}
+                <div class="mt-2 text-sm leading-snug break-words">
+                    ${escapeHtml(properties.text)}
+                </div>
+                <div class="mt-4 text-sm opacity-70 leading-snug">
+                    ${when ? `<div>${when}</div>` : ''}
+                    <div class="mt-1">
+                        Comentário enviado por alguém no CicloMapa para ajudar a melhorar o
+                        mapeamento neste ponto. Não é uma edição do OpenStreetMap: o mapa em si
+                        só muda quando alguém edita o OSM.
+                    </div>
+                </div>
             </div>
         `;
-
-    if (properties.tags) {
-      // Arrays and objects get serialized by Mapbox system
-      const tags = JSON.parse(properties.tags).filter((t) => t !== 'Outros');
-
-      if (tags.length > 0) {
-        html += `
-                <div style="
-                    margin-top: 2em;
-                    font-size: 14px;
-                    font
-                ">
-            `;
-
-        tags.forEach((t) => {
-          html += `
-                    <div class="inline-block py-1 px-3 rounded-full bg-gray-800 text-gray-300 mt-2 text-xs">
-                        ${escapeHtml(t)}
-                    </div>
-                `;
-        });
-
-        html += `</div>`;
-      }
-    }
 
     this.commentPopup.setLngLat(coords).setHTML(html).addTo(this.map);
     // Disabled while we probably don't really need it
