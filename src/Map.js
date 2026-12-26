@@ -50,6 +50,7 @@ import { getCurrentSunPosition } from './sunPositionUtils';
 import { arrowIconsByLayer, arrowIcons, arrowSdf, iconsMap, poiDotSdf } from './features/map/icons';
 import { flyMapTo } from './features/map/mapCamera.js';
 import userLocationCache from './features/geolocation/userLocationCache.js';
+import { POPUP_SHEET_PEEK_PX } from './components/MobilePopupSheet.jsx';
 
 import './Map.css';
 
@@ -845,8 +846,8 @@ class Map extends Component {
     this.map.easeTo({
       center: [lng, lat],
       zoom: 17,
-      // Clear the peek sheet, which is 220px tall.
-      padding: { bottom: 240 },
+      // Clear the peek sheet so the selected place stays visible above it.
+      padding: { bottom: POPUP_SHEET_PEEK_PX },
     });
   }
 
