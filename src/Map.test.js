@@ -21,7 +21,13 @@ jest.mock('mapbox-gl', () => ({
 jest.mock('./AirtableDatabase.js', () =>
   jest.fn().mockImplementation(() => ({ getComments: jest.fn() }))
 );
-jest.mock('./MapPopups.js', () => jest.fn().mockImplementation(() => ({})));
+jest.mock('./MapPopups.js', () => ({
+  __esModule: true,
+  default: jest.fn().mockImplementation(() => ({})),
+  BICYCLE_PARKING_TYPES: {
+    stands: { label: 'U invertido' },
+  },
+}));
 jest.mock('./CommentModal.js', () => () => null);
 jest.mock('./NewCommentCursor.js', () => () => null);
 jest.mock('./Analytics.js', () => ({ event: jest.fn() }));
