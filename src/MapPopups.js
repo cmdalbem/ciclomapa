@@ -57,7 +57,6 @@ import { API_TYPES, trackCall } from './dev/apiTracker.js';
 import bikeParkingAnchorsIcon from './img/icons/bike-parkings/anchors.svg';
 import bikeParkingBollardIcon from './img/icons/bike-parkings/bollard.svg';
 import bikeParkingHelixIcon from './img/icons/bike-parkings/helix.svg';
-import bikeParkingRackIcon from './img/icons/bike-parkings/rack.svg';
 import bikeParkingStandsIcon from './img/icons/bike-parkings/stands.svg';
 import bikeParkingWallLoopsIcon from './img/icons/bike-parkings/wall_loops.svg';
 import bikeParkingWaveIcon from './img/icons/bike-parkings/wave.svg';
@@ -198,7 +197,7 @@ export const BICYCLE_PARKING_TYPES = {
   wall_loops: {
     label: 'De roda',
     icon: bikeParkingWallLoopsIcon,
-    text: 'Também conhecido como entorta-roda. Segura só a roda, então não dá pra prender o quadro. A bike fica mal apoiada e o aro, o câmbio ou o freio a disco podem ser danificados. É bem comum, e é um tipo ruim.',
+    text: 'Também conhecido como entorta-roda, porque a bicicleta fica mal apoiada e não dá pra prender o quadro. Infelizmente é muito comum no Brasil.',
   },
   // 33,289 · 4.12%
   // A rack can hold several bicycles. Often called wheelbenders.
