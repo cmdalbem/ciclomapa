@@ -2,7 +2,7 @@ import React, { Component } from 'react';
 
 import { Modal, Checkbox, Button } from 'antd';
 
-import { HiOutlineExternalLink } from 'react-icons/hi';
+import { HiOutlineExternalLink, HiOutlineMail } from 'react-icons/hi';
 
 import { getOsmUrl } from './utils/utils.js';
 
@@ -14,34 +14,39 @@ class EditModal extends Component {
         open={this.props.open}
         onCancel={this.props.onClose}
         cancelText="Cancelar"
-        footer={[
-          <Button key="1" type="default" onClick={this.props.onClose}>
-            Cancelar
-          </Button>,
-          <Button key="3" type="primary">
-            <a
-              className="hover:text-white"
-              target="_blank"
-              rel="noopener noreferrer"
-              href={getOsmUrl(this.props.lat, this.props.lng, this.props.z)}
-            >
-              <HiOutlineExternalLink className="mr-1" />
-              Abrir OpenStreetMap
-            </a>
-          </Button>,
-        ]}
+        footer={
+          <div className="text-white flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <Checkbox onChange={this.props.onCheckboxChange}>Não mostrar de novo</Checkbox>
+            <div className="flex gap-2 ml-auto">
+              <Button type="default" onClick={this.props.onClose}>
+                Cancelar
+              </Button>
+              <Button type="primary">
+                <a
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  href={getOsmUrl(this.props.lat, this.props.lng, this.props.z)}
+                >
+                  Editar no OSM
+                  <HiOutlineExternalLink className="ml-1" />
+                </a>
+              </Button>
+            </div>
+          </div>
+        }
         centered={true}
         maskClosable={true}
       >
         <div className="text-white">
+          <img src="/osm.svg" alt="OpenStreetMap" className="h-24 w-24 mb-4" />
           <p>
-            O CicloMapa é integrado ao OpenStreetMap (OSM), o maior banco de dados abertos de mapas
-            do mundo.
+            Você vai ser levado ao OpenStreetMap (OSM), o banco de dados aberto de mapas que
+            alimenta o CicloMapa. O editor abre na área que você está vendo, e suas mudanças
+            aparecem aqui em até um dia.
           </p>
 
-          <p>
-            Sua interface de edição pode parecer intimidadora na primeira vez, mas para te ajudar
-            preparamos uma{' '}
+          <p className="mb-6 mt-3">
+            A interface de edição pode parecer estranha na primeira vez, então preparamos{' '}
             <a
               className="underline"
               href="https://www.uniaodeciclistas.org.br/atuacao/ciclomapa/"
@@ -49,22 +54,16 @@ class EditModal extends Component {
               target="_blank"
               rel="noopener noreferrer"
             >
-              série de tutoriais
+              <HiOutlineExternalLink className="inline-block align-middle mr-1" aria-hidden />
+              alguns vídeos
             </a>
-            . Se mesmo assim tiver dúvidas{' '}
+            . Qualquer dúvida{' '}
             <a className="underline" href="mailto:contato@ciclomapa.org.br">
-              entre em contato
-            </a>{' '}
-            com a nossa equipe.
+              <HiOutlineMail className="inline-block align-middle mr-1" aria-hidden />
+              fale com a gente
+            </a>
+            .
           </p>
-
-          <p className="mb-8">
-            Obrigado por contribuir para melhorar os mapas cicloviários das cidades brasileiras!
-          </p>
-
-          <Checkbox onChange={this.props.onCheckboxChange}>
-            Não mostrar esta mensagem novamente.
-          </Checkbox>
         </div>
       </Modal>
     );
