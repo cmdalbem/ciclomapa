@@ -312,7 +312,7 @@ function EmbedDialogBody({
           <div aria-hidden>
             <div
               className="flex items-center gap-2 px-2 py-1.5"
-              style={{ borderBottom: '1px solid var(--ant-color-border)' }}
+              style={{ borderBottom: '1px solid var(--ant-color-split)' }}
             >
               <span className="text-sm leading-none opacity-40">←</span>
               <span className="text-sm leading-none opacity-40">→</span>
