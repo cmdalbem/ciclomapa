@@ -10,6 +10,7 @@ import Map from './Map.js';
 import TopBar from './TopBar.js';
 import LayersPanel from './LayersPanel.js';
 import LayersBar from './LayersBar.js';
+import MobilePopupSheet from './components/MobilePopupSheet.jsx';
 import { IS_MOBILE, IS_PROD, ENABLE_SATELLITE_TOGGLE } from './config/constants.js';
 
 const AnalyticsSidebar = React.lazy(() => import('./AnalyticsSidebar.js'));
@@ -156,6 +157,8 @@ export default function AppLayout({
           onFavoritesChanged={handlers.handleFavoritesChanged}
         />
       </Suspense>
+
+      {IS_MOBILE && <MobilePopupSheet />}
 
       <nav aria-label="Camadas do mapa">
         <LayersBar
