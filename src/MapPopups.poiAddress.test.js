@@ -328,6 +328,10 @@ describe('MapPopups POI address helpers', () => {
       expect(html).toContain('&lt;script&gt;');
       expect(html).toContain('ok');
       expect(html).not.toContain('Outros');
+      expect(html.indexOf('ok')).toBeLessThan(html.indexOf('&lt;img src=x onerror=alert(1)&gt;'));
+      expect(html.indexOf('&lt;img src=x onerror=alert(1)&gt;')).toBeLessThan(
+        html.indexOf('Não é uma edição do OpenStreetMap')
+      );
     });
   });
 
