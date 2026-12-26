@@ -259,25 +259,46 @@ describe('TopBar (mobile)', () => {
     expect(more).toHaveClass('ant-btn-lg');
   });
 
-  it('lists the theme control and the rest of the menu', async () => {
+  it('opens the menu as a drawer and keeps it open after the tap', async () => {
     renderTopBar({ themePreference: 'system' });
-    fireEvent.mouseEnter(screen.getByRole('button', { name: 'Mais opções' }));
-    expect(await screen.findByRole('radiogroup', { name: 'Tema' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Mais opções' }));
+    expect(await screen.findByRole('dialog', { name: 'Mais opções' })).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'Tema' })).toBeInTheDocument();
     expect(screen.getByText('Legenda do mapa')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Comunidade no Telegram/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Aviso de Privacidade' })).toBeInTheDocument();
+    const menu = screen.getByRole('dialog', { name: 'Mais opções' });
+    const telegram = screen.getByRole('link', { name: /Comunidade no Telegram/ });
+    const theme = screen.getByRole('radiogroup', { name: 'Tema' });
+    expect(telegram.compareDocumentPosition(theme) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(menu).toContainElement(theme);
+    expect(document.querySelector('.topbar-nav-overflow-menu')).toBeNull();
     fireEvent.click(screen.getByRole('radio', { name: 'Escuro' }));
     expect(baseProps.setThemePreference).toHaveBeenCalledWith('dark');
+    expect(screen.getByRole('dialog', { name: 'Mais opções' })).toBeInTheDocument();
   });
 
   it('leaves out Colaborar and Métricas, which the mobile layout does not offer', async () => {
     renderTopBar();
-    fireEvent.mouseEnter(screen.getByRole('button', { name: 'Mais opções' }));
-    expect(await screen.findByText('Legenda do mapa')).toBeInTheDocument();
-    const menu = document.querySelector('.topbar-nav-overflow-menu');
+    fireEvent.click(screen.getByRole('button', { name: 'Mais opções' }));
+    const menu = await screen.findByRole('dialog', { name: 'Mais opções' });
     expect(menu).toHaveTextContent('Legenda do mapa');
     expect(menu).not.toHaveTextContent('Colaborar');
     expect(menu).not.toHaveTextContent('Métricas');
+  });
+
+  it('closes the drawer after Sobre or Legenda do mapa', async () => {
+    renderTopBar();
+    fireEvent.click(screen.getByRole('button', { name: 'Mais opções' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sobre' }));
+    expect(baseProps.openAboutModal).toHaveBeenCalledTimes(1);
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Mais opções' })).not.toBeInTheDocument()
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mais opções' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Legenda do mapa' }));
+    expect(baseProps.openLayersLegendModal).toHaveBeenCalledTimes(1);
   });
 });
 
