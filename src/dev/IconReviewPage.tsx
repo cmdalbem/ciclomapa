@@ -8,6 +8,7 @@ import {
   Space,
   Table,
   Tabs,
+  Tooltip,
   Typography,
   message,
 } from 'antd';
@@ -25,6 +26,15 @@ import { osmi18n } from '../osmi18n';
 import { getPlaceTypeDescription } from './placeTypeIconDescriptions.js';
 import { getAntdTheme } from '../config/antdTheme.js';
 import tagUsage from './tagUsageSnapshot.json';
+import osmTagDescriptionsJson from './osmTagDescriptions.json';
+
+const osmTagDescriptions = osmTagDescriptionsJson as Record<
+  string,
+  { title: string; description: string } | undefined
+>;
+const InfoIcon = HiIcons.HiOutlineInformationCircle as unknown as React.FC<
+  React.SVGProps<SVGElement>
+>;
 
 // react-icons' IconType does not satisfy JSX component typing here, so use a plain component type.
 type IconType = React.ComponentType<{ style?: React.CSSProperties }>;
@@ -223,6 +233,8 @@ const TAG_ROWS: TagRow[] = TAG_KEYS.map((key): TagRow => {
   };
 }).sort((a, b) => (b.count ?? 0) - (a.count ?? 0));
 
+const MAX_TAG_COUNT = Math.max(1, ...TAG_ROWS.map((row) => row.count ?? 0));
+
 const iconColumn = {
   title: 'Icon',
   key: 'icon',
@@ -303,11 +315,38 @@ export default function IconReviewPage() {
     {
       title: 'OSM key',
       dataIndex: 'key',
-      width: 200,
-      render: (t: string) => <Typography.Text code>{t}</Typography.Text>,
+      width: 240,
+      render: (t: string) => {
+        const doc = osmTagDescriptions[t];
+        return (
+          <Space size={4} wrap={false} style={{ whiteSpace: 'nowrap' }}>
+            <Typography.Text code style={{ whiteSpace: 'nowrap' }}>
+              {t}
+            </Typography.Text>
+            {doc ? (
+              <Tooltip
+                title={
+                  <>
+                    {doc.description}{' '}
+                    <a
+                      href={`https://wiki.openstreetmap.org/wiki/${doc.title}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      OSM wiki
+                    </a>
+                  </>
+                }
+              >
+                <InfoIcon style={{ color: '#888', verticalAlign: 'middle' }} />
+              </Tooltip>
+            ) : null}
+          </Space>
+        );
+      },
     },
     {
-      title: 'Label',
+      title: 'Translation',
       dataIndex: 'label',
       width: 180,
     },
@@ -328,11 +367,35 @@ export default function IconReviewPage() {
     {
       title: 'Occurrences',
       dataIndex: 'count',
-      width: 120,
+      width: 170,
       align: 'right',
       sorter: (a, b) => (a.count ?? 0) - (b.count ?? 0),
       defaultSortOrder: 'descend',
-      render: (n: number | null) => (n == null ? '—' : n.toLocaleString('pt-BR')),
+      render: (n: number | null) => (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
+          <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+            {n == null ? '—' : n.toLocaleString('pt-BR')}
+          </span>
+          <div
+            style={{
+              width: 90,
+              height: 6,
+              borderRadius: 3,
+              background: 'rgba(0, 0, 0, 0.06)',
+              flexShrink: 0,
+            }}
+          >
+            <div
+              style={{
+                width: `${((n ?? 0) / MAX_TAG_COUNT) * 100}%`,
+                height: '100%',
+                borderRadius: 3,
+                background: '#555',
+              }}
+            />
+          </div>
+        </div>
+      ),
     },
     {
       title: '% of features',
@@ -345,44 +408,49 @@ export default function IconReviewPage() {
     {
       title: 'Options (click to preview)',
       key: 'options',
+      width: 320,
       render: (_, row: TagRow) => {
         if (row.boolean) {
           return <Typography.Text type="secondary">Check / cross, no icon options</Typography.Text>;
         }
         const selected = selectedFor(row);
         return (
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            {row.options.map(({ name, Icon }) => {
-              const isSelected = selected === name;
-              return (
-                <Button
-                  key={name}
-                  size="large"
-                  aria-pressed={isSelected}
-                  title={name}
-                  onClick={() => setPicked((prev) => ({ ...prev, [row.key]: name }))}
-                  style={{
-                    minWidth: 52,
-                    borderColor: isSelected ? '#111' : undefined,
-                    boxShadow: isSelected ? 'inset 0 0 0 1px #111' : undefined,
-                    color: isSelected ? '#111' : '#777',
-                  }}
-                >
-                  {Icon ? (
-                    <Icon style={{ fontSize: 26 }} />
-                  ) : (
-                    <Typography.Text>{name}</Typography.Text>
-                  )}
-                </Button>
-              );
-            })}
+          <div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'nowrap' }}>
+              {row.options.map(({ name, Icon }) => {
+                const isSelected = selected === name;
+                return (
+                  <Button
+                    key={name}
+                    size="middle"
+                    aria-pressed={isSelected}
+                    title={name}
+                    onClick={() => setPicked((prev) => ({ ...prev, [row.key]: name }))}
+                    style={{
+                      minWidth: 36,
+                      paddingInline: 8,
+                      borderColor: isSelected ? '#111' : undefined,
+                      boxShadow: isSelected ? 'inset 0 0 0 1px #111' : undefined,
+                      color: isSelected ? '#111' : '#777',
+                    }}
+                  >
+                    {Icon ? (
+                      // Popup labels draw these at 1em of text-sm (14px on desktop).
+                      <Icon style={{ fontSize: 14 }} />
+                    ) : (
+                      <Typography.Text>{name}</Typography.Text>
+                    )}
+                  </Button>
+                );
+              })}
+            </div>
             {selected === 'other' ? (
               <Input
                 size="small"
                 placeholder="icon name, or any note"
                 value={otherText[row.key] ?? ''}
                 onChange={(e) => setOtherText((prev) => ({ ...prev, [row.key]: e.target.value }))}
-                style={{ maxWidth: 320 }}
+                style={{ maxWidth: 320, marginTop: 8 }}
               />
             ) : null}
           </div>
