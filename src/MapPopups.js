@@ -603,9 +603,11 @@ class MapPopups {
     this.commentPopup = IS_MOBILE
       ? new MobilePopup()
       : new mapboxgl.Popup({
-          className: 'popup-big',
+          className: 'popup-big popup-comment',
           closeOnClick: true,
           offset: 25,
+          // Mapbox defaults to 240px. Comment text has no action buttons to size the card.
+          maxWidth: '478px',
         });
 
     this.poiPopup = IS_MOBILE
