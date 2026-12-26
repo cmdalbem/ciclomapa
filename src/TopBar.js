@@ -43,6 +43,7 @@ import {
 
 import EditModal from './EditModal.js';
 import Logo from './components/Logo';
+import { popupSheet } from './components/MobilePopupSheet.jsx';
 
 import './TopBar.css';
 
@@ -82,7 +83,11 @@ function TopBar(props) {
   const overflowHoverClickKeptOpenRef = useRef(false);
   const overflowIgnoreCloseRef = useRef(false);
 
-  const openEditModal = useCallback(() => setEditModal(true), []);
+  const openEditModal = useCallback(() => {
+    // The mobile sheet sits above Ant's modal layer, so close it first.
+    popupSheet.close();
+    setEditModal(true);
+  }, []);
   // Feature link from a popup, so the dialog's action opens that feature. Null from the menu.
   const [popupEditUrl, setPopupEditUrl] = useState(null);
 
