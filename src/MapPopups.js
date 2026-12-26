@@ -54,6 +54,14 @@ import { getPlaceTypeIconElement } from './GooglePlacesGeocoder.js';
 import { isFavorite, isFavoriteById } from './favoritesStore';
 import { MobilePopup } from './components/MobilePopupSheet';
 import { API_TYPES, trackCall } from './dev/apiTracker.js';
+import bikeParkingAnchorsIcon from './img/icons/bike-parkings/anchors.svg';
+import bikeParkingBollardIcon from './img/icons/bike-parkings/bollard.svg';
+import bikeParkingHelixIcon from './img/icons/bike-parkings/helix.svg';
+import bikeParkingRackIcon from './img/icons/bike-parkings/rack.svg';
+import bikeParkingStandsIcon from './img/icons/bike-parkings/stands.svg';
+import bikeParkingWallLoopsIcon from './img/icons/bike-parkings/wall_loops.svg';
+import bikeParkingWaveIcon from './img/icons/bike-parkings/wave.svg';
+import bikeParkingWideStandsIcon from './img/icons/bike-parkings/wide_stands.svg';
 
 /** POI address line from Overpass tags; Nominatim fallback (https://operations.osmfoundation.org/policies/nominatim/). */
 
@@ -157,6 +165,208 @@ export const TAG_KEY_ICONS = {
   'service:bicycle:retail': PiBicycle,
   'addr:street': HiOutlineMapPin,
   'addr:housenumber': HiOutlineMapPin,
+};
+
+/**
+ * Documented bicycle_parking values from the OSM wiki, sorted by Taginfo usage.
+ * https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+ * Counts are objects tagged bicycle_parking=* on 2026-12-26, out of 807,649.
+ * https://taginfo.openstreetmap.org/keys/bicycle_parking
+ * Each type has the Taginfo count and share on one comment line, then the OSM wiki description,
+ * then a link to that documentation.
+ * label is the Portuguese name shown in the popup. icon is set when a matching SVG exists.
+ * text is set when we have a description.
+ * Text adapted from the bike de boa guide (github.com/bikedeboa/bikedeboa, MIT, Cristiano Dalbem).
+ * Icons live in src/img/icons/bike-parkings, named after the OSM bicycle_parking value.
+ * The icon is drawn small on the Tipo row.
+ */
+export const BICYCLE_PARKING_TYPES = {
+  // 494,176 · 61.19%
+  // A bent piece of metal against which you can lean your entire bicycle.
+  // Makes it possible to lock the frame and a wheel to it.
+  // https://wiki.openstreetmap.org/wiki/Tag:bicycle_parking=stands
+  stands: {
+    label: 'U invertido',
+    icon: bikeParkingStandsIcon,
+    text: 'Se bem fixado no chão é considerado o melhor tipo de bicicletário. Dá pra prender o quadro e usar cadeado ulock.',
+  },
+  // 147,762 · 18.30%
+  // Narrow slots that stabilize both sides of a single bicycle wheel,
+  // without providing support to the bicycle frame. Often called wheelbenders.
+  // The rack does not have to be mounted on a wall.
+  // https://wiki.openstreetmap.org/wiki/Tag:bicycle_parking=wall_loops
+  wall_loops: {
+    label: 'De roda',
+    icon: bikeParkingWallLoopsIcon,
+    text: 'Também conhecido como entorta-roda. Segura só a roda, então não dá pra prender o quadro. A bike fica mal apoiada e o aro, o câmbio ou o freio a disco podem ser danificados. É bem comum, e é um tipo ruim.',
+  },
+  // 33,289 · 4.12%
+  // A rack can hold several bicycles. Often called wheelbenders.
+  // This type of parking lacks side-support for the bicycle frame.
+  // https://wiki.openstreetmap.org/wiki/Tag:bicycle_parking=rack
+  rack: {
+    label: 'Rack',
+    icon: null,
+    text: 'A descrição do OSM é incerta e provavelmente mal utilizada no Brasil. Costuma ser um cabide ou uma fileira de argolas.',
+  },
+  // 29,083 · 3.60%
+  // A custom-built closed shed in which many bikes can be stored,
+  // possibly with individual stands inside.
+  // https://wiki.openstreetmap.org/wiki/Tag:bicycle_parking=shed
+  shed: {
+    label: 'Abrigo',
+    icon: null,
+    text: 'Abrigo fechado pra guardar várias bikes, às vezes com suportes dentro. Costuma ser mais seguro do que deixar a bike na rua.',
+  },
+  // 23,680 · 2.93%
+  // A special kind of bollard designed for bike locking. Generally, the bike is locked
+  // to the central pole and arms of some sort prevent thieves from simply lifting the bike over the pole.
+  // https://wiki.openstreetmap.org/wiki/Tag:bicycle_parking=bollard
+  bollard: {
+    label: 'Bollard',
+    icon: bikeParkingBollardIcon,
+    text: 'Poste feito pra prender a bike. A argola, ou os braços, impedem que ela seja levantada por cima. Se o cadeado alcançar, dá pra prender o quadro.',
+  },
+  // 12,676 · 1.57%
+  // A modern variation of wall-loops. The bicycle is supported by an additional frame.
+  // Makes it possible to lock the frame and a wheel to it.
+  // https://wiki.openstreetmap.org/wiki/Tag:bicycle_parking=safe_loops
+  safe_loops: {
+    label: 'De roda com apoio',
+    icon: null,
+    text: 'Parecido com o de roda, mas com uma estrutura a mais que segura a bike. Dá pra prender o quadro e a roda.',
+  },
+  // 8,707 · 1.08%
+  // A single metal tube bent into multiple loops, to which multiple bikes can be locked
+  // at a single point, perpendicular to the stand.
+  // https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+  wave: {
+    label: 'Onda',
+    icon: bikeParkingWaveIcon,
+    text: 'Um tubo só, dobrado em várias ondas. A bike encosta de lado e normalmente só dá pra prender num ponto, então ela tomba com mais facilidade do que num U invertido.',
+  },
+  // 8,683 · 1.08%
+  // Parking takes the form of lockers which enclose bicycles fully and individually,
+  // typically secured with some form of key or combination system.
+  // https://wiki.openstreetmap.org/wiki/Tag:bicycle_parking=lockers
+  lockers: {
+    label: 'Armários',
+    icon: null,
+    text: 'Cada bike fica num armário fechado, geralmente com chave ou senha. É dos tipos mais seguros, e aparece bastante em estação.',
+  },
+  // 8,576 · 1.06%
+  // Like shed, but with a proper building, which means that bicycles are protected
+  // from the elements.
+  // https://wiki.openstreetmap.org/wiki/Tag:bicycle_parking=building
+  building: {
+    label: 'Edifício',
+    icon: null,
+    text: 'Parecido com um abrigo, mas num prédio de verdade, então a bike fica protegida do tempo. Pode ter horário e controle de acesso.',
+  },
+  // 8,500 · 1.05%
+  // A type of stand with a wide bent piece of metal against which you can lean your
+  // entire bicycle. Wider than a regular stand: one can park bicycles on each side without
+  // handlebars standing in the way.
+  // https://wiki.openstreetmap.org/wiki/Tag:bicycle_parking=wide_stands
+  wide_stands: {
+    label: 'U invertido grande',
+    icon: bikeParkingWideStandsIcon,
+    text: 'Versão maior do U invertido, normalmente bem fixada no chão. Dá pra prender o quadro e usar cadeado ulock.',
+  },
+  // 6,377 · 0.79%
+  // An area designated for the parking of bicycles, but without any kind of
+  // racks or stands. No security.
+  // https://wiki.openstreetmap.org/wiki/Tag:bicycle_parking=floor
+  floor: {
+    label: 'Área livre',
+    icon: null,
+    text: 'Área marcada pra deixar bike, sem suporte nenhum. Não tem onde prender a bike no local.',
+  },
+  // 4,087 · 0.51%
+  // An anchor: a relatively small loop, through which a lock is threaded to park
+  // one's bicycle, hammered into a wall, the ground, or boulders, or mounted on a post.
+  // https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+  anchors: {
+    label: 'Pendurado',
+    icon: bikeParkingAnchorsIcon,
+    text: 'Também conhecido como varal, lembra uma goleira com ganchos na parede. Cuidado: alguns só deixam prender pela roda, a menos que se use uma trava flexível.',
+  },
+  // 2,031 · 0.25%
+  // A metal structure with holders where the handlebar of a bicycle may be mounted
+  // in order to park the bicycle. The bicycle often has one or both wheels off the ground.
+  // https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+  handlebar_holder: { label: null, icon: null, text: null },
+  // 1,999 · 0.25%
+  // Slots in the ground for a wheel. No security.
+  // https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+  ground_slots: { label: 'Fendas no chão', icon: null, text: null },
+  // 1,793 · 0.22%
+  // A two-tier rack, where two bicycles can be stored above each other.
+  // https://wiki.openstreetmap.org/wiki/Tag:bicycle_parking=two-tier
+  'two-tier': { label: null, icon: null, text: null },
+  // 1,329 · 0.16%
+  // Notably large or well-used railings, fences, or other street furniture which
+  // nobody objects to having bikes chained to for short periods of time.
+  // https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+  informal: { label: 'Informal', icon: null, text: null },
+  // 1,081 · 0.13%
+  // Indicates bicycle parking is explicitly disallowed. Not a parking type.
+  // https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+  no: { icon: null, text: null },
+  // 636 · 0.08%
+  // A lean-to bracket with possibility to use a lock through eyelet.
+  // The seat tube can be held by the stand.
+  // https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+  lean_and_stick: { icon: null, text: null },
+  // 315 · 0.04%
+  // A combination of container and stand in which many bikes can be stored,
+  // the front wheel being encased to prevent removal.
+  // https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+  streetpod: { label: null, icon: null, text: null },
+  // 199 · 0.02%
+  // Bicycle is parked or hanged in vertical position.
+  // https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+  upright_stands: { icon: null, text: null },
+  // 199 · 0.02%
+  // A bar where you place the tip of your saddle, lifting the rear wheel off the ground.
+  // https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+  saddle_holder: { icon: null, text: null },
+  // 177 · 0.02%
+  // A bar attached to a wall and designed as a bike parking.
+  // As a rule, separate places for bikes are not marked.
+  // https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+  crossbar: { icon: null, text: null },
+  // 89 · 0.01%
+  // A bicycle tree.
+  // https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+  tree: { label: 'Árvore', icon: null, text: null },
+  // 89 · 0.01%
+  // A stand which features two chains and the ability to lock the bike from the frame.
+  // https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+  arcadia: { icon: null, text: null },
+  // 56 · 0.01%
+  // A stand featuring a turning bar, with which the bicycle is locked.
+  // Having two lock points, it makes possible to attach both the frame and wheel.
+  // The lock is activated using NFC or an app.
+  // https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+  smart_dock: { icon: null, text: null },
+  // 28 · <0.01%
+  // A log with slots used as an improvised, antique-style parking lot.
+  // It does not protect bicycles from theft.
+  // https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+  log_with_slots: { icon: null, text: null },
+  // 17 · <0.01%
+  // Tense rope. Makes it possible to lock the frame and a wheel to it.
+  // https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+  rope: { label: 'Corda', icon: null, text: null },
+  // 12 · <0.01%
+  // A single metal helix, made usually from a steel tube. The slots are not vertical.
+  // https://wiki.openstreetmap.org/wiki/Key:bicycle_parking
+  helix: {
+    label: 'Hélice',
+    icon: bikeParkingHelixIcon,
+    text: 'Uma mola de metal, comum em bicicletário de design. Os vãos são inclinados, a bike fica mal apoiada e pode cair. Se for usar, prende bem o quadro.',
+  },
 };
 
 /** Key/value tags: labels in the left column, values in the right. */
@@ -585,15 +795,36 @@ class MapPopups {
           return;
         }
 
+        let cellContent = content;
+        if (!isDebug && key === 'bicycle_parking') {
+          const note = Object.hasOwn(BICYCLE_PARKING_TYPES, untranslatedValue)
+            ? BICYCLE_PARKING_TYPES[untranslatedValue]
+            : null;
+          if (note?.label) {
+            content = escapeHtml(note.label);
+          }
+          cellContent = content;
+          if (note?.icon) {
+            cellContent = `<span class="popup-parking-icon" style="--parking-icon: url('${note.icon}')" aria-hidden="true"></span>${content}`;
+          }
+          if (note?.text) {
+            cellContent += `<p class="mt-1 mb-0 text-xs opacity-70 leading-snug">${escapeHtml(note.text)}</p>`;
+          }
+        }
+
         const cell = this.renderPropertyCell({
           key,
-          content,
+          content: cellContent,
           displayName: isDebug ? key : translatedName || key,
           isDebug,
           description: isDebug ? getOsmDebugTagDescription(key) : undefined,
         });
 
         if (!isDebug) {
+          if (key === 'bicycle_parking') {
+            mainCells.unshift(cell);
+            return;
+          }
           (Object.hasOwn(TAG_KEY_ICONS, key) ? mainCells : mainCellsWithoutIcon).push(cell);
           return;
         }

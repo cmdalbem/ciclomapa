@@ -331,6 +331,18 @@
   border-color: var(--color-favorite-accent-dark) !important;
 }
 
+/* Bike parking type glyph, sized like the other tag icons. */
+.popup-big .popup-parking-icon {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: 0.3em;
+  vertical-align: -0.125em;
+  background-color: currentColor;
+  -webkit-mask: var(--parking-icon) center / contain no-repeat;
+  mask: var(--parking-icon) center / contain no-repeat;
+}
+
 /* Mobile drawer (MobilePopupSheet, built on Base UI). Only rendered on small screens. */
 .popup-sheet-viewport {
   --bleed: 3rem;
