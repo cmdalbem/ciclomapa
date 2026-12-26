@@ -1,11 +1,18 @@
-import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { Drawer } from '@base-ui/react/drawer';
 import { HiOutlineX } from 'react-icons/hi';
 
-// Peek height in px, then the expanded sheet as a fraction of the screen.
-// The peek has to fit the title, the action buttons, and the bike-parking box.
+// Max peek height in px, then the expanded sheet as a fraction of the screen.
+// Shorter popups shrink the peek to their content, so the sheet does not sit half empty.
 export const POPUP_SHEET_PEEK_PX = 380;
-const SNAP_POINTS = [`${POPUP_SHEET_PEEK_PX}px`, 0.92];
+const EXPANDED_SNAP = 0.92;
 
 let snapshot = { active: null, html: '', openSeq: 0 };
 let sheetElement = null;
@@ -120,16 +127,77 @@ export default function MobilePopupSheet() {
     popupSheet.subscribe,
     popupSheet.getSnapshot
   );
-  const [snap, setSnap] = useState(SNAP_POINTS[0]);
+  const [peekPx, setPeekPx] = useState(POPUP_SHEET_PEEK_PX);
+  const [canExpand, setCanExpand] = useState(true);
+  const peekSnap = `${peekPx}px`;
+  const snapPoints = canExpand ? [peekSnap, EXPANDED_SNAP] : [peekSnap];
+  const [snap, setSnap] = useState(peekSnap);
   const [snapOwner, setSnapOwner] = useState(openSeq);
   const scrollRef = useRef(null);
-  const expanded = snap === SNAP_POINTS[1];
+  // The drawer mounts a tick after it opens, so the sheet node has to be state.
+  // A ref would still be empty when the first layout pass tries to measure.
+  const [sheetNode, setSheetNode] = useState(null);
+  const attachSheet = useCallback((node) => {
+    setSheetNode(node);
+  }, []);
+  // Address text is filled in after the popup opens, without a new html string.
+  const [measureTick, setMeasureTick] = useState(0);
+  const expanded = snap === EXPANDED_SNAP;
 
   // Reset during render so a newly opened place starts from the peek, not the last height.
   if (openSeq !== snapOwner) {
     setSnapOwner(openSeq);
-    setSnap(SNAP_POINTS[0]);
+    setPeekPx(POPUP_SHEET_PEEK_PX);
+    setCanExpand(true);
+    setSnap(`${POPUP_SHEET_PEEK_PX}px`);
   }
+
+  useLayoutEffect(() => {
+    const sheet = sheetNode;
+    if (!active || !sheet) return;
+
+    const scroll = sheet.querySelector('.popup-sheet-scroll');
+    const content = sheet.querySelector('.mapboxgl-popup-content');
+    if (!scroll || !content) return;
+
+    const contentStyle = getComputedStyle(content);
+    // The popup body is stretched to fill the sheet, so scrollHeight is the sheet,
+    // not the content. Add up the real blocks instead.
+    let contentBox =
+      (parseFloat(contentStyle.paddingTop) || 0) + (parseFloat(contentStyle.paddingBottom) || 0);
+    for (const child of content.children) {
+      const childStyle = getComputedStyle(child);
+      contentBox +=
+        child.getBoundingClientRect().height +
+        (parseFloat(childStyle.marginTop) || 0) +
+        (parseFloat(childStyle.marginBottom) || 0);
+    }
+    const safeBottom = parseFloat(getComputedStyle(scroll).paddingBottom) || 0;
+    const fittedPx = Math.ceil(contentBox + safeBottom);
+    // Scroll is only needed when the content itself is taller than the max peek.
+    const nextCanExpand = fittedPx > POPUP_SHEET_PEEK_PX;
+    const peekForFit = nextCanExpand
+      ? POPUP_SHEET_PEEK_PX
+      : Math.min(POPUP_SHEET_PEEK_PX, fittedPx);
+    const nextSnap = `${peekForFit}px`;
+
+    setPeekPx(peekForFit);
+    setCanExpand(nextCanExpand);
+    setSnap((current) => (current === EXPANDED_SNAP && nextCanExpand ? EXPANDED_SNAP : nextSnap));
+  }, [active, html, openSeq, canExpand, sheetNode, measureTick]);
+
+  useEffect(() => {
+    const content = sheetNode?.querySelector('.mapboxgl-popup-content');
+    if (!active || !content || typeof ResizeObserver !== 'function') return undefined;
+
+    // The reverse-geocoded address replaces a placeholder in place. Watch the blocks
+    // so a second address line grows the sheet instead of clipping the buttons.
+    const observer = new ResizeObserver(() => {
+      setMeasureTick((tick) => tick + 1);
+    });
+    for (const child of content.children) observer.observe(child);
+    return () => observer.disconnect();
+  }, [active, html, sheetNode]);
 
   useEffect(() => {
     // Peek stays pinned to the top. Inner scrolling only starts once the sheet is open.
@@ -144,15 +212,16 @@ export default function MobilePopupSheet() {
       }}
       modal={false}
       disablePointerDismissal
-      snapPoints={SNAP_POINTS}
+      snapPoints={snapPoints}
       snapPoint={snap}
       onSnapPointChange={(next) => {
-        setSnap(next ?? SNAP_POINTS[0]);
+        setSnap(next ?? peekSnap);
       }}
     >
       <Drawer.Portal>
         <Drawer.Viewport className="popup-sheet-viewport">
           <Drawer.Popup
+            ref={attachSheet}
             className={`popup-big popup-sheet-root${expanded ? ' popup-sheet-root--expanded' : ''}`}
             initialFocus={false}
             finalFocus={false}
@@ -161,7 +230,7 @@ export default function MobilePopupSheet() {
             <Drawer.Description className="sr-only">
               Informações do mapa para este local.
             </Drawer.Description>
-            <div className="popup-sheet-handle" aria-hidden />
+            {canExpand ? <div className="popup-sheet-handle" aria-hidden /> : null}
             <Drawer.Content className="popup-sheet-scroll" ref={scrollRef}>
               <div
                 className="mapboxgl-popup-content"
