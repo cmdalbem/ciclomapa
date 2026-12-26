@@ -36,6 +36,10 @@ if (typeof global.MessageChannel === 'undefined') {
 
 const viewport = { lat: -25.4284, lng: -49.2733, zoom: 12 };
 
+function openCustomize() {
+  fireEvent.click(screen.getByRole('button', { name: 'Personalizar' }));
+}
+
 function renderModal(entry = '/curitiba?incorporar&lat=-25.4&lng=-49.2&z=12') {
   return render(
     <MemoryRouter initialEntries={[entry]}>
@@ -107,6 +111,9 @@ describe('EmbedSiteModal', () => {
   it('shows the current camera, preview and snippet', () => {
     renderModal();
     expect(screen.getByRole('dialog', { name: 'Incorporar no seu site' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Personalizar' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Latitude')).toBeNull();
+    openCustomize();
     expect(screen.getByLabelText('Latitude')).toHaveValue('-25.4284000');
     expect(screen.getByLabelText('Longitude')).toHaveValue('-49.2733000');
     expect(screen.getByLabelText('Zoom')).toHaveValue('10.00');
@@ -120,7 +127,7 @@ describe('EmbedSiteModal', () => {
       )
     ).toBeInTheDocument();
     expect(screen.getByLabelText('Largura')).toHaveValue('100%');
-    expect(screen.getByLabelText('Altura')).toHaveValue('400');
+    expect(screen.getByLabelText('Altura')).toHaveValue('320');
     expect(screen.getByRole('combobox', { name: 'Tema' })).toBeInTheDocument();
     expect(screen.getByTitle('Automático')).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Legenda' })).toBeInTheDocument();
@@ -130,8 +137,10 @@ describe('EmbedSiteModal', () => {
     expect(screen.getByRole('button', { name: 'Fechar' })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Copiar código' }).length).toBeGreaterThan(0);
 
+    expect(screen.getByText('seusite.com.br/mapa')).toBeInTheDocument();
+    expect(screen.queryByText('Como chegar de bike')).not.toBeInTheDocument();
     const preview = screen.getByTitle('Prévia do mapa incorporado');
-    expect(preview).toHaveAttribute('height', '400');
+    expect(preview).toHaveAttribute('height', '320');
     expect(preview).toHaveAttribute('src', expect.stringContaining('embed=true'));
     expect(preview.getAttribute('src')).toContain('/curitiba?');
     expect(preview.getAttribute('src')).toContain('preview=true');
@@ -141,7 +150,7 @@ describe('EmbedSiteModal', () => {
     return waitFor(() => {
       expect(snippet).toHaveTextContent('https://ciclomapa.app/curitiba?embed=true');
       expect(snippet).toHaveTextContent('width="100%"');
-      expect(snippet).toHaveTextContent('height="400"');
+      expect(snippet).toHaveTextContent('height="320"');
     });
   });
 
@@ -150,6 +159,7 @@ describe('EmbedSiteModal', () => {
     await waitFor(() =>
       expect(screen.getByTestId('embed-snippet')).toHaveTextContent('embed=true')
     );
+    openCustomize();
     fireEvent.change(screen.getByLabelText('Largura'), { target: { value: '480' } });
     fireEvent.change(screen.getByLabelText('Altura'), { target: { value: '420' } });
     const snippet = screen.getByTestId('embed-snippet');
@@ -159,7 +169,7 @@ describe('EmbedSiteModal', () => {
     expect(screen.getByRole('dialog')).toHaveStyle({ width: '640px' });
 
     fireEvent.change(screen.getByLabelText('Largura'), { target: { value: '900' } });
-    expect(screen.getByTitle('Prévia do mapa incorporado')).toHaveAttribute('width', '900');
+    expect(screen.getByTitle('Prévia do mapa incorporado')).toHaveAttribute('width', '100%');
     expect(screen.getByRole('dialog')).toHaveStyle({ width: '948px' });
   });
 
@@ -168,6 +178,7 @@ describe('EmbedSiteModal', () => {
     await waitFor(() =>
       expect(screen.getByTestId('embed-snippet')).toHaveTextContent('theme=system')
     );
+    openCustomize();
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Tema' }));
     fireEvent.click(await screen.findByTitle('Escuro'));
     expect(screen.getByTitle('Prévia do mapa incorporado').getAttribute('src')).toContain(
@@ -182,6 +193,7 @@ describe('EmbedSiteModal', () => {
       expect(screen.getByTestId('embed-snippet')).toHaveTextContent('embed=true')
     );
     expect(screen.getByTestId('embed-snippet')).not.toHaveTextContent('legend=false');
+    openCustomize();
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Legenda' }));
     fireEvent.click(await screen.findByTitle('Esconder'));
     expect(screen.getByTitle('Prévia do mapa incorporado').getAttribute('src')).toContain(
@@ -197,6 +209,7 @@ describe('EmbedSiteModal', () => {
     );
     const preview = screen.getByTitle('Prévia do mapa incorporado');
     const srcBefore = preview.getAttribute('src') || '';
+    openCustomize();
     fireEvent.change(screen.getByLabelText('Latitude'), { target: { value: '-25.5' } });
     fireEvent.change(screen.getByLabelText('Zoom'), { target: { value: '11' } });
     const snippet = screen.getByTestId('embed-snippet');
@@ -248,6 +261,7 @@ describe('EmbedSiteModal', () => {
       expect(snippet).toContain('lng=-49.1000000');
       expect(snippet).toContain('z=13.50');
     });
+    openCustomize();
     await waitFor(() => {
       expect(screen.getByLabelText('Latitude')).toHaveValue('-25.1000000');
       expect(screen.getByLabelText('Longitude')).toHaveValue('-49.1000000');
@@ -291,9 +305,10 @@ describe('EmbedSiteModal', () => {
       expect(screen.getByTestId('embed-snippet')).toHaveTextContent('lat=-25.1000000');
     });
 
+    openCustomize();
     fireEvent.change(screen.getByLabelText('Altura'), { target: { value: '' } });
     expect(screen.getByTitle('Prévia do mapa incorporado')).toBe(preview);
-    expect(preview.getAttribute('height')).toBe('400');
+    expect(preview.getAttribute('height')).toBe('320');
     expect(screen.getByTestId('embed-snippet')).toHaveTextContent('');
 
     fireEvent.change(screen.getByLabelText('Altura'), { target: { value: '420' } });
@@ -318,6 +333,7 @@ describe('EmbedSiteModal', () => {
       configurable: true,
       value: { search: '?embed=true&lat=-25.1000000&lng=-49.1000000&z=13.50' },
     });
+    openCustomize();
     await waitFor(() => {
       expect(screen.getByLabelText('Latitude')).toHaveValue('-25.1000000');
     });

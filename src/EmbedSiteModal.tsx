@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, Input, InputNumber, Modal, Select, Spin } from 'antd';
+import { Button, Collapse, Input, InputNumber, Modal, Select, Spin } from 'antd';
 import { HiOutlineDesktopComputer, HiOutlineMoon, HiOutlineSun } from 'react-icons/hi';
 import { HiOutlineCheck, HiOutlineClipboard } from 'react-icons/hi2';
 
@@ -20,7 +20,7 @@ const HiOutlineDesktopComputerIcon = HiOutlineDesktopComputer as unknown as Reac
 >;
 
 export const DEFAULT_EMBED_WIDTH = '100%';
-export const DEFAULT_EMBED_HEIGHT = '400';
+export const DEFAULT_EMBED_HEIGHT = '320';
 export const EMBED_DIALOG_WIDTH = 640;
 
 // The preview is smaller than the app map, so the dialog always starts at this zoom.
@@ -299,195 +299,252 @@ function EmbedDialogBody({
         atualizado de ciclovias, bicicletários e muito mais.
       </p>
 
-      <div>
-        <div className="overflow-hidden rounded-xl border border-black border-opacity-10">
-          {previewSrc && previewHeight ? (
-            <iframe
-              ref={previewRef}
-              src={previewSrc}
-              title="Prévia do mapa incorporado"
-              width={width || '100%'}
-              height={Number(previewHeight)}
-              style={{ border: 0, maxWidth: '100%', display: 'block' }}
-            />
-          ) : (
-            <div className="h-40 rounded-lg border border-gray-300 px-2.5" />
-          )}
+      <div
+        className="rounded-xl mb-8"
+        style={{
+          boxShadow: '0 10px 28px rgba(15, 23, 42, 0.14), 0 2px 8px rgba(15, 23, 42, 0.06)',
+        }}
+      >
+        <div
+          className="overflow-hidden rounded-xl border"
+          style={{ borderColor: 'var(--ant-color-border)' }}
+        >
+          <div aria-hidden>
+            <div
+              className="flex items-center gap-2 px-2 py-1.5"
+              style={{ borderBottom: '1px solid var(--ant-color-border)' }}
+            >
+              <span className="text-sm leading-none opacity-40">←</span>
+              <span className="text-sm leading-none opacity-40">→</span>
+              <span className="text-sm leading-none opacity-40">↻</span>
+              <div
+                className="min-w-0 flex-1 truncate rounded-full border px-3 py-1 text-xs opacity-60"
+                style={{ borderColor: 'var(--ant-color-border)' }}
+              >
+                seusite.com.br/mapa
+              </div>
+              <span className="h-4 w-4 flex-shrink-0 rounded bg-current opacity-10" />
+              <span className="h-4 w-4 flex-shrink-0 rounded bg-current opacity-10" />
+              <span className="h-5 w-5 flex-shrink-0 rounded-full bg-current opacity-15" />
+            </div>
+          </div>
+          <div className="bg-black bg-opacity-5 px-4 pb-4 pt-3">
+            <div className="mx-auto">
+              <div className="flex items-center gap-2" aria-hidden>
+                <span className="h-4 w-4 rounded bg-current opacity-15" />
+                <span className="h-2 w-16 rounded bg-current opacity-10" />
+                <span className="ml-auto h-2 w-10 rounded bg-current opacity-10" />
+                <span className="h-2 w-10 rounded bg-current opacity-10" />
+              </div>
+              <div className="mt-3 h-2 w-2/3 rounded bg-current opacity-10" aria-hidden />
+              <div className="mt-1.5 h-2 w-1/3 rounded bg-current opacity-10" aria-hidden />
+              <div className="mt-3 overflow-hidden rounded-lg border border-black border-opacity-10">
+                {previewSrc && previewHeight ? (
+                  <iframe
+                    ref={previewRef}
+                    src={previewSrc}
+                    title="Prévia do mapa incorporado"
+                    width="100%"
+                    height={Number(previewHeight)}
+                    style={{ border: 0, maxWidth: '100%', display: 'block' }}
+                  />
+                ) : (
+                  <div className="h-40 rounded-lg border border-gray-300 px-2.5" />
+                )}
+              </div>
+              <div className="mt-3 h-2 w-full rounded bg-current opacity-10" aria-hidden />
+              <div className="mt-3 h-2 w-2/3 rounded bg-current opacity-10" aria-hidden />
+            </div>
+          </div>
         </div>
       </div>
 
-      <div className="mt-3 flex items-end gap-2">
-        <label className="min-w-0 flex-1">
-          <span className={`block text-xs font-medium mb-1 ${muted}`}>Legenda</span>
-          <Select
-            className="w-full"
-            size="small"
-            variant="filled"
-            aria-label="Legenda"
-            value={legendOn}
-            onChange={onLegend}
-            options={[
-              { value: true, label: 'Mostrar' },
-              { value: false, label: 'Esconder' },
-            ]}
-          />
-        </label>
-        <label className="min-w-0 flex-1">
-          <span className={`block text-xs font-medium mb-1 ${muted}`}>Tema</span>
-          <Select
-            className="w-full"
-            size="small"
-            variant="filled"
-            aria-label="Tema"
-            value={theme}
-            onChange={onTheme}
-            options={[
-              {
-                value: 'system',
-                title: 'Automático',
-                label: (
-                  <span className="flex items-center gap-1.5">
-                    <HiOutlineDesktopComputerIcon aria-hidden />
-                    Automático
-                  </span>
-                ),
-              },
-              {
-                value: 'light',
-                title: 'Claro',
-                label: (
-                  <span className="flex items-center gap-1.5">
-                    <HiOutlineSunIcon aria-hidden />
-                    Claro
-                  </span>
-                ),
-              },
-              {
-                value: 'dark',
-                title: 'Escuro',
-                label: (
-                  <span className="flex items-center gap-1.5">
-                    <HiOutlineMoonIcon aria-hidden />
-                    Escuro
-                  </span>
-                ),
-              },
-            ]}
-          />
-        </label>
-        <label className="min-w-0 flex-1">
-          <span className={`block text-xs font-medium mb-1 ${muted}`}>Largura</span>
-          <InputNumber
-            className="w-full"
-            variant="filled"
-            size="small"
-            value={widthNumber}
-            formatter={(value) =>
-              value == null ? '' : widthIsPercent ? `${value}%` : String(value)
-            }
-            parser={(display) => {
-              const text = String(display ?? '');
-              widthTypedRef.current = text;
-              const match = text.replace(',', '.').match(/\d+(?:\.\d+)?/);
-              return match ? Number(match[0]) : ('' as unknown as number);
-            }}
-            onChange={(value) => {
-              if (value == null) {
-                onWidth('');
-                return;
-              }
-              const typed = widthTypedRef.current;
-              const nextPercent = typed.includes('%')
-                ? true
-                : /px/i.test(typed)
-                  ? false
-                  : widthIsPercent && Number(value) <= 100;
-              widthTypedRef.current = '';
-              onWidth(nextPercent ? `${value}%` : String(value));
-            }}
-            aria-label="Largura"
-            status={width ? undefined : 'error'}
-            suffix={widthIsPercent ? undefined : <span className="opacity-40">px</span>}
-          />
-        </label>
-        <label className="min-w-0 flex-1">
-          <span className={`block text-xs font-medium mb-1 ${muted}`}>Altura</span>
-          <InputNumber
-            className="w-full"
-            variant="filled"
-            size="small"
-            value={Number.isFinite(heightNumber) ? heightNumber : null}
-            min={200}
-            max={2000}
-            onChange={(value) => onHeight(value == null ? '' : String(value))}
-            aria-label="Altura"
-            status={height ? undefined : 'error'}
-            suffix={<span className="opacity-40">px</span>}
-          />
-        </label>
-      </div>
-      {!width || !height ? (
-        <p className="mt-1 mb-0 text-xs text-red-500">
-          Largura em % ou px, altura em px. Por exemplo 100% e 600.
-        </p>
-      ) : null}
+      <Collapse
+        className="mt-3"
+        bordered={false}
+        size="small"
+        items={[
+          {
+            key: 'customize',
+            label: 'Personalizar',
+            children: (
+              <>
+                <div className="flex items-end gap-2">
+                  <label className="min-w-0 flex-1">
+                    <span className={`block text-xs font-medium mb-1 ${muted}`}>Legenda</span>
+                    <Select
+                      className="w-full"
+                      size="small"
+                      variant="filled"
+                      aria-label="Legenda"
+                      value={legendOn}
+                      onChange={onLegend}
+                      options={[
+                        { value: true, label: 'Mostrar' },
+                        { value: false, label: 'Esconder' },
+                      ]}
+                    />
+                  </label>
+                  <label className="min-w-0 flex-1">
+                    <span className={`block text-xs font-medium mb-1 ${muted}`}>Tema</span>
+                    <Select
+                      className="w-full"
+                      size="small"
+                      variant="filled"
+                      aria-label="Tema"
+                      value={theme}
+                      onChange={onTheme}
+                      options={[
+                        {
+                          value: 'system',
+                          title: 'Automático',
+                          label: (
+                            <span className="flex items-center gap-1.5">
+                              <HiOutlineDesktopComputerIcon aria-hidden />
+                              Automático
+                            </span>
+                          ),
+                        },
+                        {
+                          value: 'light',
+                          title: 'Claro',
+                          label: (
+                            <span className="flex items-center gap-1.5">
+                              <HiOutlineSunIcon aria-hidden />
+                              Claro
+                            </span>
+                          ),
+                        },
+                        {
+                          value: 'dark',
+                          title: 'Escuro',
+                          label: (
+                            <span className="flex items-center gap-1.5">
+                              <HiOutlineMoonIcon aria-hidden />
+                              Escuro
+                            </span>
+                          ),
+                        },
+                      ]}
+                    />
+                  </label>
+                  <label className="min-w-0 flex-1">
+                    <span className={`block text-xs font-medium mb-1 ${muted}`}>Largura</span>
+                    <InputNumber
+                      className="w-full"
+                      variant="filled"
+                      size="small"
+                      value={widthNumber}
+                      formatter={(value) =>
+                        value == null ? '' : widthIsPercent ? `${value}%` : String(value)
+                      }
+                      parser={(display) => {
+                        const text = String(display ?? '');
+                        widthTypedRef.current = text;
+                        const match = text.replace(',', '.').match(/\d+(?:\.\d+)?/);
+                        return match ? Number(match[0]) : ('' as unknown as number);
+                      }}
+                      onChange={(value) => {
+                        if (value == null) {
+                          onWidth('');
+                          return;
+                        }
+                        const typed = widthTypedRef.current;
+                        const nextPercent = typed.includes('%')
+                          ? true
+                          : /px/i.test(typed)
+                            ? false
+                            : widthIsPercent && Number(value) <= 100;
+                        widthTypedRef.current = '';
+                        onWidth(nextPercent ? `${value}%` : String(value));
+                      }}
+                      aria-label="Largura"
+                      status={width ? undefined : 'error'}
+                      suffix={widthIsPercent ? undefined : <span className="opacity-40">px</span>}
+                    />
+                  </label>
+                  <label className="min-w-0 flex-1">
+                    <span className={`block text-xs font-medium mb-1 ${muted}`}>Altura</span>
+                    <InputNumber
+                      className="w-full"
+                      variant="filled"
+                      size="small"
+                      value={Number.isFinite(heightNumber) ? heightNumber : null}
+                      min={200}
+                      max={2000}
+                      onChange={(value) => onHeight(value == null ? '' : String(value))}
+                      aria-label="Altura"
+                      status={height ? undefined : 'error'}
+                      suffix={<span className="opacity-40">px</span>}
+                    />
+                  </label>
+                </div>
+                {!width || !height ? (
+                  <p className="mt-1 mb-0 text-xs text-red-500">
+                    Largura em % ou px, altura em px. Por exemplo 100% e 600.
+                  </p>
+                ) : null}
 
-      <div className="mt-3 grid grid-cols-4 gap-2">
-        <div className="col-span-3 flex min-w-0 gap-2">
-          <label className="min-w-0 flex-1">
-            <span className={`block text-xs font-medium mb-1 ${muted}`}>Latitude</span>
-            <Input
-              variant="filled"
-              size="small"
-              value={latInput}
-              onChange={(event) => onLat(event.target.value)}
-              onFocus={() => onCameraFocus('lat')}
-              onBlur={() => onCameraBlur('lat')}
-              aria-label="Latitude"
-              inputMode="decimal"
-              disabled={cameraPending}
-              status={lat == null ? 'error' : undefined}
-            />
-          </label>
-          <label className="min-w-0 flex-1">
-            <span className={`block text-xs font-medium mb-1 ${muted}`}>Longitude</span>
-            <Input
-              variant="filled"
-              size="small"
-              value={lngInput}
-              onChange={(event) => onLng(event.target.value)}
-              onFocus={() => onCameraFocus('lng')}
-              onBlur={() => onCameraBlur('lng')}
-              aria-label="Longitude"
-              inputMode="decimal"
-              disabled={cameraPending}
-              status={lng == null ? 'error' : undefined}
-            />
-          </label>
-        </div>
-        <label className="min-w-0">
-          <span className={`block text-xs font-medium mb-1 ${muted}`}>Zoom</span>
-          <InputNumber
-            className="w-full"
-            variant="filled"
-            size="small"
-            value={parseEmbedZoom(zoomInput)}
-            min={0}
-            max={22}
-            step={1}
-            precision={2}
-            onChange={(value) => onZoom(value == null ? '' : String(value))}
-            onFocus={() => onCameraFocus('zoom')}
-            onBlur={() => onCameraBlur('zoom')}
-            aria-label="Zoom"
-            disabled={cameraPending}
-            status={zoom == null ? 'error' : undefined}
-          />
-        </label>
-      </div>
+                <div className="mt-3 grid grid-cols-4 gap-2">
+                  <div className="col-span-3 flex min-w-0 gap-2">
+                    <label className="min-w-0 flex-1">
+                      <span className={`block text-xs font-medium mb-1 ${muted}`}>Latitude</span>
+                      <Input
+                        variant="filled"
+                        size="small"
+                        value={latInput}
+                        onChange={(event) => onLat(event.target.value)}
+                        onFocus={() => onCameraFocus('lat')}
+                        onBlur={() => onCameraBlur('lat')}
+                        aria-label="Latitude"
+                        inputMode="decimal"
+                        disabled={cameraPending}
+                        status={lat == null ? 'error' : undefined}
+                      />
+                    </label>
+                    <label className="min-w-0 flex-1">
+                      <span className={`block text-xs font-medium mb-1 ${muted}`}>Longitude</span>
+                      <Input
+                        variant="filled"
+                        size="small"
+                        value={lngInput}
+                        onChange={(event) => onLng(event.target.value)}
+                        onFocus={() => onCameraFocus('lng')}
+                        onBlur={() => onCameraBlur('lng')}
+                        aria-label="Longitude"
+                        inputMode="decimal"
+                        disabled={cameraPending}
+                        status={lng == null ? 'error' : undefined}
+                      />
+                    </label>
+                  </div>
+                  <label className="min-w-0">
+                    <span className={`block text-xs font-medium mb-1 ${muted}`}>Zoom</span>
+                    <InputNumber
+                      className="w-full"
+                      variant="filled"
+                      size="small"
+                      value={parseEmbedZoom(zoomInput)}
+                      min={0}
+                      max={22}
+                      step={1}
+                      precision={2}
+                      onChange={(value) => onZoom(value == null ? '' : String(value))}
+                      onFocus={() => onCameraFocus('zoom')}
+                      onBlur={() => onCameraBlur('zoom')}
+                      aria-label="Zoom"
+                      disabled={cameraPending}
+                      status={zoom == null ? 'error' : undefined}
+                    />
+                  </label>
+                </div>
+              </>
+            ),
+          },
+        ]}
+      />
 
       <div className="mt-4">
-        <div className="mb-3" style={{ borderTop: '1px solid var(--ant-color-split)' }} />
         <div
           className={`rounded-lg relative transition-colors group${snippet && !cameraPending ? ' cursor-pointer' : ''}`}
           style={{ background: 'var(--ant-color-fill-tertiary)' }}
