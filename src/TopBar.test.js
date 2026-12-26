@@ -241,9 +241,9 @@ describe('TopBar (desktop)', () => {
     fireEvent.mouseEnter(screen.getByRole('button', { name: 'Mais opções' }));
     expect(await screen.findByRole('radio', { name: 'Claro' })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Escuro' })).toBeChecked();
-    expect(screen.getByRole('radio', { name: 'Sistema' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Automático' })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Claro' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('radio', { name: 'Sistema' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Automático' }));
     expect(baseProps.setThemePreference).toHaveBeenCalledWith('system');
   });
 });

@@ -204,8 +204,8 @@ function TopBar(props) {
                 {
                   value: 'system',
                   icon: <IconSystemTheme aria-hidden />,
-                  label: <span className="sr-only">Sistema</span>,
-                  tooltip: 'Sistema',
+                  label: <span className="sr-only">Automático</span>,
+                  tooltip: 'Automático',
                 },
               ]}
             />
