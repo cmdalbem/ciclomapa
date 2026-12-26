@@ -75,6 +75,7 @@ module.exports = {
     'font-medium',
     'font-mono',
     'font-normal',
+    'leading-none',
     'leading-tight',
     'leading-snug',
     'tracking-tight',
