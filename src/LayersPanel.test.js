@@ -3,6 +3,17 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 
 import LayersPanel from './LayersPanel.js';
 
+let mockIsMobile = false;
+jest.mock('./config/constants.js', () => {
+  const actual = jest.requireActual('./config/constants.js');
+  return {
+    ...actual,
+    get IS_MOBILE() {
+      return mockIsMobile;
+    },
+  };
+});
+
 const way = (name, isActive, extra = {}) => ({
   id: name.toLowerCase().replace(/\s/g, '-'),
   name,
@@ -46,6 +57,10 @@ function renderPanel(props = {}) {
   return { ...utils, onLayersChange, openLayersLegendModal };
 }
 
+afterEach(() => {
+  mockIsMobile = false;
+});
+
 describe('LayersPanel (desktop)', () => {
   it('renders nothing without layers', () => {
     const { container } = render(<LayersPanel layers={null} onLayersChange={() => {}} />);
@@ -71,6 +86,15 @@ describe('LayersPanel (desktop)', () => {
     expect(onLayersChange).toHaveBeenCalledWith('ciclovia', false);
     fireEvent.click(screen.getByText('Ciclofaixa!'));
     expect(onLayersChange).toHaveBeenCalledWith('ciclofaixa', true);
+  });
+
+  it('keeps the embed legend visible on a narrow frame', () => {
+    mockIsMobile = true;
+    renderPanel({ embedMode: true });
+    expect(screen.getByText('Ciclovia')).toBeInTheDocument();
+    expect(document.getElementById('layersPanel').className).not.toContain('hidden');
+    expect(document.getElementById('layersPanel').className).not.toContain('bg-black');
+    mockIsMobile = false;
   });
 
   it('embed mode shows only active layers and blocks interaction', () => {

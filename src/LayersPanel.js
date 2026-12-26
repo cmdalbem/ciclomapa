@@ -60,7 +60,8 @@ class LayersPanel extends Component {
 
     this.state = {
       hover: false,
-      collapsed: IS_MOBILE,
+      // A narrow embed still shows the legend. There is no button to open it again.
+      collapsed: IS_MOBILE && !props.embedMode,
     };
   }
 
@@ -139,7 +140,7 @@ class LayersPanel extends Component {
   render() {
     const { layers, embedMode, isDarkMode } = this.props;
 
-    if (!layers || (embedMode && IS_MOBILE)) {
+    if (!layers) {
       return null;
     }
 
@@ -150,8 +151,8 @@ class LayersPanel extends Component {
           className={`
                         fixed text-white rounded-xl
                         ${embedMode ? 'left-2 top-3 p-0' : 'p-2'}
-                        ${IS_MOBILE && 'bg-black rounded-xl border border-white border-opacity-20 shadow-lg divide-y divide-white divide-opacity-10'}
-                        ${IS_MOBILE && this.state.collapsed ? 'hidden ' : ''}
+                        ${IS_MOBILE && !embedMode && 'bg-black rounded-xl border border-white border-opacity-20 shadow-lg divide-y divide-white divide-opacity-10'}
+                        ${IS_MOBILE && !embedMode && this.state.collapsed ? 'hidden ' : ''}
                         ${embedMode ? 'pointer-events-none ' : 'cursor-pointer '}
                     `}
           style={{
@@ -237,7 +238,7 @@ class LayersPanel extends Component {
 
                   <div className="flex items-center">
                     <div
-                      className={`ml-2 transition-opacity duration-300 ${this.state.hover || IS_MOBILE ? 'opacity-100' : 'opacity-0'}`}
+                      className={`ml-2 transition-opacity duration-300 ${this.state.hover || (IS_MOBILE && !embedMode) ? 'opacity-100' : 'opacity-0'}`}
                     >
                       {l.isActive ? <IconVisible /> : <IconHidden />}
                     </div>
