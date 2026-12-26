@@ -262,6 +262,66 @@ describe('EmbedSiteModal', () => {
     expect(preview.getAttribute('src')).toBe(srcAfterLegend);
   });
 
+  it('keeps the preview mounted while the height draft is invalid', async () => {
+    renderModal();
+    await waitFor(() =>
+      expect(screen.getByTestId('embed-snippet')).toHaveTextContent('lat=-25.4284000')
+    );
+    const preview = screen.getByTitle('Prévia do mapa incorporado') as HTMLIFrameElement;
+    const srcBefore = preview.getAttribute('src') || '';
+    Object.defineProperty(preview.contentWindow, 'location', {
+      configurable: true,
+      value: { search: new URL(srcBefore, window.location.origin).search },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    Object.defineProperty(preview.contentWindow, 'location', {
+      configurable: true,
+      value: { search: '?embed=true&lat=-25.1000000&lng=-49.1000000&z=13.50' },
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('embed-snippet')).toHaveTextContent('lat=-25.1000000');
+    });
+
+    fireEvent.change(screen.getByLabelText('Altura'), { target: { value: '' } });
+    expect(screen.getByTitle('Prévia do mapa incorporado')).toBe(preview);
+    expect(preview.getAttribute('height')).toBe('400');
+    expect(screen.getByTestId('embed-snippet')).toHaveTextContent('');
+
+    fireEvent.change(screen.getByLabelText('Altura'), { target: { value: '420' } });
+    expect(screen.getByTitle('Prévia do mapa incorporado')).toBe(preview);
+    expect(screen.getByTestId('embed-snippet')).toHaveTextContent('lat=-25.1000000');
+    expect(screen.getByTestId('embed-snippet')).toHaveTextContent('height="420"');
+  });
+
+  it('accepts a preview move back to the camera it first loaded', async () => {
+    renderModal();
+    const preview = screen.getByTitle('Prévia do mapa incorporado') as HTMLIFrameElement;
+    await waitFor(() => {
+      expect(preview.getAttribute('src')).toContain('lat=-25.4284000');
+    });
+    const asked = new URL(preview.getAttribute('src') || '', window.location.origin).search;
+    Object.defineProperty(preview.contentWindow, 'location', {
+      configurable: true,
+      value: { search: asked },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    Object.defineProperty(preview.contentWindow, 'location', {
+      configurable: true,
+      value: { search: '?embed=true&lat=-25.1000000&lng=-49.1000000&z=13.50' },
+    });
+    await waitFor(() => {
+      expect(screen.getByLabelText('Latitude')).toHaveValue('-25.1000000');
+    });
+    Object.defineProperty(preview.contentWindow, 'location', {
+      configurable: true,
+      value: { search: asked },
+    });
+    await waitFor(() => {
+      expect(screen.getByLabelText('Latitude')).toHaveValue('-25.4284000');
+      expect(screen.getByTestId('embed-snippet')).toHaveTextContent('lat=-25.4284000');
+    });
+  });
+
   it('copies the snippet', async () => {
     const writeText = jest.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });

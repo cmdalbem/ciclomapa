@@ -220,7 +220,13 @@ export class App extends Component {
 
     const citySlug = this.getCitySlugFromRoute();
     const hasUrlViewport = this.hasExplicitViewportInURL();
-    const hasExplicitLatLng = hasUrlViewport && this.urlViewportFitsRouteCity();
+    // An embed is a camera, not a city page. A preview moved away from the slug
+    // still has to open on the coordinates in the iframe URL.
+    const embedRequested =
+      Boolean(urlParams.embed) &&
+      String(urlParams.embed).toLowerCase() !== 'false' &&
+      String(urlParams.embed) !== '0';
+    const hasExplicitLatLng = hasUrlViewport && (embedRequested || this.urlViewportFitsRouteCity());
     const shouldStartFromGlobeView = Boolean(citySlug) && !hasUrlViewport;
 
     // Derive the initial area from the URL slug (for catalog cities) so that a page
