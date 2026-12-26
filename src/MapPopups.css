@@ -291,12 +291,12 @@
 @media (min-width: 320px) and (max-width: 480px) {
   .popup-big.mapboxgl-popup {
     position: fixed;
-    bottom: 8px;
-    left: 8px;
-    right: 8px;
+    bottom: 0;
+    left: 0;
+    right: 0;
     top: unset;
     z-index: 10;
-    max-width: calc(100% - 16px) !important;
+    max-width: 100% !important;
     transform: translateY(0) !important;
   }
 
@@ -315,8 +315,8 @@
   .popup-big .mapboxgl-popup-content {
     min-width: auto;
     width: 100%;
-    /* border-bottom-left-radius: 0; */
-    /* border-bottom-right-radius: 0; */
+    /* Edge to edge and rounded only on top, so it reads as a drawer. */
+    border-radius: 16px 16px 0 0;
   }
 }
 
@@ -329,4 +329,142 @@
 .theme-dark .popup-fav-btn--active {
   color: var(--color-favorite-accent-dark) !important;
   border-color: var(--color-favorite-accent-dark) !important;
+}
+
+/* Mobile drawer (MobilePopupSheet, built on Base UI). Only rendered on small screens. */
+.popup-sheet-viewport {
+  --bleed: 3rem;
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.popup-sheet-viewport::after {
+  content: '';
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  height: var(--bleed);
+  pointer-events: none;
+  background: var(--popup-bg-color);
+}
+
+.popup-sheet-viewport[data-closed]::after,
+.popup-sheet-viewport:has([data-swiping])::after {
+  opacity: 0;
+}
+
+.popup-sheet-root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 92dvh;
+  max-height: 92dvh;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 16px 16px 0 0;
+  background: var(--popup-bg-color);
+  pointer-events: auto;
+  touch-action: none;
+  outline: none;
+  transform: translateY(calc(var(--drawer-snap-point-offset) + var(--drawer-swipe-movement-y)));
+  padding-bottom: max(0px, calc(var(--drawer-snap-point-offset) + var(--drawer-swipe-movement-y)));
+  transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.popup-sheet-root[data-starting-style],
+.popup-sheet-root[data-ending-style] {
+  transform: translateY(calc(100% + 2px));
+  padding-bottom: 0;
+}
+
+.popup-sheet-root[data-ending-style] {
+  transition-duration: calc(var(--drawer-swipe-strength) * 0.28s);
+}
+
+.popup-sheet-root[data-swiping] {
+  transition-duration: 0ms;
+}
+
+.popup-sheet-scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  /* At the peek, a drag has to move the sheet. Inner scrolling starts only when expanded. */
+  overflow: hidden;
+  touch-action: none;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.popup-sheet-root--expanded .popup-sheet-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: auto;
+}
+
+.popup-sheet-root .mapboxgl-popup-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+  /* Leave room for the close button in the top-right corner. */
+  padding-right: 2.5rem;
+  border-radius: 0;
+  /* Blurring the map behind a moving sheet is what made the drag feel slow. */
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popup-sheet-root {
+    transition: none;
+  }
+}
+
+/* Cycleway popups wrap everything in one div, so that wrapper has to be the flex column. */
+.popup-sheet-root .mapboxgl-popup-content > div:has(> .popup-footer-outer) {
+  display: flex;
+  flex-direction: column;
+}
+
+.popup-sheet-root .popup-footer-outer {
+  order: 1;
+  margin: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.popup-sheet-root .popup-body {
+  order: 2;
+}
+
+.popup-sheet-root .popup-sheet-handle {
+  position: relative;
+  width: 40px;
+  height: 5px;
+  margin: 8px auto 4px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--popup-text-color) 30%, transparent);
+  cursor: grab;
+}
+
+.theme-light .popup-sheet-viewport,
+.theme-light .popup-sheet-root {
+  --popup-bg-color: rgba(255, 255, 255, 0.8);
+  --popup-text-color: black;
+  --popup-text-color-on-primary: white;
+}
+
+.theme-dark .popup-sheet-viewport,
+.theme-dark .popup-sheet-root {
+  --popup-bg-color: rgba(0, 0, 0, 0.5);
+  --popup-text-color: white;
+  --popup-text-color-on-primary: black;
 }

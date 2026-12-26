@@ -822,7 +822,8 @@ class Map extends Component {
     this.map.easeTo({
       center: [lng, lat],
       zoom: 17,
-      padding: { bottom: 50 },
+      // Clear the peek sheet, which is 220px tall.
+      padding: { bottom: 240 },
     });
   }
 

@@ -52,6 +52,7 @@ import {
 } from './config/constants.js';
 import { getPlaceTypeIconElement } from './GooglePlacesGeocoder.js';
 import { isFavorite, isFavoriteById } from './favoritesStore';
+import { MobilePopup } from './components/MobilePopupSheet';
 import { API_TYPES, trackCall } from './dev/apiTracker.js';
 
 /** POI address line from Overpass tags; Nominatim fallback (https://operations.osmfoundation.org/policies/nominatim/). */
@@ -366,10 +367,12 @@ class MapPopups {
     // "closeOnClick: false" enables chaining clicks continually
     //   from POI to POI, otherwise clicking on another POI would
     //   just close the popup from the previous one.
-    this.cyclewayPopup = new mapboxgl.Popup({
-      className: 'popup-big',
-      closeOnClick: true,
-    });
+    this.cyclewayPopup = IS_MOBILE
+      ? new MobilePopup()
+      : new mapboxgl.Popup({
+          className: 'popup-big',
+          closeOnClick: true,
+        });
     this.cyclewayPopup.on('close', (e) => {
       if (this.selectedCycleway) {
         try {
@@ -387,27 +390,33 @@ class MapPopups {
       this.selectedCyclewayFeatureState = null;
     });
 
-    this.commentPopup = new mapboxgl.Popup({
-      className: 'popup-big',
-      closeOnClick: true,
-      offset: 25,
-    });
+    this.commentPopup = IS_MOBILE
+      ? new MobilePopup()
+      : new mapboxgl.Popup({
+          className: 'popup-big',
+          closeOnClick: true,
+          offset: 25,
+        });
 
-    this.poiPopup = new mapboxgl.Popup({
-      className: 'popup-big',
-      closeOnClick: true,
-      offset: 25,
-    });
+    this.poiPopup = IS_MOBILE
+      ? new MobilePopup()
+      : new mapboxgl.Popup({
+          className: 'popup-big',
+          closeOnClick: true,
+          offset: 25,
+        });
     this.poiPopup.on('close', () => {
       this.poiAddressAbortController?.abort();
       this.poiAddressAbortController = null;
     });
 
-    this.searchResultPopup = new mapboxgl.Popup({
-      className: 'popup-big',
-      closeOnClick: true,
-      offset: 25,
-    });
+    this.searchResultPopup = IS_MOBILE
+      ? new MobilePopup()
+      : new mapboxgl.Popup({
+          className: 'popup-big',
+          closeOnClick: true,
+          offset: 25,
+        });
 
     this.routeTooltips = [];
     this.poiAddressAbortController = null;
@@ -607,7 +616,9 @@ class MapPopups {
       rowCells.length > 0
         ? `<div class="${TAG_GRID_CLASS}" style="${TAG_GRID_STYLE}">${rowCells.join('')}</div>`
         : '';
-    const mainHtml = rowsHtml ? `<div class="mt-4 md:text-sm text-xs">${rowsHtml}</div>` : '';
+    const mainHtml = rowsHtml
+      ? `<div class="mt-4 md:text-sm text-xs popup-body">${rowsHtml}</div>`
+      : '';
 
     return { mainHtml, mapperTagsHtml };
   }
@@ -652,7 +663,7 @@ class MapPopups {
     const actionsHtml = this.renderMapperLocationActions(coordinates);
     if (!mapperTagsHtml && !actionsHtml) return '';
     return `
-      <div class="cm-mapper-box mt-4 md:text-sm text-xs" data-mapper-box>
+      <div class="cm-mapper-box mt-4 md:text-sm text-xs popup-body" data-mapper-box>
         <div class="cm-mapper-box__label">Modo mapeador</div>
         ${mapperTagsHtml}
         ${actionsHtml}
