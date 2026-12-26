@@ -291,9 +291,7 @@ export default function IconReviewPage() {
     (row) => (!hideNotInPopup || row.inPopup) && (!hideWithoutIcon || row.Icon)
   );
 
-  // Yes/no tags are shown as check/cross, so they have no icon choice.
-  const selectedFor = (row: TagRow): string =>
-    row.boolean ? 'boolean' : (picked[row.key] ?? row.defaultName);
+  const selectedFor = (row: TagRow): string => picked[row.key] ?? row.defaultName;
 
   const selections: Record<string, string> = Object.fromEntries(
     visibleRows.map((row) => {
@@ -410,9 +408,6 @@ export default function IconReviewPage() {
       key: 'options',
       width: 320,
       render: (_, row: TagRow) => {
-        if (row.boolean) {
-          return <Typography.Text type="secondary">Check / cross, no icon options</Typography.Text>;
-        }
         const selected = selectedFor(row);
         return (
           <div>
