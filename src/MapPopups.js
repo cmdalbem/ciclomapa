@@ -34,6 +34,7 @@ import {
   HiOutlineSparkles,
   HiOutlineSquares2X2,
   HiOutlineUsers,
+  HiPencilSquare,
 } from 'react-icons/hi2';
 
 import './MapPopups.css';
@@ -373,7 +374,9 @@ export const BICYCLE_PARKING_TYPES = {
 const TAG_GRID_CLASS = 'grid';
 const TAG_GRID_STYLE = 'grid-template-columns: fit-content(10rem) minmax(0, 1fr)';
 const COMMENT_ICON_SVG = `<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" class="react-icon mb-0.5 mr-1" height="1em" width="1em" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>`;
-const EDIT_ICON_SVG = `<svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 12 12" class="react-icon mb-0.5 mr-1" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M1 8.91695V11H3.08304L8.91638 5.16667L6.83333 3.08362L1 8.91695ZM10.8375 3.24552C11.0542 3.02888 11.0542 2.67893 10.8375 2.4623L9.5377 1.16248C9.32107 0.945841 8.97111 0.945841 8.75448 1.16248L7.73795 2.179L9.821 4.26205L10.8375 3.24552Z"/></svg>`;
+const EDIT_ICON_SVG = renderToStaticMarkup(
+  <HiPencilSquare aria-hidden="true" className="react-icon mb-0.5 mr-1" height="1em" width="1em" />
+);
 const STREET_VIEW_ICON_SVG = `<svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" class="react-icon mb-0.5 mr-1" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
 const MAPILLARY_ICON_SVG = `<svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" class="react-icon mb-0.5 mr-1" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>`;
 
@@ -801,7 +804,7 @@ class MapPopups {
             cellContent = `<span class="popup-parking-icon" style="--parking-icon: url('${note.icon}')" aria-hidden="true"></span>${content}`;
           }
           if (note?.text) {
-            cellContent += `<p class="mt-1 mb-0 text-xs opacity-70 leading-snug">${escapeHtml(note.text)}</p>`;
+            cellContent += `<p class="mt-1 mb-0 text-sm opacity-70 leading-snug">${escapeHtml(note.text)}</p>`;
           }
         }
 
@@ -840,9 +843,7 @@ class MapPopups {
       rowCells.length > 0
         ? `<div class="${TAG_GRID_CLASS}" style="${TAG_GRID_STYLE}">${rowCells.join('')}</div>`
         : '';
-    const mainHtml = rowsHtml
-      ? `<div class="mt-4 md:text-sm text-xs popup-body">${rowsHtml}</div>`
-      : '';
+    const mainHtml = rowsHtml ? `<div class="mt-4 text-sm popup-body">${rowsHtml}</div>` : '';
 
     return { mainHtml, mapperTagsHtml };
   }
@@ -887,7 +888,7 @@ class MapPopups {
     const actionsHtml = this.renderMapperLocationActions(coordinates);
     if (!mapperTagsHtml && !actionsHtml) return '';
     return `
-      <div class="cm-mapper-box mt-4 md:text-sm text-xs popup-body" data-mapper-box>
+      <div class="cm-mapper-box mt-4 text-sm popup-body" data-mapper-box>
         <div class="cm-mapper-box__label">Modo mapeador</div>
         ${mapperTagsHtml}
         ${actionsHtml}
@@ -952,7 +953,7 @@ class MapPopups {
       : '<span class="font-medium italic opacity-50">Local</span>';
     const addressLine = address ? escapeHtml(address) : '';
     const addressBlock = addressLine
-      ? `<div class="text-xs md:text-sm break-words opacity-60 leading-snug">${addressLine}</div>`
+      ? `<div class="text-sm break-words opacity-60 leading-snug">${addressLine}</div>`
       : '';
 
     const iconHtml = renderPlaceTypeIconHtml(placeTypes);
@@ -968,7 +969,7 @@ class MapPopups {
             <div class="flex items-start gap-3 mt-2 mb-3">
                 <div class="flex-shrink-0 flex items-start justify-center pt-0.5" aria-hidden="true">${iconHtml}</div>
                 <div class="flex-1 min-w-0">
-                    <div class="text-base md:text-lg font-semibold leading-tight tracking-tight break-words">${titleHtml}</div>
+                    <div class="text-base md:text-lg font-semibold leading-none tracking-tight break-words">${titleHtml}</div>
                     ${addressBlock}
                 </div>
             </div>
@@ -1104,7 +1105,7 @@ class MapPopups {
         ? '<span>Bicicletário/paraciclo</span>'
         : `<span class="font-medium italic opacity-50">${poiTypeMapFallback[poiType]}</span>`;
 
-    const addressClassesBase = 'text-xs md:text-sm break-words opacity-60 leading-snug';
+    const addressClassesBase = 'text-sm break-words opacity-60 leading-snug';
     const addressAttrs = addressFromOsm
       ? 'data-poi-address-slot'
       : 'data-poi-address-slot data-poi-address-pending aria-busy="true" aria-label="Carregando endereço"';
@@ -1118,7 +1119,7 @@ class MapPopups {
             <div class="flex items-start space-x-3 mt-2 mb-3">
                 <img src="${iconSrc}" class="w-9 h-9 md:w-10 md:h-10 flex-shrink-0 mt-0.5 md:mt-1 object-contain" alt="" />
                 <div class="flex-1 min-w-0">
-                    <div class="text-base md:text-lg font-semibold leading-tight tracking-tight break-words">${titleHtml}</div>
+                    <div class="text-base md:text-lg font-semibold leading-none tracking-tight break-words">${titleHtml}</div>
                     <div class="${addressClassesBase}" ${addressAttrs}>${addressInner}</div>
                 </div>
             </div>
