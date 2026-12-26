@@ -80,15 +80,18 @@
   background-color: rgba(107, 114, 128, var(--tw-bg-opacity, 1)) !important;
 }
 
-.theme-light .bg-gray-500 {
+.theme-light .bg-gray-500,
+.theme-light .hover\:bg-gray-500:hover {
   background-color: rgba(156, 163, 175, var(--tw-bg-opacity, 1)) !important;
 }
 
-.theme-light .bg-gray-600 {
+.theme-light .bg-gray-600,
+.theme-light .hover\:bg-gray-600:hover {
   background-color: rgba(209, 213, 219, var(--tw-bg-opacity, 1)) !important;
 }
 
-.theme-light .bg-gray-700 {
+.theme-light .bg-gray-700,
+.theme-light .hover\:bg-gray-700:hover {
   background-color: rgba(229, 231, 235, var(--tw-bg-opacity, 1)) !important;
 }
 
@@ -121,15 +124,18 @@
   background-color: rgba(102, 102, 102, var(--tw-bg-opacity, 1)) !important;
 }
 
-.theme-dark .bg-gray-500 {
+.theme-dark .bg-gray-500,
+.theme-dark .hover\:bg-gray-500:hover {
   background-color: rgba(77, 77, 77, var(--tw-bg-opacity, 1)) !important;
 }
 
-.theme-dark .bg-gray-600 {
+.theme-dark .bg-gray-600,
+.theme-dark .hover\:bg-gray-600:hover {
   background-color: rgba(64, 64, 64, var(--tw-bg-opacity, 1)) !important;
 }
 
-.theme-dark .bg-gray-700 {
+.theme-dark .bg-gray-700,
+.theme-dark .hover\:bg-gray-700:hover {
   background-color: rgba(51, 51, 51, var(--tw-bg-opacity, 1)) !important;
 }
 
@@ -145,7 +151,8 @@
   color: #111827 !important;
 }
 
-.theme-light .text-gray-100 {
+.theme-light .text-gray-100,
+.theme-light .hover\:text-gray-100:hover {
   color: #1f2937 !important;
 }
 
@@ -153,7 +160,8 @@
   color: #374151 !important;
 }
 
-.theme-light .text-gray-300 {
+.theme-light .text-gray-300,
+.theme-light .group:hover .group-hover\:text-gray-300 {
   color: #4b5563 !important;
 }
 

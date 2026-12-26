@@ -55,6 +55,17 @@ export function startDataLoad(key, label, meta = {}) {
   return token;
 }
 
+/** Merge extra display fields into a source without changing its load status. */
+export function patchDataLoadMeta(key, meta = {}) {
+  const existing = _sources[key];
+  if (!existing) return;
+  _sources[key] = {
+    ...existing,
+    meta: { ...existing.meta, ...meta },
+  };
+  _notify();
+}
+
 /**
  * Mark a previously started data source as finished.
  * @param {string} key

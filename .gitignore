@@ -27,3 +27,4 @@ blob-report/
 coverage/
 .env*.local
 .airtable-cache/
+routing/
