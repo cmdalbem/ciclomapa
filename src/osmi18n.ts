@@ -60,24 +60,6 @@ export const osmi18n: Record<string, string | null> = {
   lit: 'Iluminado',
   bicycle_parking: 'Tipo',
 
-  // Bike parking types
-  stands: 'U invertido',
-  wall_loops: 'De roda',
-  rack: 'Grelha',
-  wave: 'Onda',
-  ground_slots: 'Buracos no chão',
-  wide_stands: 'U invertido grande',
-  anchors: 'Âncora',
-  shed: 'Abrigo',
-  bollard: '',
-  informal: 'Informal',
-  streetpod: '',
-  tree: 'Árvore',
-  rope: 'Corda',
-  'two-tier': '',
-  floor: '',
-  handlebar_holder: '',
-
   // Bike sharing & rental
   ref: 'Referência',
   network: 'Rede',
