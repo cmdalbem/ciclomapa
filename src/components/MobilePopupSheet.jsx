@@ -4,9 +4,10 @@ import { HiOutlineX } from 'react-icons/hi';
 
 // Peek height in px, then the expanded sheet as a fraction of the screen.
 // The peek has to fit the title, the action buttons, and the bike-parking box.
-const SNAP_POINTS = ['380px', 0.92];
+export const POPUP_SHEET_PEEK_PX = 380;
+const SNAP_POINTS = [`${POPUP_SHEET_PEEK_PX}px`, 0.92];
 
-let snapshot = { active: null, html: '' };
+let snapshot = { active: null, html: '', openSeq: 0 };
 let sheetElement = null;
 const listeners = new Set();
 
@@ -55,7 +56,9 @@ export class MobilePopup {
 
   setHTML(html) {
     this.html = html;
-    if (snapshot.active === this) setSnapshot({ active: this, html });
+    if (snapshot.active === this) {
+      setSnapshot({ active: this, html, openSeq: snapshot.openSeq });
+    }
     return this;
   }
 
@@ -66,7 +69,9 @@ export class MobilePopup {
       map.on('click', this.onMapClick);
       this.listening = true;
     }
-    setSnapshot({ active: this, html: this.html });
+    // Same popup instance is reused for the next POI, so bump a counter the sheet
+    // can watch. Popup identity alone would not reset the snap or the scroll.
+    setSnapshot({ active: this, html: this.html, openSeq: snapshot.openSeq + 1 });
     return this;
   }
 
@@ -77,7 +82,7 @@ export class MobilePopup {
       this.listening = false;
     }
     // Keep the html so the sheet still has content while it slides away.
-    setSnapshot({ active: null, html: snapshot.html });
+    setSnapshot({ active: null, html: snapshot.html, openSeq: snapshot.openSeq });
     this.emit('close');
     return this;
   }
@@ -111,22 +116,25 @@ export class MobilePopup {
 }
 
 export default function MobilePopupSheet() {
-  const { active, html } = useSyncExternalStore(popupSheet.subscribe, popupSheet.getSnapshot);
+  const { active, html, openSeq } = useSyncExternalStore(
+    popupSheet.subscribe,
+    popupSheet.getSnapshot
+  );
   const [snap, setSnap] = useState(SNAP_POINTS[0]);
-  const [snapOwner, setSnapOwner] = useState(active);
+  const [snapOwner, setSnapOwner] = useState(openSeq);
   const scrollRef = useRef(null);
   const expanded = snap === SNAP_POINTS[1];
 
   // Reset during render so a newly opened place starts from the peek, not the last height.
-  if (active !== snapOwner) {
-    setSnapOwner(active);
+  if (openSeq !== snapOwner) {
+    setSnapOwner(openSeq);
     setSnap(SNAP_POINTS[0]);
   }
 
   useEffect(() => {
     // Peek stays pinned to the top. Inner scrolling only starts once the sheet is open.
     if (!expanded && scrollRef.current) scrollRef.current.scrollTop = 0;
-  }, [expanded, active, html]);
+  }, [expanded, openSeq, html]);
 
   return (
     <Drawer.Root
