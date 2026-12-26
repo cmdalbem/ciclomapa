@@ -210,6 +210,31 @@ describe('Map helpers', () => {
     expect(setLayoutProperty).toHaveBeenCalledWith('place-label', 'visibility', 'visible');
   });
 
+  it('hides basemap text in the embed preview and leaves a normal embed alone', () => {
+    const map = mountMap({ embedMode: true, embedPreview: true });
+    const setLayoutProperty = jest.fn();
+    map.map = fakeMapbox({
+      getStyle: () => ({
+        layers: [
+          {
+            id: 'place-label',
+            type: 'symbol',
+            source: 'composite',
+            layout: { 'text-field': '{name}', visibility: 'visible' },
+          },
+        ],
+      }),
+      getLayer: (id) => id === 'place-label',
+      setLayoutProperty,
+    });
+    map.applyCleanModeBasemapLabels();
+    expect(setLayoutProperty).toHaveBeenCalledWith('place-label', 'visibility', 'none');
+
+    map.props = { ...map.props, embedPreview: false };
+    map.applyCleanModeBasemapLabels();
+    expect(setLayoutProperty).toHaveBeenCalledWith('place-label', 'visibility', 'visible');
+  });
+
   it('updateRouteEndpointPoiFilters applies a within filter and restores it when routes clear', () => {
     const poiLayer = {
       id: 'estacoes',
