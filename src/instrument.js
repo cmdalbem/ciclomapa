@@ -2,13 +2,12 @@ import * as Sentry from '@sentry/react';
 
 const dsn = process.env.REACT_APP_SENTRY_DSN;
 
-// Only report from real deploys: ciclomapa.app and Vercel preview URLs (beta).
-// Skip localhost / yarn start even if the DSN is in .env.
+// Only report from production. Preview deploys and localhost stay off, even if
+// the DSN is present.
 function sentryEnvironment() {
   if (typeof window === 'undefined') return null;
   const host = window.location.hostname;
   if (host === 'ciclomapa.app' || host === 'www.ciclomapa.app') return 'production';
-  if (host.endsWith('.vercel.app')) return 'preview';
   return null;
 }
 

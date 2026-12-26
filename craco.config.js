@@ -83,7 +83,11 @@ module.exports = {
       if (process.env.NODE_ENV === 'production') {
         const sentryOrg = process.env.SENTRY_ORG;
         const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN;
-        if (sentryOrg && sentryAuthToken) {
+        // Preview deploys skip Sentry entirely. Source maps are what push the
+        // Vercel build over its memory limit.
+        const uploadSentryMaps =
+          process.env.VERCEL_ENV !== 'preview' && sentryOrg && sentryAuthToken;
+        if (uploadSentryMaps) {
           // Hidden maps: not fetched by the browser. Upload, then delete so they
           // never ship on Vercel.
           webpackConfig.devtool = 'hidden-source-map';
