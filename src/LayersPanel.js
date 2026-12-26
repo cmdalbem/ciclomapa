@@ -144,6 +144,17 @@ class LayersPanel extends Component {
       return null;
     }
 
+    const visibleLayers = layers
+      .filter((l) => (embedMode ? l.isActive : true))
+      .filter((l) => l.isAvailable !== false);
+    // layers.json lists POIs first. The embed legend reads better with lanes on top.
+    const orderedLayers = embedMode
+      ? [
+          ...visibleLayers.filter((l) => l.type !== 'poi'),
+          ...visibleLayers.filter((l) => l.type === 'poi'),
+        ]
+      : visibleLayers;
+
     return (
       <>
         <div
@@ -168,84 +179,81 @@ class LayersPanel extends Component {
           onMouseEnter={() => this.setState({ hover: true })}
           onMouseLeave={() => this.setState({ hover: false })}
         >
-          {layers
-            .filter((l) => (embedMode ? l.isActive : true))
-            .filter((l) => l.isAvailable !== false)
-            .map((l) => (
-              <Popover
-                placement="left"
-                key={l.name}
-                destroyOnHidden={IS_MOBILE}
-                styles={{
-                  container: { maxHeight: 'min(85vh, 560px)', overflow: 'auto' },
-                  content: { maxWidth: 'min(360px, calc(100vw - 24px))' },
-                }}
-                content={this.renderPopoverContent(l)}
+          {orderedLayers.map((l) => (
+            <Popover
+              placement="left"
+              key={l.name}
+              destroyOnHidden={IS_MOBILE}
+              styles={{
+                container: { maxHeight: 'min(85vh, 560px)', overflow: 'auto' },
+                content: { maxWidth: 'min(360px, calc(100vw - 24px))' },
+              }}
+              content={this.renderPopoverContent(l)}
+            >
+              <div
+                className={`flex rounded-md items-center justify-between hover:bg-black hover:bg-opacity-70 ${embedMode ? 'py-0.5' : 'py-1 px-2'}`}
+                onClick={this.onChange.bind(this, l.id, !l.isActive)}
+                style={{ opacity: l.isActive ? 1 : 0.5 }}
               >
-                <div
-                  className={`flex rounded-md items-center justify-between hover:bg-black hover:bg-opacity-70 ${embedMode ? 'py-0.5' : 'py-1 px-2'}`}
-                  onClick={this.onChange.bind(this, l.id, !l.isActive)}
-                  style={{ opacity: l.isActive ? 1 : 0.5 }}
-                >
-                  <div className="layer-panel-name flex items-center">
-                    <span
-                      className={`${embedMode ? 'w-3 mr-1' : 'w-6 mr-2'} inline-block flex justify-center items-center`}
-                    >
-                      {l.type === 'way' ? (
-                        <span
-                          className="w-full"
-                          style={{
-                            height: 4,
-                            background:
-                              l.style.lineStyle === 'solid'
-                                ? l.style.lineColor
-                                : `repeating-linear-gradient(90deg, ${l.style.lineColor}, ${l.style.lineColor} 3px, transparent 3px, transparent 6px)`,
-                            borderColor: l.style.borderColor,
-                            borderStyle: l.style.borderStyle,
-                            borderWidth: l.style.borderWidth ? 1 : 0,
-                            borderRadius: '2px',
-                            borderLeft: 'none',
-                            borderRight: 'none',
-                          }}
-                        ></span>
-                      ) : embedMode ? (
-                        <span
-                          aria-hidden
-                          className="inline-block rounded-full"
-                          style={{
-                            width: 8,
-                            height: 8,
-                            background: adjustColorBrightness(l.style.textColor, 0.2),
-                            border: `1px solid ${
-                              isDarkMode ? MAP_COLORS.DARK.STROKE : MAP_COLORS.LIGHT.STROKE
-                            }`,
-                          }}
-                        />
-                      ) : (
-                        <img
-                          className="h-4"
-                          style={{ borderRadius: '4px' }}
-                          src={iconsMap[l.icon]}
-                          alt=""
-                        />
-                      )}
-                    </span>
+                <div className="layer-panel-name flex items-center">
+                  <span
+                    className={`${embedMode ? 'w-3 mr-1' : 'w-6 mr-2'} inline-block flex justify-center items-center`}
+                  >
+                    {l.type === 'way' ? (
+                      <span
+                        className="w-full"
+                        style={{
+                          height: 4,
+                          background:
+                            l.style.lineStyle === 'solid'
+                              ? l.style.lineColor
+                              : `repeating-linear-gradient(90deg, ${l.style.lineColor}, ${l.style.lineColor} 3px, transparent 3px, transparent 6px)`,
+                          borderColor: l.style.borderColor,
+                          borderStyle: l.style.borderStyle,
+                          borderWidth: l.style.borderWidth ? 1 : 0,
+                          borderRadius: '2px',
+                          borderLeft: 'none',
+                          borderRight: 'none',
+                        }}
+                      ></span>
+                    ) : embedMode ? (
+                      <span
+                        aria-hidden
+                        className="inline-block rounded-full"
+                        style={{
+                          width: 8,
+                          height: 8,
+                          background: adjustColorBrightness(l.style.textColor, 0.2),
+                          border: `1px solid ${
+                            isDarkMode ? MAP_COLORS.DARK.STROKE : MAP_COLORS.LIGHT.STROKE
+                          }`,
+                        }}
+                      />
+                    ) : (
+                      <img
+                        className="h-4"
+                        style={{ borderRadius: '4px' }}
+                        src={iconsMap[l.icon]}
+                        alt=""
+                      />
+                    )}
+                  </span>
 
-                    <span className={embedMode ? 'text-xs font-normal' : 'font-semibold'}>
-                      {l.displayName || l.name}
-                    </span>
-                  </div>
+                  <span className={embedMode ? 'text-xs font-normal' : 'font-semibold'}>
+                    {l.displayName || l.name}
+                  </span>
+                </div>
 
-                  <div className="flex items-center">
-                    <div
-                      className={`ml-2 transition-opacity duration-300 ${this.state.hover || (IS_MOBILE && !embedMode) ? 'opacity-100' : 'opacity-0'}`}
-                    >
-                      {l.isActive ? <IconVisible /> : <IconHidden />}
-                    </div>
+                <div className="flex items-center">
+                  <div
+                    className={`ml-2 transition-opacity duration-300 ${this.state.hover || (IS_MOBILE && !embedMode) ? 'opacity-100' : 'opacity-0'}`}
+                  >
+                    {l.isActive ? <IconVisible /> : <IconHidden />}
                   </div>
                 </div>
-              </Popover>
-            ))}
+              </div>
+            </Popover>
+          ))}
         </div>
       </>
     );

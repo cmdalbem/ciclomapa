@@ -97,6 +97,32 @@ describe('LayersPanel (desktop)', () => {
     mockIsMobile = false;
   });
 
+  it('lists embed legend lanes before POIs', () => {
+    render(
+      <LayersPanel
+        layers={[
+          {
+            id: 'bicicletarios',
+            name: 'Bicicletários',
+            type: 'poi',
+            icon: 'poi-bikeparking',
+            isActive: true,
+            description: 'p',
+            style: { textColor: '#2F904A' },
+          },
+          way('Ciclovia', true),
+          way('Ciclofaixa', true),
+        ]}
+        onLayersChange={() => {}}
+        embedMode
+      />
+    );
+    const names = [...document.querySelectorAll('#layersPanel .layer-panel-name')].map(
+      (el) => el.textContent
+    );
+    expect(names).toEqual(['Ciclovia', 'Ciclofaixa', 'Bicicletários']);
+  });
+
   it('embed mode shows only active layers and blocks interaction', () => {
     renderPanel({ embedMode: true });
     expect(screen.getByText('Ciclovia')).toBeInTheDocument();
