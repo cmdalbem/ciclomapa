@@ -345,11 +345,11 @@ function EmbedDialogBody({
             options={[
               {
                 value: 'system',
-                title: 'Sistema',
+                title: 'Automático',
                 label: (
                   <span className="flex items-center gap-1.5">
                     <HiOutlineDesktopComputerIcon aria-hidden />
-                    Sistema
+                    Automático
                   </span>
                 ),
               },

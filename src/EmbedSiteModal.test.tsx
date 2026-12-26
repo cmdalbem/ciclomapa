@@ -122,7 +122,7 @@ describe('EmbedSiteModal', () => {
     expect(screen.getByLabelText('Largura')).toHaveValue('100%');
     expect(screen.getByLabelText('Altura')).toHaveValue('400');
     expect(screen.getByRole('combobox', { name: 'Tema' })).toBeInTheDocument();
-    expect(screen.getByTitle('Sistema')).toBeInTheDocument();
+    expect(screen.getByTitle('Automático')).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Legenda' })).toBeInTheDocument();
     expect(screen.getByTitle('Mostrar')).toBeInTheDocument();
     expect(screen.queryByText('Prévia')).not.toBeInTheDocument();
