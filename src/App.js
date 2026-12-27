@@ -71,7 +71,7 @@ import { readFavorites, toggleFavorite } from './favoritesStore';
 import { guessPlaceFromViewport, reverseGeocodePlace } from './features/map/mapboxGeocoding.js';
 import userLocationCache from './features/geolocation/userLocationCache.js';
 import { API_TYPES, trackCall } from './dev/apiTracker.js';
-import { startDataLoad, finishDataLoad } from './dev/dataLoadTracker.js';
+import { startDataLoad, finishDataLoad, patchDataLoadMeta } from './dev/dataLoadTracker.js';
 
 // v5+ no longer ships global type scale in the old Less bundle; this restores baseline
 // margins for raw h1–p etc. (and complements Tailwind preflight). See antd/dist/reset.css.
@@ -634,26 +634,40 @@ export class App extends Component {
     const baseUrl = process.env.REACT_APP_PMTILES_URL;
     if (!USE_PMTILES_SOURCE || !baseUrl) return;
 
+    const url = baseUrl + PMTILES_FILENAME;
+
     try {
       const { PMTiles } = await import('pmtiles');
-      const metadata = await new PMTiles(baseUrl + PMTILES_FILENAME).getMetadata();
+      const metadata = await new PMTiles(url).getMetadata();
       const names = JSON.parse(metadata.description).ciclomapa.layers;
       if (!Array.isArray(names)) throw new Error('no layer list');
       this.pmtilesAvailableLayerNames = new Set(names);
       console.debug('PMTiles layers:', names);
     } catch (e) {
       console.debug('PMTiles metadata has no CicloMapa layer list, using fallback.', e.message);
-      return;
     }
 
-    this.setState((prev) => ({
-      layers: prev.layers.map((l) => {
-        if (l.onlyDebug) return { ...l, isAvailable: true };
-        if (!l.filters) return l;
-        const isAvailable = this.pmtilesAvailableLayerNames.has(l.name);
-        return { ...l, isAvailable, isActive: isAvailable && l.isActive };
-      }),
-    }));
+    // Publish the layer state before the HEAD request, so a slow request can't hold it up.
+    if (this.pmtilesAvailableLayerNames) {
+      this.setState((prev) => ({
+        layers: prev.layers.map((l) => {
+          if (l.onlyDebug) return { ...l, isAvailable: true };
+          if (!l.filters) return l;
+          const isAvailable = this.pmtilesAvailableLayerNames.has(l.name);
+          return { ...l, isAvailable, isActive: isAvailable && l.isActive };
+        }),
+      }));
+    }
+
+    try {
+      const response = await fetch(url, { method: 'HEAD' });
+      const lastModified = response.headers.get('Last-Modified');
+      if (lastModified && !Number.isNaN(new Date(lastModified).getTime())) {
+        patchDataLoadMeta('pmtiles', { updatedAt: new Date(lastModified).toISOString() });
+      }
+    } catch (e) {
+      console.debug('Could not read PMTiles Last-Modified.', e.message);
+    }
   }
 
   getStateFromLocalStorage() {
@@ -1505,7 +1519,11 @@ export class App extends Component {
           }
           finishDataLoad('geojson-osm', {
             token: osmLoadToken,
-            meta: { area: areaName, features: newData?.geoJson?.features?.length ?? 0 },
+            meta: {
+              area: areaName,
+              features: newData?.geoJson?.features?.length ?? 0,
+              updatedAt: newData?.osmTimestamp || undefined,
+            },
           });
           const existing = this.state.geoJson;
           if (!existing?.features) {
@@ -1649,7 +1667,11 @@ export class App extends Component {
           }
           finishDataLoad('geojson-osm', {
             token: osmLoadToken,
-            meta: { area: areaName, features: newData.geoJson?.features?.length ?? 0 },
+            meta: {
+              area: areaName,
+              features: newData.geoJson?.features?.length ?? 0,
+              updatedAt: newData.osmTimestamp || undefined,
+            },
           });
 
           appNotification.destroy();
@@ -1743,7 +1765,11 @@ export class App extends Component {
 
         finishDataLoad('geojson-cache', {
           token: cacheLoadToken,
-          meta: { area, features: data.geoJson?.features?.length ?? 0 },
+          meta: {
+            area,
+            features: data.geoJson?.features?.length ?? 0,
+            updatedAt: data.updatedAt ? new Date(data.updatedAt).toISOString() : undefined,
+          },
         });
 
         // Re-fetch when stale. If the cache is fresh but missing the city outline

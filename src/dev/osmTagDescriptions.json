@@ -1,0 +1,1038 @@
+{
+  "IBGE:CD_ADMINIS": {
+    "title": "Key:IBGE:CD_ADMINIS",
+    "description": "Indicates who administrates the highway. Used exclusively on Brazil."
+  },
+  "access": {
+    "title": "Key:access",
+    "description": "For describing the legal accessibility of a feature."
+  },
+  "addr:city": {
+    "title": "Key:addr:city",
+    "description": "The name of the largest settlement (city / town / other) that is included in the address."
+  },
+  "addr:country": {
+    "title": "Key:addr:country",
+    "description": "The country code of the current address."
+  },
+  "addr:housename": {
+    "title": "Key:addr:housename",
+    "description": "The house (or building) name that is included in the address. Popular in some countries like England, Spain, Portugal, Latvia instead of, or in addition to, a house number."
+  },
+  "addr:housenumber": {
+    "title": "Key:addr:housenumber",
+    "description": "The house (or building) number included in the address. Can include non-digits. If recording multiple house numbers, separate them by \",\" (e.g. \"12b,12c\"). It can refer to a specific door, the entire building, a building complex or a plot of land."
+  },
+  "addr:postcode": {
+    "title": "Key:addr:postcode",
+    "description": "The postal code / zip code that is included in the address."
+  },
+  "addr:state": {
+    "title": "Key:addr:state",
+    "description": "The state indicated in the address."
+  },
+  "addr:street": {
+    "title": "Key:addr:street",
+    "description": "The street name that this address is (and any others in this location are) grouped by. This street name should match that of a nearby road, track or path."
+  },
+  "addr:suburb": {
+    "title": "Key:addr:suburb",
+    "description": "The name of a smaller settlement or sub-division of a urban area, that is included in the address to help locate it (or distinguish it from others) within the larger settlement also included in the address."
+  },
+  "addr:unit": {
+    "title": "Key:addr:unit",
+    "description": "A number, letter or other identifier for a distinct part inside an addressed building or site, such as a building or wing, staircase or entrance group, floor, apartment, suite, office or room"
+  },
+  "admin_level": {
+    "title": "Key:admin_level",
+    "description": "Indicates the level of an administrative boundary."
+  },
+  "alt_name": {
+    "title": "Key:alt_name",
+    "description": "Alternative name or names by which the feature is known in the local language; for names in other languages, use key:name:xy where xy is the ISO 639 language code; not to be confused with key:name:alt, which is for the name in the Altai language."
+  },
+  "amenity": {
+    "title": "Key:amenity",
+    "description": "Facilities, everyday services, and street furniture, such as schools, cafes, parking, and benches."
+  },
+  "area": {
+    "title": "Key:area",
+    "description": "Indicates whether a closed way represents an area or just a circular way."
+  },
+  "bdouble": {
+    "title": "Key:bdouble",
+    "description": "Access permission for road train B-double"
+  },
+  "bicycle": {
+    "title": "Key:bicycle",
+    "description": "Access permission for cyclists."
+  },
+  "bicycle_parking": {
+    "title": "Key:bicycle_parking",
+    "description": "For describing the type of bicycle parking."
+  },
+  "bicycle_rental": {
+    "title": "Tag:amenity=bicycle_rental",
+    "description": "A place, often unattended, where you can pick up and drop off rented bikes."
+  },
+  "bicycle_road": {
+    "title": "Key:bicycle_road",
+    "description": "Indicates whether the road is a bicycle road, a kind of road designated for bicycles."
+  },
+  "boat": {
+    "title": "Key:boat",
+    "description": "Access permission for boats"
+  },
+  "border_type": {
+    "title": "Key:border_type",
+    "description": "Distinguishes a boundary by its formal designation in the real world, or distinguishes between a country's different maritime limits."
+  },
+  "boundary": {
+    "title": "Key:boundary",
+    "description": "Used to mark the borders of areas, mostly political, but possibly also of other administrative areas."
+  },
+  "brand": {
+    "title": "Key:brand",
+    "description": "The identity of a specific product, service, or business. Often trademarks"
+  },
+  "brand:wikidata": {
+    "title": "Key:brand:wikidata",
+    "description": "The ID of the Wikidata item about the feature's brand."
+  },
+  "brand:wikipedia": {
+    "title": "Key:brand:wikipedia",
+    "description": "Provides a link to Wikipedia's article about the brand of the feature."
+  },
+  "bridge": {
+    "title": "Key:bridge",
+    "description": "A bridge is an artificial construction that spans features such as roads, railways, paths, waterways or valleys and carries a road, railway or other feature."
+  },
+  "bridge:name": {
+    "title": "Key:bridge:name",
+    "description": "Used to specify the name of a bridge where key:name is already used for the road on the bridge."
+  },
+  "building": {
+    "title": "Key:building",
+    "description": "A human-made structure with a roof that usually stands permanently in one place."
+  },
+  "building:levels": {
+    "title": "Key:building:levels",
+    "description": "The number of above ground levels in the building facades (excluding roof levels and underground levels)."
+  },
+  "bus": {
+    "title": "Key:bus",
+    "description": "Access restrictions for public transport buses, or vehicle type on route relations."
+  },
+  "bus:lanes": {
+    "title": "Key:bus:lanes",
+    "description": "Per-lane bus access details."
+  },
+  "bus_bay": {
+    "title": "Key:bus_bay",
+    "description": "A bus bay outside the main carriageway for boarding/alighting"
+  },
+  "button_operated": {
+    "title": "Key:button_operated",
+    "description": "Used to indicate that some functionality may be (or needs to be) activated by pressing a button."
+  },
+  "capacity": {
+    "title": "Key:capacity",
+    "description": "Describes the capacity a facility is suitable for."
+  },
+  "check_date": {
+    "title": "Key:check_date",
+    "description": "Date of latest review of the data. Format: YYYY-MM-DD."
+  },
+  "colour": {
+    "title": "Key:colour",
+    "description": "The colour associated with the object"
+  },
+  "construction": {
+    "title": "Key:construction",
+    "description": "Used together with the top-level tags like tag:highway=construction or tag:building=construction to describe the type of feature which is currently under construction."
+  },
+  "contact:email": {
+    "title": "Key:contact:email",
+    "description": "An email address associated with the object."
+  },
+  "contact:facebook": {
+    "title": "Key:contact:facebook",
+    "description": "Username (or full URL) of the Facebook page at which the point of interest can be contacted."
+  },
+  "contact:instagram": {
+    "title": "Key:contact:instagram",
+    "description": "Username or URL of the Instagram page at which the point of interest can be contacted. Also used on Threads."
+  },
+  "contact:phone": {
+    "title": "Key:contact:phone",
+    "description": "A telephone number associated with an object. Use +CC XXX XXX XXX format, where CC is a country code."
+  },
+  "contact:website": {
+    "title": "Key:contact:website",
+    "description": "Specifies the link to the official website for a feature."
+  },
+  "covered": {
+    "title": "Key:covered",
+    "description": "A property to denote if an object is covered by something."
+  },
+  "crossing": {
+    "title": "Key:crossing",
+    "description": "Further refinement for nodes already tagged with tag:highway=crossing or tag:railway=crossing"
+  },
+  "crossing:island": {
+    "title": "Key:crossing:island",
+    "description": "Specifies whether a crossing has a refuge island"
+  },
+  "crossing:markings": {
+    "title": "Key:crossing:markings",
+    "description": "The existence and style of pedestrian crossing markings."
+  },
+  "crossing_ref": {
+    "title": "Key:crossing_ref",
+    "description": "Used to reference a specific type of crossing."
+  },
+  "cutting": {
+    "title": "Key:cutting",
+    "description": "Signifies that a linear feature (e.g. a road) cuts into the surrounding land."
+  },
+  "cycleway": {
+    "title": "Key:cycleway",
+    "description": "Determines whether there are or what kind of cycle lanes or tracks provided within the carriageway or next to it."
+  },
+  "cycleway:both": {
+    "title": "Key:cycleway:both",
+    "description": "Determines whether there are or what kind of cycle lanes or tracks provided within the carriageway or next to it, the same in both directions."
+  },
+  "cycleway:foot": {
+    "title": "Key:cycleway:foot",
+    "description": "Indicating whether pedestrians are allowed to walk on a cycleway that is tagged on a highway or not."
+  },
+  "cycleway:lane": {
+    "title": "Key:cycleway:lane",
+    "description": "Type of cycle lane."
+  },
+  "cycleway:left": {
+    "title": "Key:cycleway:left",
+    "description": "Determines whether there are or what kind of cycle lanes or tracks provided within the carriageway or next to it, only on one side of the road."
+  },
+  "cycleway:right": {
+    "title": "Key:cycleway:right",
+    "description": "Determines whether there are or what kind of cycle lanes or tracks provided within the carriageway or next to it, only on one side of the road."
+  },
+  "cycleway:right:oneway": {
+    "title": "Key:cycleway:right:oneway",
+    "description": "Defines the oneway rules for cyclists for the cycleway right of the way."
+  },
+  "cycleway:separation": {
+    "title": "Key:cycleway:separation",
+    "description": "Specifies physical separation (or lack thereof) of cycleways to neighboring traffic users, e.g. to map Protected Bike Lanes."
+  },
+  "cycleway:surface": {
+    "title": "Key:cycleway:surface",
+    "description": "Specifies surface of cycleway in cases where surface key is not sufficient for this purpose"
+  },
+  "description": {
+    "title": "Key:description",
+    "description": "To provide additional information about the related element to the end map user."
+  },
+  "destination": {
+    "title": "Key:destination",
+    "description": "Destination when following a linear feature."
+  },
+  "destination:colour": {
+    "title": "Key:destination:colour",
+    "description": "Colour associated with the destinations on destination signs."
+  },
+  "destination:ref": {
+    "title": "Key:destination:ref",
+    "description": "Destination route number according to guide signs."
+  },
+  "destination:street": {
+    "title": "Key:destination:street",
+    "description": "The name of the destination street or road as indicated on a destination sign."
+  },
+  "disused:amenity": {
+    "title": "Key:disused:amenity",
+    "description": "A former amenity feature which is not operating, but which is still in a reasonable state of repair."
+  },
+  "dog": {
+    "title": "Key:dog",
+    "description": "Describes if dogs are allowed"
+  },
+  "draft": {
+    "title": "Key:draft",
+    "description": "Fairway depth"
+  },
+  "dual_carriageway": {
+    "title": "Key:dual_carriageway",
+    "description": "Specifies whether a highway is a dual-carriageway (divided) road"
+  },
+  "ele": {
+    "title": "Key:ele",
+    "description": "Elevation of a point above sea level, in metres."
+  },
+  "email": {
+    "title": "Key:email",
+    "description": "An email address associated with the object"
+  },
+  "embankment": {
+    "title": "Key:embankment",
+    "description": "A dyke or raised bank to carry a road, railway, or canal across a low-lying or wet area."
+  },
+  "emergency": {
+    "title": "Key:emergency",
+    "description": "Describes various emergency services, facilities, amenities or the possibility of access for emergency services"
+  },
+  "est_width": {
+    "title": "Key:est_width",
+    "description": "The estimated width of a feature"
+  },
+  "fee": {
+    "title": "Key:fee",
+    "description": "Yes or no, to indicate if money is charged to use this facility."
+  },
+  "fixme": {
+    "title": "Key:fixme",
+    "description": "Description of a (possible) error in the map."
+  },
+  "foot": {
+    "title": "Key:foot",
+    "description": "Access permission for pedestrians"
+  },
+  "footway": {
+    "title": "Key:footway",
+    "description": "Further refinement of footways"
+  },
+  "footway:surface": {
+    "title": "Key:footway:surface",
+    "description": "Specifies surface of a footway in cases where key:surface is not sufficient for this purpose."
+  },
+  "ford": {
+    "title": "Key:ford",
+    "description": "A small part of a highway where a waterway runs over it."
+  },
+  "gauge": {
+    "title": "Key:gauge",
+    "description": "Indicates the distance between the inside of the rails railways. It is specified in millimetres (mm)."
+  },
+  "goods": {
+    "title": "Key:goods",
+    "description": "Access permission for goods vehicles which are not heavy goods vehicles."
+  },
+  "height": {
+    "title": "Key:height",
+    "description": "Height is the measurement of vertical distance. It indicates how \"tall\" something is."
+  },
+  "hgv": {
+    "title": "Key:hgv",
+    "description": "Access permission for heavy goods vehicle; in most countries goods vehicles with a permissible maximum mass over 3.5 tonnes"
+  },
+  "highway": {
+    "title": "Key:highway",
+    "description": "Roads, streets, paths, or tracks on land, as well as related features."
+  },
+  "historic": {
+    "title": "Key:historic",
+    "description": "Used for describing various historic features."
+  },
+  "horse": {
+    "title": "Key:horse",
+    "description": "Access permission for equestrians."
+  },
+  "id": {
+    "title": "Key:id",
+    "description": "Using this tag is discouraged, use key:ref instead."
+  },
+  "incline": {
+    "title": "Key:incline",
+    "description": "Incline steepness"
+  },
+  "internet_access": {
+    "title": "Key:internet_access",
+    "description": "Indicates if an object offers internet access. The access can be with given computers or WLAN access. The only limitation is that the internet access has to be public."
+  },
+  "internet_access:password": {
+    "title": "Key:internet_access:password",
+    "description": "Specifies if a WLAN wireless internet Hotspot (Wi-Fi) has a password."
+  },
+  "internet_access:ssid": {
+    "title": "Key:internet_access:ssid",
+    "description": "Specifies the \"ssid\", also know as the network name, of a WLAN wireless internet network (Wi-Fi)."
+  },
+  "is_in": {
+    "title": "Key:is_in",
+    "description": "The is_in tag is used to index where a place or feature is."
+  },
+  "is_sidepath": {
+    "title": "Key:is_sidepath",
+    "description": "To indicate whether a way (particularly a cycleway or footpath) runs parallel to a street, making it adjoining, or runs separated and thus detached from the road."
+  },
+  "junction": {
+    "title": "Key:junction",
+    "description": "Describing the kind of a junction."
+  },
+  "kerb": {
+    "title": "Key:kerb",
+    "description": "Used to indicate height and thus accessibility of a kerb."
+  },
+  "lamp_mount": {
+    "title": "Key:lamp_mount",
+    "description": "Lamp holder of a street lamp"
+  },
+  "lamp_type": {
+    "title": "Key:lamp_type",
+    "description": "Type of lamp."
+  },
+  "lane_markings": {
+    "title": "Key:lane_markings",
+    "description": "Specifies if a highway has painted markings to indicate the position of the lanes"
+  },
+  "lanes": {
+    "title": "Key:lanes",
+    "description": "Total number of traffic lanes available for motorised traffic."
+  },
+  "lanes:bus": {
+    "title": "Key:lanes:bus",
+    "description": "Number of lanes for buses on public transport."
+  },
+  "lanes:psv": {
+    "title": "Key:lanes:psv",
+    "description": "Total number of lanes marked on the way as reserved for Public Service Vehicles (buses, taxis etc.)"
+  },
+  "layer": {
+    "title": "Key:layer",
+    "description": "Used to mark the vertical relationship between two intersecting features."
+  },
+  "left:country": {
+    "title": "Key:left:country",
+    "description": "Used on ways for borders that do not form a polygon"
+  },
+  "leisure": {
+    "title": "Key:leisure",
+    "description": "Features associated with leisure activities."
+  },
+  "level": {
+    "title": "Key:level",
+    "description": "Zero-based floor number of a feature (where 0 is the ground level and -1 is the basement)."
+  },
+  "light:colour": {
+    "title": "Key:light:colour",
+    "description": "The colour of the light produced by a light source."
+  },
+  "light:count": {
+    "title": "Key:light:count",
+    "description": "The number of light sources represented by a light_source."
+  },
+  "light:method": {
+    "title": "Key:light:method",
+    "description": "The light generation method of a light source."
+  },
+  "lit": {
+    "title": "Key:lit",
+    "description": "Indicates whether a feature is lit."
+  },
+  "lit:perceived": {
+    "title": "Key:lit:perceived",
+    "description": "Indicates the perceived abundance and quality of man generated lighting."
+  },
+  "loc_ref": {
+    "title": "Key:loc_ref",
+    "description": "Local reference number or code."
+  },
+  "man_made": {
+    "title": "Key:man_made",
+    "description": "Artificial structures other than buildings."
+  },
+  "mapillary": {
+    "title": "Key:mapillary",
+    "description": "Reference code for a Mapillary image"
+  },
+  "maritime": {
+    "title": "Key:maritime",
+    "description": "Indicates a maritime affiliation."
+  },
+  "maxheight": {
+    "title": "Key:maxheight",
+    "description": "The legal maximum height."
+  },
+  "maxlength": {
+    "title": "Key:maxlength",
+    "description": "The legal maximum length in metres"
+  },
+  "maxspeed": {
+    "title": "Key:maxspeed",
+    "description": "Specifies the maximum legal speed limit on a road, railway or waterway. Default unit is km/h."
+  },
+  "maxspeed:advisory": {
+    "title": "Key:maxspeed:advisory",
+    "description": "Specifies an advisory speed limit, e.g. on a motorway on/off ramp or a curve."
+  },
+  "maxspeed:backward": {
+    "title": "Key:maxspeed:backward",
+    "description": "Specifies the maximum legal speed limit on a road, railway or waterway - in direction opposite to an OSM way"
+  },
+  "maxspeed:conditional": {
+    "title": "Key:maxspeed:conditional",
+    "description": "Specifies a conditional maximum legal speed limit on a road, railway or waterway, which only applies under certain circumstances"
+  },
+  "maxspeed:forward": {
+    "title": "Key:maxspeed:forward",
+    "description": "Maximum legal speed limit on a road, railway or waterway – in direction the same as an OSM way."
+  },
+  "maxspeed:type": {
+    "title": "Key:maxspeed:type",
+    "description": "One of two ways to specify the type of speed limit"
+  },
+  "maxstay": {
+    "title": "Key:maxstay",
+    "description": "The maximum time allowed to park, stay, moor, or camp at a location."
+  },
+  "maxweight": {
+    "title": "Key:maxweight",
+    "description": "Permissible maximum actual weight in metric tonnes (or other explicitly specified unit)."
+  },
+  "maxweight:signed": {
+    "title": "Key:maxweight:signed",
+    "description": "Indicates whether there is a max weight sign."
+  },
+  "maxwidth": {
+    "title": "Key:maxwidth",
+    "description": "The legally restricted maximum width of a vehicle"
+  },
+  "mechanical": {
+    "title": "Key:mechanical",
+    "description": "Its use on objects themselves does not really make sense."
+  },
+  "mobile": {
+    "title": "Key:mobile",
+    "description": "A mobile phone or cell phone number associated with the object, formatted starting with a plus and including the country code."
+  },
+  "mofa": {
+    "title": "Key:mofa",
+    "description": "Access permission for mofas"
+  },
+  "moped": {
+    "title": "Key:moped",
+    "description": "Access permission for mopeds"
+  },
+  "motor_vehicle": {
+    "title": "Key:motor_vehicle",
+    "description": "Access permission for motor vehicles"
+  },
+  "motor_vehicle:conditional": {
+    "title": "Key:motor_vehicle:conditional",
+    "description": "Conditional access permission for motor vehicles."
+  },
+  "motorboat": {
+    "title": "Key:motorboat",
+    "description": "Access permission for motorboats"
+  },
+  "motorcar": {
+    "title": "Key:motorcar",
+    "description": "Access permission for cars."
+  },
+  "motorcycle": {
+    "title": "Key:motorcycle",
+    "description": "Access permission for motorcycles."
+  },
+  "mtb:description": {
+    "title": "Key:mtb:description",
+    "description": "A key to input variable infos related to mtbiking on a way with human words."
+  },
+  "mtb:scale": {
+    "title": "Key:mtb:scale",
+    "description": "A classification scheme for the difficulty of trails for mountainbiking."
+  },
+  "name": {
+    "title": "Key:name",
+    "description": "The primary name: in general, the most prominent signposted name or the most common name in the local language(s)."
+  },
+  "name:br": {
+    "title": "Key:name:br",
+    "description": "A name in Breton."
+  },
+  "name:ca": {
+    "title": "Key:name:ca",
+    "description": "A name in Catalan."
+  },
+  "name:cy": {
+    "title": "Key:name:cy",
+    "description": "A name in Welsh."
+  },
+  "name:en": {
+    "title": "Key:name:en",
+    "description": "A name in English."
+  },
+  "name:es": {
+    "title": "Key:name:es",
+    "description": "A name in Spanish."
+  },
+  "name:etymology:wikidata": {
+    "title": "Key:name:etymology:wikidata",
+    "description": "The Wikidata entity ID of the subject commemorated in the name of an element."
+  },
+  "name:eu": {
+    "title": "Key:name:eu",
+    "description": "A name in Basque."
+  },
+  "name:fr": {
+    "title": "Key:name:fr",
+    "description": "A name in French."
+  },
+  "name:gn": {
+    "title": "Key:name:gn",
+    "description": "A name in Guaraní."
+  },
+  "name:he": {
+    "title": "Key:name:he",
+    "description": "A name in Hebrew."
+  },
+  "name:ja": {
+    "title": "Key:name:ja",
+    "description": "A name in Japanese."
+  },
+  "name:kn": {
+    "title": "Key:name:kn",
+    "description": "A name in Kannada."
+  },
+  "name:pt": {
+    "title": "Key:name:pt",
+    "description": "A name in Portuguese."
+  },
+  "name:zh": {
+    "title": "Key:name:zh",
+    "description": "The feature’s name in Chinese."
+  },
+  "narrow": {
+    "title": "Key:narrow",
+    "description": "Relative indication that a way gets narrower."
+  },
+  "nat_ref": {
+    "title": "Key:nat_ref",
+    "description": "National reference (\"Nationally referenced as...\")."
+  },
+  "natural": {
+    "title": "Key:natural",
+    "description": "Natural physical landscape features, including those modified or created by humans."
+  },
+  "network": {
+    "title": "Key:network",
+    "description": "A system of routes or amenities (bicycle rental stations, ATMs etc.) typically maintained or designated by a single agency or organization, or for bicycle and walking routes, an indication of the scope of the route."
+  },
+  "network:wikidata": {
+    "title": "Key:network:wikidata",
+    "description": "The ID of the Wikidata item about the feature's network."
+  },
+  "noref": {
+    "title": "Key:noref",
+    "description": "Typically used as tag:noref=yes to explicitly state that there exists no meaningful value for key:ref tag for an object."
+  },
+  "not:brand:wikidata": {
+    "title": "Key:not:brand:wikidata",
+    "description": "Indicates that specific ID of the Wikidata item is not about feature's brand."
+  },
+  "note": {
+    "title": "Key:note",
+    "description": "A note to other mappers regarding the feature's mapping."
+  },
+  "official_name": {
+    "title": "Key:official_name",
+    "description": "The official name of the feature, or the name as used by governments and other official organizations. Usually tagged when object has unwieldy and typically not used name that was officially assigned."
+  },
+  "old_name": {
+    "title": "Key:old_name",
+    "description": "Old / previous / historic name for an element."
+  },
+  "old_ref": {
+    "title": "Key:old_ref",
+    "description": "Old, former or historical reference."
+  },
+  "oneway": {
+    "title": "Key:oneway",
+    "description": "Linear features that users can only go one direction in. Used in highways, zip lines, and other features."
+  },
+  "oneway:bicycle": {
+    "title": "Key:oneway:bicycle",
+    "description": "Defines the oneway rules for cyclists. Commonly used to mark a one-way street available for cyclists in both directions."
+  },
+  "opening_hours": {
+    "title": "Key:opening_hours",
+    "description": "Describes when something is open or closed in a standard format. Sample value: Mo-Fr 08:00-17:00"
+  },
+  "operator": {
+    "title": "Key:operator",
+    "description": "Сompany, corporation, person or any other entity who is directly in charge of the current operation of a map feature"
+  },
+  "operator:type": {
+    "title": "Key:operator:type",
+    "description": "Defines the type of operator, eg. \"public\", \"private\", \"government\"."
+  },
+  "operator:wikidata": {
+    "title": "Key:operator:wikidata",
+    "description": "The ID of the Wikidata item about the feature's operator."
+  },
+  "overtaking": {
+    "title": "Key:overtaking",
+    "description": "Overtaking restrictions as signposted or painted on the ground"
+  },
+  "owner": {
+    "title": "Key:owner",
+    "description": "The name of the owner of a given map feature"
+  },
+  "ownership": {
+    "title": "Key:ownership",
+    "description": "Indicates what type of organization owns land, facility, etc."
+  },
+  "parking:both": {
+    "title": "Key:parking:both",
+    "description": "Parking along both sides of a street."
+  },
+  "parking:both:orientation": {
+    "title": "Key:parking:both:orientation",
+    "description": "Orientation of parking along both sides of a street"
+  },
+  "parking:both:restriction": {
+    "title": "Key:parking:both:restriction",
+    "description": "Specifies parking restrictions."
+  },
+  "parking:lane": {
+    "title": "Key:parking:lane",
+    "description": "Cars that park in the streets. Places on the tracks where cars are allowed to park."
+  },
+  "parking:lane:right:parallel": {
+    "title": "Key:parking:lane:right:parallel",
+    "description": "Specifies detailed location of parking (on street/pavement/etc) that is on the right side of the road with parallel parking."
+  },
+  "parking:left": {
+    "title": "Key:parking:left",
+    "description": "Parking along the left side of a street."
+  },
+  "parking:left:orientation": {
+    "title": "Key:parking:left:orientation",
+    "description": "Orientation of parking along the left side of a street"
+  },
+  "parking:left:restriction": {
+    "title": "Key:parking:left:restriction",
+    "description": "Specifies parking restrictions."
+  },
+  "parking:right": {
+    "title": "Key:parking:right",
+    "description": "Parking along the right side of a street."
+  },
+  "parking:right:markings": {
+    "title": "Key:parking:right:markings",
+    "description": "Marking of parking spaces on the right-hand side of the carriageway"
+  },
+  "parking:right:orientation": {
+    "title": "Key:parking:right:orientation",
+    "description": "Orientation of parking along the right side of a street"
+  },
+  "parking:right:restriction": {
+    "title": "Key:parking:right:restriction",
+    "description": "Specifies parking restrictions."
+  },
+  "payment:cash": {
+    "title": "Key:payment:cash",
+    "description": "Indicates whether payment by cash is accepted."
+  },
+  "phone": {
+    "title": "Key:phone",
+    "description": "A telephone number associated with the object. Use +CC XXX XXX XXX format, where CC is a country code."
+  },
+  "pmfsefin:idedif": {
+    "title": "Key:pmfsefin:idedif",
+    "description": "Unique ID to identify buildings, assigned by the Secretariat of Finance (SEFIN) from Fortaleza City Hall (''Prefeitura Municipal de Fortaleza'' - PMF)."
+  },
+  "postal_code": {
+    "title": "Key:postal_code",
+    "description": "For tagging postal codes of streets and areas."
+  },
+  "psv": {
+    "title": "Key:psv",
+    "description": "Access permission for Public Service Vehicles: buses, taxis, minibuses and share taxis."
+  },
+  "psv:lanes": {
+    "title": "Key:psv:lanes",
+    "description": "For describing the legal accessibility by Public Service Vehicles per lane."
+  },
+  "railway": {
+    "title": "Key:railway",
+    "description": "Used for railways and railway infrastructure."
+  },
+  "ramp": {
+    "title": "Key:ramp",
+    "description": "Whether a ramp for bicycles, strollers, wheelchairs and/or luggage is built into a stairway"
+  },
+  "ref": {
+    "title": "Key:ref",
+    "description": "Used for reference numbers or codes. Common for roads, highway exits, routes, entrances to big buildings etc."
+  },
+  "reg_name": {
+    "title": "Key:reg_name",
+    "description": "Regional name"
+  },
+  "related_law": {
+    "title": "Key:related_law",
+    "description": "The title of the edict or legal text which establishes or regulates an object."
+  },
+  "rental": {
+    "title": "Key:rental",
+    "description": "Used to denote if a place rents things and what it rents."
+  },
+  "repair": {
+    "title": "Key:repair",
+    "description": "Information whether a dedicated shop does repair"
+  },
+  "right:country": {
+    "title": "Key:right:country",
+    "description": "Used on ways for borders that do not form a polygon"
+  },
+  "segregated": {
+    "title": "Key:segregated",
+    "description": "Shows if a shared path is segregated or not."
+  },
+  "service": {
+    "title": "Key:service",
+    "description": "Additional information about a service highway/railway/waterway, or about services offered at a business."
+  },
+  "service:bicycle:cleaning": {
+    "title": "Key:service:bicycle:cleaning",
+    "description": "Bicycles are cleaned in this bicycle shop"
+  },
+  "service:bicycle:diy": {
+    "title": "Key:service:bicycle:diy",
+    "description": "Specifies whether there are tools available for do-it-yourself bike repair in this bicycle shop."
+  },
+  "service:bicycle:ebike": {
+    "title": "Key:service:bicycle:ebike",
+    "description": "Whether electric bicycles are sold in this shop."
+  },
+  "service:bicycle:parts": {
+    "title": "Key:service:bicycle:parts",
+    "description": "Specifies whether a shop or other feature offers bicycle parts (components essential for a bicycle to function)."
+  },
+  "service:bicycle:pump": {
+    "title": "Key:service:bicycle:pump",
+    "description": "Specifies whether a feature offers a free bicycle pump which can be used by the public"
+  },
+  "service:bicycle:rental": {
+    "title": "Key:service:bicycle:rental",
+    "description": "Specifies whether a feature offers bicycle rental services."
+  },
+  "service:bicycle:repair": {
+    "title": "Key:service:bicycle:repair",
+    "description": "Specifies whether bicycles are repaired in this shop, community centre etc."
+  },
+  "service:bicycle:retail": {
+    "title": "Key:service:bicycle:retail",
+    "description": "Specifies whether bicycles are sold in this shop."
+  },
+  "service:bicycle:sales": {
+    "title": "Key:service:bicycle:sales",
+    "description": "Specifies whether bicycles are sold in this shop. See \"service:bicycle:retail\" for a much more popular synonym."
+  },
+  "service:bicycle:second_hand": {
+    "title": "Key:service:bicycle:second_hand",
+    "description": "Specifies whether second-hand bicycles are sold in this bicycle shop."
+  },
+  "ship": {
+    "title": "Key:ship",
+    "description": "Access permission for ships"
+  },
+  "shop": {
+    "title": "Key:shop",
+    "description": "A place selling retail products or offering services."
+  },
+  "short_name": {
+    "title": "Key:short_name",
+    "description": "A recognizable, commonly used short version of the main name."
+  },
+  "shoulder": {
+    "title": "Key:shoulder",
+    "description": "Presence of shoulder in highway"
+  },
+  "sidewalk": {
+    "title": "Key:sidewalk",
+    "description": "Indicates the presence or absence of a sidewalk (pavement/footway)."
+  },
+  "sidewalk:both": {
+    "title": "Key:sidewalk:both",
+    "description": "Indicates the presence or absence of a sidewalk (pavement/footway) along the road."
+  },
+  "sidewalk:both:surface": {
+    "title": "Key:sidewalk:both:surface",
+    "description": "Indicates the surface of sidewalks on both left and right side of the road."
+  },
+  "sidewalk:left": {
+    "title": "Key:sidewalk:left",
+    "description": "Indicates the presence or absence of a sidewalk (pavement/footway) on the left side of the road."
+  },
+  "sidewalk:left:surface": {
+    "title": "Key:sidewalk:left:surface",
+    "description": "Indicates the surface of sidewalks on left side of the road"
+  },
+  "sidewalk:right": {
+    "title": "Key:sidewalk:right",
+    "description": "Indicates the presence or absence of a sidewalk (pavement/footway) on the right side of the road."
+  },
+  "sidewalk:right:surface": {
+    "title": "Key:sidewalk:right:surface",
+    "description": "Indicates the surface of sidewalks on right side of the road"
+  },
+  "sidewalk:surface": {
+    "title": "Key:sidewalk:surface",
+    "description": "Indicates the surface of sidewalk(s)"
+  },
+  "sidewalk:width": {
+    "title": "Key:sidewalk:width",
+    "description": "Indicates width of a sidewalk."
+  },
+  "smoothness": {
+    "title": "Key:smoothness",
+    "description": "Specifies the physical usability of a way for wheeled vehicles due to surface regularity/flatness"
+  },
+  "source": {
+    "title": "Key:source",
+    "description": "For indicating the source of all tags added to the OSM database."
+  },
+  "source:date": {
+    "title": "Key:source:date",
+    "description": "For indicating the date when the source of information of anything added to the OSM database was taken."
+  },
+  "source:geometry": {
+    "title": "Key:source:geometry",
+    "description": "Indicates the source of the geometry of an object."
+  },
+  "source:maxspeed": {
+    "title": "Key:source:maxspeed",
+    "description": "Records the source for a speed limit, either a sign, a context (default limit) or a speedlimit zone."
+  },
+  "source:name": {
+    "title": "Key:source:name",
+    "description": "For indicating the source of a name information."
+  },
+  "source:oneway": {
+    "title": "Key:source:oneway",
+    "description": "Specifies source of key:oneway."
+  },
+  "start_date": {
+    "title": "Key:start_date",
+    "description": "Date when feature opened or the construction of the feature finished."
+  },
+  "street:name": {
+    "title": "Key:street:name",
+    "description": "The name of the street that a sidewalk or sidepath follows or another street-related feature is located."
+  },
+  "stroller": {
+    "title": "Key:stroller",
+    "description": "Indicates if a place can be used with stroller."
+  },
+  "supervised": {
+    "title": "Key:supervised",
+    "description": "Indicates whether there is a person who supervises the place"
+  },
+  "support": {
+    "title": "Key:support",
+    "description": "Type of support for certain features"
+  },
+  "surface": {
+    "title": "Key:surface",
+    "description": "Describes the surface of a feature."
+  },
+  "surface:colour": {
+    "title": "Key:surface:colour",
+    "description": "The colour of the surface of an object."
+  },
+  "surface:lanes": {
+    "title": "Key:surface:lanes",
+    "description": "For describing surface for each lane"
+  },
+  "surveillance": {
+    "title": "Key:surveillance",
+    "description": "Indicates whether a location is under surveillance or what type of surveilled area it is."
+  },
+  "survey:date": {
+    "title": "Key:survey:date",
+    "description": "Date of last time the feature was surveyed."
+  },
+  "tactile_paving": {
+    "title": "Key:tactile_paving",
+    "description": "Indicates whether a blind or visually impaired pedestrian can detect or follow the feature using a cane."
+  },
+  "toll": {
+    "title": "Key:toll",
+    "description": "Specifies whether a fee must be paid by general traffic to use a road, road bridge or road tunnel."
+  },
+  "tourism": {
+    "title": "Key:tourism",
+    "description": "A place or object of specific interest to tourists."
+  },
+  "tourist_bus": {
+    "title": "Key:tourist_bus",
+    "description": "Legal access restrictions for buses not acting as public transport."
+  },
+  "tracktype": {
+    "title": "Key:tracktype",
+    "description": "Provides a classification of tracks."
+  },
+  "traffic_calming": {
+    "title": "Key:traffic_calming",
+    "description": "Features used to slow down traffic."
+  },
+  "traffic_signals:sound": {
+    "title": "Key:traffic_signals:sound",
+    "description": "Indicates that sound is emitted on traffic lights when crossing is permitted"
+  },
+  "traffic_signals:vibration": {
+    "title": "Key:traffic_signals:vibration",
+    "description": "Indicates that vibrations occur on traffic signals when crossing is permitted"
+  },
+  "trolley_wire": {
+    "title": "Key:trolley_wire",
+    "description": "Overhead contact lines for a trolleybus service."
+  },
+  "tunnel": {
+    "title": "Key:tunnel",
+    "description": "A tunnel is an underground passageway built for a road or similar."
+  },
+  "type": {
+    "title": "Key:type",
+    "description": "Type of a relation."
+  },
+  "vehicle": {
+    "title": "Key:vehicle",
+    "description": "Legal access restriction for all types of land-based vehicles."
+  },
+  "waterway": {
+    "title": "Key:waterway",
+    "description": "Used to mark rivers or other kind of waterways."
+  },
+  "website": {
+    "title": "Key:website",
+    "description": "Specifies the link to the official website for a feature."
+  },
+  "wheelchair": {
+    "title": "Key:wheelchair",
+    "description": "Indicate if a special place can be used with wheelchairs"
+  },
+  "width": {
+    "title": "Key:width",
+    "description": "The width of a feature. If not specified, the default unit is the metre [m]."
+  },
+  "wikidata": {
+    "title": "Key:wikidata",
+    "description": "The ID of the Wikidata item about the feature."
+  },
+  "wikimedia_commons": {
+    "title": "Key:wikimedia_commons",
+    "description": "Links to related Wikimedia Commons' media of the feature (syntax File:xxxxxx.xxx / Category:xxxxx)."
+  },
+  "wikipedia": {
+    "title": "Key:wikipedia",
+    "description": "Provides a link to Wikipedia's article about the feature."
+  },
+  "zone:maxspeed": {
+    "title": "Key:zone:maxspeed",
+    "description": "Used to mark streets which are part of a maxspeed zone"
+  }
+}

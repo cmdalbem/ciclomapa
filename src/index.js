@@ -17,8 +17,8 @@ import './styles/fonts.less';
 
 // Dev-only screen: lazy so its module (and helpers under ./dev/) stay out of the initial
 // bundle; the rest of the app still loads App and friends eagerly on every visit.
-const PlaceTypeIconsReviewPage = React.lazy(() =>
-  IS_PROD ? Promise.resolve({ default: () => null }) : import('./dev/PlaceTypeIconsReviewPage.jsx')
+const IconReviewPage = React.lazy(() =>
+  IS_PROD ? Promise.resolve({ default: () => null }) : import('./dev/IconReviewPage')
 );
 
 // No-op console.debug in production to reduce noise
@@ -99,10 +99,10 @@ function AppRoutes() {
       <Route path="/:city" element={<App ref={appRef} />} />
       {!IS_PROD ? (
         <Route
-          path="/dev/place-type-icons"
+          path="/dev/icons"
           element={
             <Suspense fallback={null}>
-              <PlaceTypeIconsReviewPage />
+              <IconReviewPage />
             </Suspense>
           }
         />

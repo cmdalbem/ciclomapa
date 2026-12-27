@@ -361,6 +361,7 @@ class OSMController {
 
                   settle('resolve', {
                     geoJson: geoJson,
+                    osmTimestamp: data.osm3s?.timestamp_osm_base || null,
                   });
                 } else {
                   console.debug(`[SERVER #${i}] Empty result`);
