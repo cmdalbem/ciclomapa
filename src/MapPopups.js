@@ -1,41 +1,6 @@
 import mapboxgl from 'mapbox-gl';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { GiStreetLight } from 'react-icons/gi';
-import { MdOutlineTireRepair } from 'react-icons/md';
-import {
-  PiBicycle,
-  PiCurrencyDollar,
-  PiGear,
-  PiHammer,
-  PiPhone,
-  PiSpeedometer,
-  PiWarehouse,
-  PiWheelchair,
-} from 'react-icons/pi';
-import { TbRoad } from 'react-icons/tb';
-import {
-  HiOutlineArrowRight,
-  HiOutlineBars3BottomLeft,
-  HiOutlineBuildingOffice,
-  HiOutlineCalendar,
-  HiOutlineChatBubbleLeft,
-  HiOutlineClock,
-  HiOutlineCreditCard,
-  HiOutlineCurrencyDollar,
-  HiOutlineDevicePhoneMobile,
-  HiOutlineEnvelope,
-  HiOutlineShieldCheck,
-  HiOutlineVideoCamera,
-  HiOutlineWrench,
-  HiOutlineWrenchScrewdriver,
-  HiOutlineKey,
-  HiOutlineLink,
-  HiOutlineMapPin,
-  HiOutlineSparkles,
-  HiOutlineSquares2X2,
-  HiOutlineUsers,
-  HiPencilSquare,
-} from 'react-icons/hi2';
+import { HiPencilSquare } from 'react-icons/hi2';
 
 import './MapPopups.css';
 import './components/MapperBox.css';
@@ -55,6 +20,7 @@ import { getPlaceTypeIconElement } from './GooglePlacesGeocoder.js';
 import { isFavorite, isFavoriteById } from './favoritesStore';
 import { MobilePopup } from './components/MobilePopupSheet';
 import { API_TYPES, trackCall } from './dev/apiTracker.js';
+import { TAG_KEY_ICONS } from './popupTagIcons.js';
 
 /** POI address line from Overpass tags; Nominatim fallback (https://operations.osmfoundation.org/policies/nominatim/). */
 
@@ -102,63 +68,6 @@ function renderPlaceTypeIconHtml(types) {
 const FAV_HEART_OUTLINE_SVG = `<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" class="react-icon mb-0.5 mr-1" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z"/></svg>`;
 const FAV_HEART_FILLED_SVG = `<svg fill="currentColor" stroke="currentColor" stroke-width="0" viewBox="0 0 24 24" class="react-icon mb-0.5 mr-1" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M11.645 20.91l-.007-.003-.022-.012a15.247 15.247 0 01-.383-.218 25.18 25.18 0 01-4.244-3.17C4.688 15.36 2.25 12.174 2.25 8.25 2.25 5.322 4.714 3 7.688 3A5.5 5.5 0 0112 5.052 5.5 5.5 0 0116.313 3c2.973 0 5.437 2.322 5.437 5.25 0 3.925-2.438 7.111-4.739 9.256a25.175 25.175 0 01-4.244 3.17l-.022.012-.007.004-.002.001h-.002L12 21.12l-1.645-.211z" clip-rule="evenodd"/></svg>`;
 const DIRECTIONS_ICON_SVG = `<svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" class="react-icon mb-0.5 mr-1" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg>`;
-/** Yes/no tags. Only used by the icon review dashboard to flag boolean keys. */
-export const POPUP_BOOLEAN_TAG_KEYS = new Set([
-  'covered',
-  'fee',
-  'lit',
-  'oneway',
-  'oneway:bicycle',
-  'payment:cash',
-  'payment:credit_cards',
-  'payment:debit_cards',
-  'payment:mobile_app',
-  'supervised',
-  'surveillance',
-  'tunnel',
-  'wheelchair',
-]);
-
-/** Icons for the main tag keys. Keys without one keep an empty slot so the labels still line up. */
-export const TAG_KEY_ICONS = {
-  capacity: HiOutlineUsers,
-  description: HiOutlineBars3BottomLeft,
-  operator: HiOutlineBuildingOffice,
-  maxspeed: PiSpeedometer,
-  surface: TbRoad,
-  access: HiOutlineKey,
-  opening_hours: HiOutlineClock,
-  bicycle_parking: HiOutlineSquares2X2,
-  website: HiOutlineLink,
-  phone: PiPhone,
-  email: HiOutlineEnvelope,
-  note: HiOutlineChatBubbleLeft,
-  'note:pt': HiOutlineChatBubbleLeft,
-  start_date: HiOutlineCalendar,
-  lit: GiStreetLight,
-  oneway: HiOutlineArrowRight,
-  'oneway:bicycle': HiOutlineArrowRight,
-  covered: PiWarehouse,
-  wheelchair: PiWheelchair,
-  surveillance: HiOutlineVideoCamera,
-  supervised: HiOutlineShieldCheck,
-  fee: PiCurrencyDollar,
-  'payment:cash': HiOutlineCurrencyDollar,
-  'payment:credit_cards': HiOutlineCreditCard,
-  'payment:debit_cards': HiOutlineCreditCard,
-  'payment:mobile_app': HiOutlineDevicePhoneMobile,
-  'service:bicycle:repair': HiOutlineWrench,
-  'service:bicycle:tools': HiOutlineWrenchScrewdriver,
-  'service:bicycle:pump': MdOutlineTireRepair,
-  'service:bicycle:second_hand': PiBicycle,
-  'service:bicycle:cleaning': HiOutlineSparkles,
-  'service:bicycle:parts': PiGear,
-  'service:bicycle:rental': PiBicycle,
-  'service:bicycle:diy': PiHammer,
-  'service:bicycle:retail': PiBicycle,
-  'addr:street': HiOutlineMapPin,
-  'addr:housenumber': HiOutlineMapPin,
-};
 
 /** Key/value tags: labels in the left column, values in the right. */
 // Cells stretch to the row height so the row lines line up. Text starts at the top of each cell.
@@ -512,7 +421,7 @@ class MapPopups {
               width: '1em',
               height: '1em',
               verticalAlign: '-0.125em',
-              marginRight: '0.25em',
+              marginRight: '0.4em',
             }}
           />
         )
@@ -532,7 +441,7 @@ class MapPopups {
 
     return `
       <div data-popup-tag="${escapeHtml(key)}" data-popup-tag-kind="${isDebug ? 'debug' : 'main'}" class="contents">
-        <div class="shrink-0" style="${KeyIcon ? 'padding-left: 1.25em; text-indent: -1.25em;' : ''}">${labelHtml}</div>
+        <div class="shrink-0" style="${KeyIcon ? 'padding-left: 1.4em; text-indent: -1.4em;' : ''}">${labelHtml}</div>
         <div class="min-w-0 overflow-ellipsis overflow-hidden${isDebug ? ' font-mono' : ''}">
           ${content}
         </div>

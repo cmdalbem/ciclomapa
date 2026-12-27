@@ -481,6 +481,23 @@ describe('MapPopups POI address helpers', () => {
     });
   });
 
+  it('leaves Tipo without a key icon and keeps a bit of space after the other icons', () => {
+    const popups = createPopups({});
+    const html = popups.renderFeatureDetails({
+      id: 'node/1',
+      amenity: 'bicycle_parking',
+      bicycle_parking: 'stands',
+      capacity: '4',
+    });
+    const tipoStart = html.indexOf('data-popup-tag="bicycle_parking"');
+    const capacityStart = html.indexOf('data-popup-tag="capacity"');
+    const tipoRow = html.slice(tipoStart, capacityStart);
+
+    expect(html).toContain('Tipo');
+    expect(tipoRow).not.toContain('<svg');
+    expect(html).toContain('margin-right:0.4em');
+  });
+
   it('leaves the favorite button out of embed popups', () => {
     const normal = createPopups({});
     const embed = createPopups({}, false, false, '', false, true);
