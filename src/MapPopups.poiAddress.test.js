@@ -8,6 +8,7 @@ import MapPopups, {
   omitAddressTagsForDetailGrid,
   primaryCityFromAreaLabel,
 } from './MapPopups.js';
+import { BICYCLE_PARKING_TYPES } from './bicycleParkingTypes.js';
 
 jest.mock('./Analytics.js', () => ({ event: jest.fn() }));
 
@@ -481,6 +482,28 @@ describe('MapPopups POI address helpers', () => {
     });
   });
 
+  it('keeps anchors as a plain label and puts the hanging copy on upright_stands', () => {
+    const popups = createPopups({});
+    const anchors = popups.renderFeatureDetails({
+      id: 'node/1',
+      amenity: 'bicycle_parking',
+      bicycle_parking: 'anchors',
+    });
+    expect(anchors).toContain('Argola');
+    expect(anchors).not.toContain('Pendurado');
+    expect(anchors).not.toContain('varal');
+    expect(anchors).toContain('popup-parking-art');
+
+    const upright = popups.renderFeatureDetails({
+      id: 'node/2',
+      amenity: 'bicycle_parking',
+      bicycle_parking: 'upright_stands',
+    });
+    expect(upright).toContain('De pendurar');
+    expect(upright).toContain('varal');
+    expect(upright).toContain('popup-parking-art');
+  });
+
   it('leaves Tipo without a key icon and keeps a bit of space after the other icons', () => {
     const popups = createPopups({});
     const html = popups.renderFeatureDetails({
@@ -493,9 +516,24 @@ describe('MapPopups POI address helpers', () => {
     const capacityStart = html.indexOf('data-popup-tag="capacity"');
     const tipoRow = html.slice(tipoStart, capacityStart);
 
-    expect(html).toContain('Tipo');
-    expect(tipoRow).not.toContain('<svg');
+    expect(tipoRow).toContain('U invertido');
+    expect(tipoRow).toContain('>Tipo<');
+    expect(tipoRow.indexOf('<svg')).toBeLessThan(tipoRow.indexOf('U invertido'));
     expect(html).toContain('margin-right:0.4em');
+    expect(html).toContain('O melhor tipo');
+    expect(html).toContain('popup-type-details');
+    expect(html.indexOf('U invertido')).toBeLessThan(html.indexOf('O melhor tipo'));
+  });
+
+  it('shows the UCB guide verdict only on the types the guide names', () => {
+    const popups = createPopups({});
+    const render = (type) =>
+      popups.renderFeatureDetails({ amenity: 'bicycle_parking', bicycle_parking: type });
+
+    expect(render('stands')).toContain('>Adequado</span>');
+    expect(render('wall_loops')).toContain('>Inadequado</span>');
+    expect(render('stands')).toContain('>Guia da UCB</a>');
+    expect(render('shed')).not.toContain('popup-type-verdict');
   });
 
   it('folds the tags without an icon behind a Ver mais toggle', () => {
@@ -517,6 +555,57 @@ describe('MapPopups POI address helpers', () => {
     expect(html).not.toContain('Ver mais');
     expect(html).not.toContain('popup-more-group');
     expect(html).toContain('data-popup-tag="ref"');
+  });
+
+  it('draws the pump tag with the air pump glyph', () => {
+    const popups = createPopups({});
+    const html = popups.renderFeatureDetails({
+      id: 'node/1',
+      shop: 'bicycle',
+      'service:bicycle:pump': 'yes',
+    });
+    expect(html).toContain('Bomba');
+    expect(html).toContain('popup-tag-svg-icon');
+    expect(html).toContain('test-file-stub');
+  });
+
+  it('has a description and a drawing for every bike parking type that has an icon', () => {
+    const missing = Object.entries(BICYCLE_PARKING_TYPES)
+      .filter(
+        ([value, note]) => value !== 'helix' && note.icon && !(note.text && note.illustration)
+      )
+      .map(([value]) => value);
+    expect(missing).toEqual([]);
+  });
+
+  it('shows Tipo as unknown on bike parking popups when it is missing, but not Coberto', () => {
+    const popups = createPopups({});
+    const missing = popups.renderFeatureDetails({
+      id: 'node/1',
+      amenity: 'bicycle_parking',
+    });
+    expect(missing).toContain('data-popup-tag="bicycle_parking"');
+    expect(missing).not.toContain('data-popup-tag="covered"');
+    expect(missing).toContain('Tipo');
+    expect(missing).toContain('italic opacity-50');
+    expect(missing).toContain('Desconhecido');
+
+    const mapped = popups.renderFeatureDetails({
+      id: 'node/2',
+      amenity: 'bicycle_parking',
+      bicycle_parking: 'stands',
+      covered: 'yes',
+    });
+    expect(mapped).toContain('U invertido');
+    expect(mapped).toContain('Sim');
+    expect(mapped).not.toContain('Desconhecido');
+
+    const shop = popups.renderFeatureDetails({
+      id: 'node/3',
+      shop: 'bicycle',
+    });
+    expect(shop).not.toContain('data-popup-tag="bicycle_parking"');
+    expect(shop).not.toContain('data-popup-tag="covered"');
   });
 
   it('leaves the favorite button out of embed popups', () => {

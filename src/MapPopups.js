@@ -20,6 +20,8 @@ import { getPlaceTypeIconElement } from './GooglePlacesGeocoder.js';
 import { isFavorite, isFavoriteById } from './favoritesStore';
 import { MobilePopup } from './components/MobilePopupSheet';
 import { API_TYPES, trackCall } from './dev/apiTracker.js';
+import { BICYCLE_PARKING_TYPES } from './bicycleParkingTypes.js';
+import BikeParkingCard from './components/BikeParkingCard';
 import { TAG_KEY_ICONS } from './popupTagIcons.js';
 
 /** POI address line from Overpass tags; Nominatim fallback (https://operations.osmfoundation.org/policies/nominatim/). */
@@ -407,7 +409,7 @@ class MapPopups {
       </div>`;
   }
 
-  renderPropertyCell({ key, content, displayName, isDebug, description }) {
+  renderPropertyCell({ key, content, displayName, isDebug, description, card }) {
     // Keys without an icon get no slot at all, so their labels sit flush left.
     // Own properties only: a tag like constructor=yes must not pick up Object.prototype.
     const KeyIcon = !isDebug && Object.hasOwn(TAG_KEY_ICONS, key) ? TAG_KEY_ICONS[key] : null;
@@ -439,12 +441,20 @@ class MapPopups {
           </div>`
         : `<div class="${labelColor}">${iconHtml}${safeName}</div>`;
 
+    let detailsHtml = '';
+    if (card) {
+      // A normal table row whose value opens the card below it.
+      content = `<button type="button" class="popup-type-toggle flex items-center gap-1 p-0 text-left cursor-pointer" aria-expanded="false" onclick="var open = this.closest('[data-popup-tag]').classList.toggle('popup-type-open'); this.setAttribute('aria-expanded', String(open));">${content}<svg class="popup-type-chevron" viewBox="0 0 16 16" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button>`;
+      detailsHtml = `<div class="popup-type-details">${card}</div>`;
+    }
+
     return `
       <div data-popup-tag="${escapeHtml(key)}" data-popup-tag-kind="${isDebug ? 'debug' : 'main'}" class="contents">
         <div class="shrink-0" style="${KeyIcon ? 'padding-left: 1.4em; text-indent: -1.4em;' : ''}">${labelHtml}</div>
-        <div class="min-w-0 overflow-ellipsis overflow-hidden${isDebug ? ' font-mono' : ''}">
+        <div class="min-w-0 overflow-ellipsis overflow-hidden${isDebug ? ' font-mono' : ''}${card ? ' popup-type-value' : ''}">
           ${content}
         </div>
+        ${detailsHtml}
       </div>`;
   }
 
@@ -499,15 +509,70 @@ class MapPopups {
           return;
         }
 
+        let cellContent = content;
+        let note = null;
+        let card;
+        if (!isDebug && key === 'bicycle_parking') {
+          note = Object.hasOwn(BICYCLE_PARKING_TYPES, untranslatedValue)
+            ? BICYCLE_PARKING_TYPES[untranslatedValue]
+            : null;
+          if (note?.label) {
+            content = escapeHtml(note.label);
+          }
+          cellContent = content;
+          if (note && (note.illustration || note.text)) {
+            card = renderToStaticMarkup(<BikeParkingCard note={note} />);
+          }
+          if (note?.illustration) {
+            const SmallGlyph = note.icon;
+            const smallGlyphHtml = renderToStaticMarkup(
+              <SmallGlyph
+                className="popup-parking-icon"
+                style={{
+                  display: 'inline-block',
+                  width: '1em',
+                  height: '1em',
+                  marginRight: 0,
+                  verticalAlign: '-0.125em',
+                }}
+              />
+            );
+            cellContent = `${smallGlyphHtml}${content}`;
+          } else if (note?.icon) {
+            const ParkingIcon = note.icon;
+            const iconHtml =
+              typeof ParkingIcon === 'string'
+                ? `<span class="popup-parking-icon" style="--parking-icon: url('${ParkingIcon}')" aria-hidden="true"></span>`
+                : renderToStaticMarkup(
+                    <ParkingIcon
+                      className="popup-parking-icon"
+                      style={{
+                        display: 'inline-block',
+                        width: '1em',
+                        height: '1em',
+                        marginRight: '0.3em',
+                        verticalAlign: '-0.125em',
+                      }}
+                    />
+                  );
+            cellContent = `${iconHtml}${content}`;
+          }
+        }
+
         const cell = this.renderPropertyCell({
           key,
-          content,
+          content: cellContent,
           displayName: isDebug ? key : translatedName || key,
           isDebug,
           description: isDebug ? getOsmDebugTagDescription(key) : undefined,
+          card,
         });
 
         if (!isDebug) {
+          if (key === 'bicycle_parking') {
+            mainCells.unshift(cell);
+            return;
+          }
           (Object.hasOwn(TAG_KEY_ICONS, key) ? mainCells : mainCellsWithoutIcon).push(cell);
           return;
         }
@@ -519,6 +584,22 @@ class MapPopups {
           debugOther.push(cell);
         }
       });
+
+    // Tipo and Coberto change whether someone parks here, so bike parking popups
+    // keep those rows even when OSM has no value.
+    if (kind === 'poi' && properties.amenity === 'bicycle_parking') {
+      const unknownHtml = `<span class="italic opacity-50">${escapeHtml(i18n.unknown)}</span>`;
+      if (properties.bicycle_parking == null || String(properties.bicycle_parking).trim() === '') {
+        mainCells.unshift(
+          this.renderPropertyCell({
+            key: 'bicycle_parking',
+            content: unknownHtml,
+            displayName: i18n.bicycle_parking,
+            isDebug: false,
+          })
+        );
+      }
+    }
 
     debugPrimary.sort((a, b) => a.rank - b.rank);
     const primaryCells = debugPrimary.map((item) => item.cell);
