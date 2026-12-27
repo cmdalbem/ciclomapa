@@ -138,6 +138,35 @@ describe('MapPopups POI address helpers', () => {
       expect(el.style.getPropertyValue('--popup-text-color')).toBe('');
     });
 
+    it('escapes the cycleway name in the popup html', () => {
+      popupEl();
+      const popups = createPopups({});
+      popups.showCyclewayPopup(
+        {
+          lngLat: { lng: -46.63, lat: -23.55 },
+          features: [
+            {
+              id: 1,
+              source: 'geojson',
+              properties: {
+                id: 'way/1',
+                name: '<img src=x onerror=alert(1)>',
+                highway: 'cycleway',
+              },
+            },
+          ],
+        },
+        {
+          id: 'ciclovia',
+          name: 'Ciclovia',
+          style: { lineColor: '#386641', textColor: '#FFFFFF' },
+        }
+      );
+      const html = popups.cyclewayPopup.setHTML.mock.calls[0][0];
+      expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
+      expect(html).not.toContain('<img src=x onerror=alert(1)>');
+    });
+
     it('still tints production typology popups', () => {
       const el = popupEl();
       const popups = createPopups({});
@@ -205,7 +234,7 @@ describe('MapPopups POI address helpers', () => {
       });
 
       expect(html).toContain('data-popup-tag-kind="main"');
-      expect(html).toContain('Iluminado?');
+      expect(html).toContain('Iluminado');
       expect(html).toContain('Superfície');
       expect(html).not.toContain('cursor-help');
       expect(html).not.toContain('data-mapper-box');
@@ -236,8 +265,8 @@ describe('MapPopups POI address helpers', () => {
       expect(html).toContain('Valores comuns');
       expect(html).toMatch(/cycleway/);
       expect(html).toMatch(/designated|faixas separadas|survey/);
-      expect(html).toContain('Iluminado?');
-      expect(html.indexOf('Iluminado?')).toBeLessThan(html.indexOf('data-mapper-box'));
+      expect(html).toContain('Iluminado');
+      expect(html.indexOf('Iluminado')).toBeLessThan(html.indexOf('data-mapper-box'));
     });
 
     it('shows typology tags first and collapses the rest under Ver mais', () => {
@@ -283,10 +312,10 @@ describe('MapPopups POI address helpers', () => {
         { kind: 'poi' }
       );
 
-      expect(wayHtml).not.toContain('Acessível por cadeira de rodas?');
+      expect(wayHtml).not.toContain('Acessível por cadeira de rodas');
       expect(wayHtml).not.toContain('data-popup-tag="wheelchair"');
-      expect(wayHtml).toContain('Iluminado?');
-      expect(poiHtml).toContain('Acessível por cadeira de rodas?');
+      expect(wayHtml).toContain('Iluminado');
+      expect(poiHtml).toContain('Acessível por cadeira de rodas');
       expect(poiHtml).toContain('data-popup-tag="wheelchair"');
     });
 
@@ -298,7 +327,7 @@ describe('MapPopups POI address helpers', () => {
         { kind: 'way' }
       );
 
-      expect(html).not.toContain('Acessível por cadeira de rodas?');
+      expect(html).not.toContain('Acessível por cadeira de rodas');
       expect(html).toContain('data-mapper-box');
       expect(html).toContain('data-popup-tag="wheelchair"');
       expect(html).toContain('data-popup-tag-kind="debug"');
@@ -328,6 +357,10 @@ describe('MapPopups POI address helpers', () => {
       expect(html).toContain('&lt;script&gt;');
       expect(html).toContain('ok');
       expect(html).not.toContain('Outros');
+      expect(html.indexOf('ok')).toBeLessThan(html.indexOf('&lt;img src=x onerror=alert(1)&gt;'));
+      expect(html.indexOf('&lt;img src=x onerror=alert(1)&gt;')).toBeLessThan(
+        html.indexOf('Não é uma edição do OpenStreetMap')
+      );
     });
   });
 
@@ -446,6 +479,44 @@ describe('MapPopups POI address helpers', () => {
     it('returns null when address block missing', () => {
       expect(formatNominatimReverseLine({ display_name: 'Only display' })).toBeNull();
     });
+  });
+
+  it('leaves Tipo without a key icon and keeps a bit of space after the other icons', () => {
+    const popups = createPopups({});
+    const html = popups.renderFeatureDetails({
+      id: 'node/1',
+      amenity: 'bicycle_parking',
+      bicycle_parking: 'stands',
+      capacity: '4',
+    });
+    const tipoStart = html.indexOf('data-popup-tag="bicycle_parking"');
+    const capacityStart = html.indexOf('data-popup-tag="capacity"');
+    const tipoRow = html.slice(tipoStart, capacityStart);
+
+    expect(html).toContain('Tipo');
+    expect(tipoRow).not.toContain('<svg');
+    expect(html).toContain('margin-right:0.4em');
+  });
+
+  it('folds the tags without an icon behind a Ver mais toggle', () => {
+    const popups = createPopups({});
+    const html = popups.renderFeatureDetails({ id: 'way/1', capacity: '4', ref: 'X1' });
+
+    expect(html).toContain('Ver mais<span class="popup-more-tags-count">1</span>');
+    expect(html).toContain('class="contents popup-more-group"');
+    expect(html.indexOf('data-popup-tag="capacity"')).toBeLessThan(
+      html.indexOf('popup-more-group')
+    );
+    expect(html.indexOf('popup-more-group')).toBeLessThan(html.indexOf('data-popup-tag="ref"'));
+  });
+
+  it('does not fold tags when none of them has an icon', () => {
+    const popups = createPopups({});
+    const html = popups.renderFeatureDetails({ id: 'way/1', ref: 'X1' });
+
+    expect(html).not.toContain('Ver mais');
+    expect(html).not.toContain('popup-more-group');
+    expect(html).toContain('data-popup-tag="ref"');
   });
 
   it('leaves the favorite button out of embed popups', () => {

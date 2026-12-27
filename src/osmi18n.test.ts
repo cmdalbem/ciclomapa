@@ -12,7 +12,7 @@ describe('osmi18n', () => {
   });
 
   it('uses a single lit entry (POI form wins over duplicate object key)', () => {
-    expect(osmi18n.lit).toBe('Iluminado?');
+    expect(osmi18n.lit).toBe('Iluminado');
   });
 
   it('marks ignored OSM tags as null', () => {

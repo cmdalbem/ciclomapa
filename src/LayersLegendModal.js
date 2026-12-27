@@ -6,7 +6,8 @@ import InfrastructureBadge from './components/InfrastructureBadge';
 import { getLayerLegendImageSrc } from './utils/utils.js';
 import LayerOsmFilters from './components/LayerOsmFilters';
 import { IconSignal1, IconSignal2, IconSignal3 } from './components/ProtectionSignalIcons';
-import commentIcon from './img/icons/poi-comment-flat.png';
+import commentIcon from './img/icons/poi-comment.png';
+import commentIconLight from './img/icons/poi-comment--light.png';
 
 import { HiOutlineXMark } from 'react-icons/hi2';
 
@@ -406,14 +407,26 @@ class LayersLegendModal extends Component {
                     <div className={categoryContainerClasses}>
                       {pontosLayers.map(renderLayer)}
                       {ENABLE_COMMENTS && (
-                        <div className="rounded-xl border border-white border-opacity-10 bg-gray-900 bg-opacity-80 p-4">
-                          <div className="flex gap-4 md:flex-col flex-row">
+                        <div className="flex h-full min-h-0 flex-col rounded-xl border border-white border-opacity-10 bg-gray-900 bg-opacity-80 p-4">
+                          <div className="flex min-h-0 flex-1 flex-col gap-4">
                             <div className="flex-shrink-0">
-                              <img className="h-7 w-7 opacity-90" src={commentIcon} alt="" />
+                              <div
+                                className="flex w-full items-center justify-center rounded-md"
+                                style={{
+                                  aspectRatio: '16 / 10',
+                                  background: 'var(--ant-color-fill-tertiary)',
+                                }}
+                              >
+                                <img
+                                  className="h-16 w-auto"
+                                  src={isDarkMode ? commentIcon : commentIconLight}
+                                  alt=""
+                                />
+                              </div>
                             </div>
-                            <div className="flex-1 min-w-0">
+                            <div className="min-w-0 flex-1">
                               <h3 className={layerTitleClass}>Comentários da comunidade</h3>
-                              <p className="text-sm text-gray-400 leading-normal mb-0 mt-2">
+                              <p className="mb-0 mt-2 text-sm leading-normal text-gray-400">
                                 Enviados por quem usa o CicloMapa, servem para relatar problemas,
                                 sugestões ou observações sobre o local para auxiliar parceiros
                                 editores do OpenStreetMap.
