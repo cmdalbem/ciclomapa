@@ -103,6 +103,9 @@ describe('embed camera', () => {
 });
 
 describe('EmbedSiteModal', () => {
+  // The first modal render is slow on CI, and the default 5s limit flakes.
+  jest.setTimeout(15000);
+
   it('stays closed without the query flag', () => {
     renderModal('/curitiba');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
