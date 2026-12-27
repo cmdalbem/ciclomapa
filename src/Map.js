@@ -320,7 +320,7 @@ class Map extends Component {
             12,
             IS_MOBILE ? 1 : 2,
             15,
-            4,
+            IS_MOBILE ? 4 : 5,
           ],
           'circle-color': adjustColorBrightness(
             l.style.textColor,
