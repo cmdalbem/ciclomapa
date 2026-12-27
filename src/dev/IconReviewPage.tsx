@@ -21,7 +21,7 @@ import * as TbIcons from 'react-icons/tb';
 import * as LuIcons from 'react-icons/lu';
 import * as MdIcons from 'react-icons/md';
 import { PLACE_TYPE_ICON_RULES } from '../GooglePlacesGeocoder.js';
-import { POPUP_BOOLEAN_TAG_KEYS, TAG_KEY_ICONS } from '../MapPopups.js';
+import { POPUP_BOOLEAN_TAG_KEYS, TAG_KEY_ICONS } from '../popupTagIcons.js';
 import { osmi18n } from '../osmi18n';
 import { getPlaceTypeDescription } from './placeTypeIconDescriptions.js';
 import { getAntdTheme } from '../config/antdTheme.js';
