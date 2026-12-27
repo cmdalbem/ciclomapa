@@ -381,6 +381,63 @@
   border-color: var(--color-favorite-accent-dark) !important;
 }
 
+/* Custom tag glyph, masked so it follows the label color. */
+.popup-tag-svg-icon {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  background-color: currentColor;
+  -webkit-mask: var(--tag-svg-icon) center / contain no-repeat;
+  mask: var(--tag-svg-icon) center / contain no-repeat;
+}
+
+/* Bike parking type glyph, sized like the other tag icons. */
+.popup-big .popup-parking-icon {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: 0.3em;
+  vertical-align: -0.125em;
+}
+
+/* Collapsible parking type: the details span the whole grid under their row. */
+/* The parking value cell must not clip the hover pill, which sits a little left of the column. */
+.popup-big .popup-type-value {
+  overflow: visible;
+}
+
+/* The collapsed details should take no room; the row's padding would otherwise add a gap. */
+.popup-big [data-popup-tag].contents > .popup-type-details {
+  padding: 0;
+}
+
+/* Expandable parking type: the details grow open and fold shut smoothly. */
+.popup-big [data-popup-tag].contents > .popup-type-details {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows 220ms ease,
+    opacity 220ms ease,
+    visibility 220ms;
+}
+
+.popup-big [data-popup-tag].contents > .popup-type-details > .popup-type-card {
+  min-height: 0;
+}
+
+.popup-big [data-popup-tag].contents.popup-type-open > .popup-type-details {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+}
+
+.popup-big [data-popup-tag].contents.popup-type-open > .popup-type-details > .popup-type-card {
+  margin-top: 8px;
+}
+
 /* Secondary tags fade in when "Ver mais" opens them. */
 @keyframes popup-tag-in {
   from {
@@ -398,6 +455,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .popup-big [data-popup-tag].contents > .popup-type-details,
+  .popup-big .popup-type-card,
   .popup-big .popup-more-tags-chevron {
     transition: none;
   }
@@ -405,6 +464,129 @@
   .popup-big .popup-body.popup-more-tags-open .popup-more-group [data-popup-tag] > div {
     animation: none;
   }
+}
+
+/* Expandable parking type: text-only, no outline. A soft pill shows on hover. */
+.popup-big .popup-type-toggle {
+  margin-left: -8px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  outline-offset: 2px;
+}
+
+.popup-big .popup-type-toggle:hover,
+.popup-big .popup-type-toggle:focus-visible {
+  background: color-mix(in srgb, var(--popup-text-color) 8%, transparent);
+}
+
+.popup-big .popup-type-toggle[aria-expanded='true'] .popup-type-chevron {
+  transform: rotate(180deg);
+}
+
+/* The expanded parking type: drawing on top, text below, inside a soft card.
+   The drawing's background runs edge to edge inside the card. */
+.popup-big .popup-type-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, #2f904a 12%, transparent);
+}
+
+.popup-big .popup-type-card > .popup-parking-scene {
+  padding: 20px 0;
+  border-radius: 0;
+  background: color-mix(in srgb, #2f904a 12%, transparent);
+}
+
+.theme-dark .popup-big .popup-type-card {
+  border-color: color-mix(in srgb, #5cc27a 12%, transparent);
+}
+
+.theme-dark .popup-big .popup-type-card > .popup-parking-scene {
+  background: color-mix(in srgb, #5cc27a 12%, transparent);
+}
+
+.popup-big .popup-type-card-text {
+  padding: 14px;
+}
+
+/* Verdict tag on the corner of the drawing. */
+.popup-big .popup-type-verdict {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 1;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #fff;
+}
+
+.popup-big .popup-type-verdict--adequado {
+  background: #2f904a;
+}
+
+.popup-big .popup-type-verdict--inadequado {
+  background: #b45309;
+}
+
+/* Inadequado types: the drawing area takes the warning tone instead of the green. */
+.popup-big .popup-type-card--inadequado > .popup-parking-scene {
+  background: color-mix(in srgb, #b45309 12%, transparent);
+}
+
+.theme-dark .popup-big .popup-type-card--inadequado > .popup-parking-scene {
+  background: color-mix(in srgb, #fbbf24 12%, transparent);
+}
+
+/* Types the UCB guide doesn't classify: the drawing area is neutral gray. */
+.popup-big .popup-type-card--neutral > .popup-parking-scene {
+  background: color-mix(in srgb, var(--popup-text-color) 8%, transparent);
+}
+
+/* One tone per card: the outline and the drawing lines match the drawing area. */
+.popup-big .popup-type-card--inadequado {
+  border-color: color-mix(in srgb, #b45309 12%, transparent);
+}
+
+.popup-big .popup-type-card--inadequado > .popup-parking-scene {
+  color: #b45309;
+}
+
+.popup-big .popup-type-card--neutral {
+  border-color: color-mix(in srgb, var(--popup-text-color) 8%, transparent);
+}
+
+.popup-big .popup-type-card--neutral > .popup-parking-scene {
+  color: #6b7280;
+}
+
+.theme-dark .popup-big .popup-type-card--inadequado {
+  border-color: color-mix(in srgb, #fbbf24 12%, transparent);
+}
+
+.theme-dark .popup-big .popup-type-card--inadequado > .popup-parking-scene {
+  color: #fbbf24;
+}
+
+.theme-dark .popup-big .popup-type-card--neutral > .popup-parking-scene {
+  color: #9ca3af;
+  background: color-mix(in srgb, var(--popup-text-color) 8%, transparent);
+}
+
+.theme-dark .popup-big .popup-type-card--neutral {
+  border-color: color-mix(in srgb, var(--popup-text-color) 8%, transparent);
+}
+
+/* Muted link at the end of the text. */
+.popup-big .popup-type-source {
+  color: inherit;
+  opacity: 0.6;
+  text-decoration: underline;
 }
 
 /* Tags without an icon: folded behind a text-only "Ver mais" button. */
@@ -467,6 +649,27 @@
 
 .popup-big .popup-body:not(.popup-more-tags-open) .popup-more-group {
   display: none;
+}
+
+/* Stage for the parking drawing, tinted with the same green as the map pin. */
+.popup-big .popup-parking-scene {
+  display: flex;
+  justify-content: center;
+  padding: 6px 4px 2px;
+  border-radius: 12px;
+  color: #2f904a;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.theme-dark .popup-big .popup-parking-scene {
+  color: #5cc27a;
+}
+
+/* Helix still uses the old filled SVG, drawn as a mask. */
+.popup-big span.popup-parking-icon {
+  background-color: currentColor;
+  -webkit-mask: var(--parking-icon) center / contain no-repeat;
+  mask: var(--parking-icon) center / contain no-repeat;
 }
 
 /* Mobile drawer (MobilePopupSheet, built on Base UI). Only rendered on small screens. */
