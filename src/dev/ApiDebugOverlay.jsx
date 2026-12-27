@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { HiOutlineChevronDown as IconChevron } from 'react-icons/hi';
 import { HiBugAnt as IconDebug, HiOutlineXMark as IconClose } from 'react-icons/hi2';
-import { IS_MOBILE } from '../config/constants.js';
+import { IS_MOBILE, IS_PROD } from '../config/constants.js';
 import { API_COLORS, API_GROUPS, API_LABELS, API_TYPES, subscribe } from './apiTracker.js';
 import { BRAND_LOGO_URLS } from './brandLogos.js';
 import { DATA_SOURCE_STATUS, subscribeDataLoads } from './dataLoadTracker.js';
@@ -479,6 +480,14 @@ export default function ApiDebugOverlay({ initiallyOpen = false, map = null }) {
                   />
                   <span className="flex-1 text-gray-200">Viewport city samples</span>
                 </label>
+                {!IS_PROD ? (
+                  <Link
+                    to="/dev/icons"
+                    className="flex items-center border-t border-white border-opacity-5 px-2.5 py-[5px] text-gray-200 no-underline hover:bg-gray-800 hover:text-gray-100"
+                  >
+                    Icon review
+                  </Link>
+                ) : null}
               </section>
 
               <h3 className="pt-1 text-[9px] font-semibold text-gray-400">Data Sources</h3>
