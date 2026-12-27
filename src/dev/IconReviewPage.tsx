@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Button,
@@ -340,6 +340,16 @@ const placeTypeColumns: TableColumnsType<PlaceTypeRow> = [
 ];
 
 export default function IconReviewPage() {
+  // Follow the app's theme: it sets `theme-dark` / `theme-light` on <body>.
+  const [isDark, setIsDark] = useState(() => document.body.classList.contains('theme-dark'));
+  useLayoutEffect(() => {
+    const sync = () => setIsDark(document.body.classList.contains('theme-dark'));
+    const observer = new MutationObserver(sync);
+    observer.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    sync();
+    return () => observer.disconnect();
+  }, []);
+
   // Preview picks. Local to this page; nothing is saved or applied to the map.
   const [picked, setPicked] = useState<Record<string, string>>({});
   const [otherText, setOtherText] = useState<Record<string, string>>({});
@@ -568,7 +578,7 @@ export default function IconReviewPage() {
       </Typography.Paragraph>
       <pre
         style={{
-          background: '#fff',
+          background: isDark ? 'rgba(255, 255, 255, 0.06)' : '#fff',
           padding: 12,
           borderRadius: 6,
           fontSize: 12,
@@ -618,7 +628,7 @@ export default function IconReviewPage() {
         className="popup-big"
         style={
           {
-            '--popup-text-color': '#111',
+            '--popup-text-color': isDark ? '#fff' : '#111',
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
             gap: 16,
@@ -654,7 +664,7 @@ export default function IconReviewPage() {
   );
 
   return (
-    <ConfigProvider theme={getAntdTheme(false)}>
+    <ConfigProvider theme={getAntdTheme(isDark)}>
       <div
         style={{
           // App.less sets overflow:hidden on html/body/#root for the map; scroll here instead.
@@ -665,7 +675,7 @@ export default function IconReviewPage() {
           WebkitOverflowScrolling: 'touch',
           boxSizing: 'border-box',
           padding: 24,
-          background: '#f5f5f5',
+          background: isDark ? 'var(--color-bg-dark)' : 'var(--color-bg-light)',
           fontFamily: "'Inter', system-ui, sans-serif",
         }}
       >
