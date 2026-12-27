@@ -334,6 +334,42 @@
   }
 }
 
+/* Footer actions share one look: an outlined pill that fills on hover and focus.
+   The primary one ("Como chegar") is filled. */
+.popup-big .popup-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid color-mix(in srgb, var(--popup-text-color) 35%, transparent);
+  background: transparent;
+  color: var(--popup-text-color);
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    opacity 150ms ease;
+}
+
+.popup-big .popup-action:hover,
+.popup-big .popup-action:focus-visible {
+  background: color-mix(in srgb, var(--popup-text-color) 10%, transparent);
+  border-color: color-mix(in srgb, var(--popup-text-color) 60%, transparent);
+}
+
+.popup-big .popup-action--primary {
+  background: var(--popup-text-color);
+  color: var(--popup-text-color-on-primary);
+  border-color: transparent;
+}
+
+.popup-big .popup-action--primary:hover,
+.popup-big .popup-action--primary:focus-visible {
+  background: var(--popup-text-color);
+  border-color: transparent;
+  opacity: 0.85;
+}
+
 /* Popup favorite button active state (see design-tokens --color-favorite-accent*) */
 .popup-fav-btn--active {
   color: var(--color-favorite-accent) !important;
@@ -343,6 +379,94 @@
 .theme-dark .popup-fav-btn--active {
   color: var(--color-favorite-accent-dark) !important;
   border-color: var(--color-favorite-accent-dark) !important;
+}
+
+/* Secondary tags fade in when "Ver mais" opens them. */
+@keyframes popup-tag-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.popup-big .popup-body.popup-more-tags-open .popup-more-group [data-popup-tag] > div {
+  animation: popup-tag-in 200ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popup-big .popup-more-tags-chevron {
+    transition: none;
+  }
+
+  .popup-big .popup-body.popup-more-tags-open .popup-more-group [data-popup-tag] > div {
+    animation: none;
+  }
+}
+
+/* Tags without an icon: folded behind a text-only "Ver mais" button. */
+.popup-big .popup-more-tags-toggle {
+  grid-column: 1 / -1;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 4px 0 2px -8px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  opacity: 0.7;
+  font-size: 13px;
+  line-height: 1.6;
+  cursor: pointer;
+}
+
+.popup-big .popup-more-tags-toggle:hover,
+.popup-big .popup-more-tags-toggle:focus-visible {
+  opacity: 1;
+  background: color-mix(in srgb, var(--popup-text-color) 8%, transparent);
+}
+
+.popup-big .popup-more-tags-count {
+  display: inline-block;
+  min-width: 1.5em;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--popup-text-color) 10%, transparent);
+  font-size: 11px;
+  line-height: 1.6;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.popup-big .popup-more-tags-chevron {
+  transition: transform 200ms;
+}
+
+.popup-big .popup-more-tags-open .popup-more-tags-chevron {
+  transform: rotate(180deg);
+}
+
+.popup-big .popup-more-tags-less {
+  display: none;
+}
+
+.popup-big .popup-more-tags-open .popup-more-tags-less {
+  display: inline;
+}
+
+.popup-big .popup-more-tags-open .popup-more-tags-more {
+  display: none;
+}
+
+.popup-big .popup-body:not(.popup-more-tags-open) .popup-more-group {
+  display: none;
 }
 
 /* Mobile drawer (MobilePopupSheet, built on Base UI). Only rendered on small screens. */

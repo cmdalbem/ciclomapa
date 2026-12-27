@@ -122,7 +122,7 @@ function buildFavBtnHtml(lng, lat, title, color, favoriteId = null, favMeta = nu
     )}" data-fav-place-id="${escapeHtml(favMeta.placeId || '')}" data-fav-place-types="${escapeHtml(typesJson)}"`;
   }
   return `<button type="button"
-      class="popup-fav-btn${activeClass} flex-shrink-0 border border-opacity-25 border-${color} px-3 py-1.5 text-sm rounded-full whitespace-nowrap"
+      class="popup-action popup-fav-btn${activeClass} flex-shrink-0 px-3 py-1.5 text-sm rounded-full whitespace-nowrap"
       data-fav-lng="${lng}" data-fav-lat="${lat}" data-fav-title="${escapeHtml(title)}"
       ${idAttr}${metaAttrs}
       onclick="window.toggleFavoriteFromPopup && window.toggleFavoriteFromPopup(this);"
@@ -524,8 +524,16 @@ class MapPopups {
     const primaryCells = debugPrimary.map((item) => item.cell);
 
     const mapperTagsHtml = this.renderMapperTagsHtml(primaryCells, debugOther);
-    // Iconed rows first, then the rest. Either list alone is enough to show the grid.
-    const rowCells = [...mainCells, ...mainCellsWithoutIcon];
+    // Iconed rows first. The rest fold behind a "Ver mais" toggle, but only when there are iconed rows.
+    let rowCells = [...mainCells];
+    if (mainCellsWithoutIcon.length > 0 && mainCells.length > 0) {
+      rowCells.push(
+        `<div class="contents popup-more-group">${mainCellsWithoutIcon.join('')}</div>`,
+        `<button type="button" class="popup-more-tags-toggle" aria-expanded="false" onclick="var open = this.closest('.popup-body').classList.toggle('popup-more-tags-open'); this.setAttribute('aria-expanded', String(open));"><span class="popup-more-tags-more">Ver mais<span class="popup-more-tags-count">${mainCellsWithoutIcon.length}</span></span><span class="popup-more-tags-less">Ver menos</span><svg class="popup-more-tags-chevron" viewBox="0 0 16 16" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button>`
+      );
+    } else {
+      rowCells = [...rowCells, ...mainCellsWithoutIcon];
+    }
     const rowsHtml =
       rowCells.length > 0
         ? `<div class="${TAG_GRID_CLASS}" style="${TAG_GRID_STYLE}">${rowCells.join('')}</div>`
@@ -599,10 +607,10 @@ class MapPopups {
     return `
             <div class="popup-footer-outer -mb-6 md:mt-8 mt-5 pt-4 pb-4 rounded-bl-lg rounded-br-lg" >
                 <div class="popup-footer-actions flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 px-4">
-                    <button type="button" class="flex-shrink-0 border border-opacity-25 border-${color} px-3 py-1.5 text-sm rounded-full whitespace-nowrap"
+                    <button type="button" class="popup-action popup-action--primary flex-shrink-0 px-3 py-1.5 text-sm rounded-full whitespace-nowrap"
                         onclick="window.setDestinationFromPopup && window.setDestinationFromPopup(${JSON.stringify(
                           coordinates
-                        )})" style="background-color: var(--popup-text-color); color: var(--popup-text-color-on-primary);"
+                        )})"
                     >
                         ${DIRECTIONS_ICON_SVG}
                         Como chegar
@@ -616,7 +624,7 @@ class MapPopups {
                       ENABLE_COMMENTS
                         ? `
                     <button type="button"
-                        class="flex-shrink-0 border border-opacity-25 border-${color} px-3 py-1.5 text-sm rounded-full whitespace-nowrap"
+                        class="popup-action flex-shrink-0 px-3 py-1.5 text-sm rounded-full whitespace-nowrap"
                         onclick="document.dispatchEvent(new CustomEvent('ciclomapa-comment-at', { detail: { lng: ${lng}, lat: ${lat} } }));"
                     >
                         ${COMMENT_ICON_SVG}
@@ -686,8 +694,8 @@ class MapPopups {
                 ${
                   (coordinates &&
                     `
-                    <button type="button" class="flex-shrink-0 px-3 py-1.5 text-sm rounded-full whitespace-nowrap"
-                        onclick="window.setDestinationFromPopup && window.setDestinationFromPopup(${JSON.stringify(coordinates)})" style="background-color: var(--popup-text-color); color: var(--popup-text-color-on-primary);"
+                    <button type="button" class="popup-action popup-action--primary flex-shrink-0 px-3 py-1.5 text-sm rounded-full whitespace-nowrap"
+                        onclick="window.setDestinationFromPopup && window.setDestinationFromPopup(${JSON.stringify(coordinates)})"
                     >
                         ${DIRECTIONS_ICON_SVG}
                         Como chegar
@@ -696,8 +704,7 @@ class MapPopups {
                   ''
                 }
 
-                <button type="button" class="flex-shrink-0 border bg-transparent text-inherit px-3 py-1.5 text-sm rounded-full whitespace-nowrap"
-                    style="border-color: color-mix(in srgb, var(--popup-text-color) 35%, transparent)"
+                <button type="button" class="popup-action flex-shrink-0 px-3 py-1.5 text-sm rounded-full whitespace-nowrap"
                     data-osm-url="${escapeHtml(osmUrl)}"
                     onclick="document.dispatchEvent(new CustomEvent('openEditMapFromPopup', { detail: this.dataset.osmUrl }))"
                 >
@@ -709,8 +716,7 @@ class MapPopups {
                   ENABLE_COMMENTS
                     ? `
                 <a  href="#"
-                    class="flex-shrink-0 border px-3 py-1.5 text-sm rounded-full whitespace-nowrap"
-                    style="border-color: color-mix(in srgb, var(--popup-text-color) 35%, transparent)"
+                    class="popup-action flex-shrink-0 px-3 py-1.5 text-sm rounded-full whitespace-nowrap"
                     onClick="document.dispatchEvent(new Event('newComment'));"
                 >
                     ${COMMENT_ICON_SVG}

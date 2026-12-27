@@ -498,6 +498,27 @@ describe('MapPopups POI address helpers', () => {
     expect(html).toContain('margin-right:0.4em');
   });
 
+  it('folds the tags without an icon behind a Ver mais toggle', () => {
+    const popups = createPopups({});
+    const html = popups.renderFeatureDetails({ id: 'way/1', capacity: '4', ref: 'X1' });
+
+    expect(html).toContain('Ver mais<span class="popup-more-tags-count">1</span>');
+    expect(html).toContain('class="contents popup-more-group"');
+    expect(html.indexOf('data-popup-tag="capacity"')).toBeLessThan(
+      html.indexOf('popup-more-group')
+    );
+    expect(html.indexOf('popup-more-group')).toBeLessThan(html.indexOf('data-popup-tag="ref"'));
+  });
+
+  it('does not fold tags when none of them has an icon', () => {
+    const popups = createPopups({});
+    const html = popups.renderFeatureDetails({ id: 'way/1', ref: 'X1' });
+
+    expect(html).not.toContain('Ver mais');
+    expect(html).not.toContain('popup-more-group');
+    expect(html).toContain('data-popup-tag="ref"');
+  });
+
   it('leaves the favorite button out of embed popups', () => {
     const normal = createPopups({});
     const embed = createPopups({}, false, false, '', false, true);
