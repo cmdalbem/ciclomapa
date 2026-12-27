@@ -1,0 +1,142 @@
+{
+  "stands": {
+    "description": "A bent piece of metal against which you can lean your entire bicycle. Makes it possible to lock the frame and a wheel to it.",
+    "url": "https://wiki.openstreetmap.org/wiki/Tag:bicycle_parking=stands",
+    "taginfo": "61.19%"
+  },
+  "wall_loops": {
+    "description": "Narrow slots that stabilize both sides of a single bicycle wheel, without providing support to the bicycle frame. Often called wheelbenders. The rack does not have to be mounted on a wall.",
+    "url": "https://wiki.openstreetmap.org/wiki/Tag:bicycle_parking=wall_loops",
+    "taginfo": "18.30%"
+  },
+  "rack": {
+    "description": "A rack can hold several bicycles. Often called wheelbenders. This type of parking lacks side-support for the bicycle frame.",
+    "url": "https://wiki.openstreetmap.org/wiki/Tag:bicycle_parking=rack",
+    "taginfo": "4.12%"
+  },
+  "shed": {
+    "description": "A custom-built closed shed in which many bikes can be stored, possibly with individual stands inside.",
+    "url": "https://wiki.openstreetmap.org/wiki/Tag:bicycle_parking=shed",
+    "taginfo": "3.60%"
+  },
+  "bollard": {
+    "description": "A special kind of bollard designed for bike locking. Generally, the bike is locked to the central pole and arms of some sort prevent thieves from simply lifting the bike over the pole.",
+    "url": "https://wiki.openstreetmap.org/wiki/Tag:bicycle_parking=bollard",
+    "taginfo": "2.93%"
+  },
+  "safe_loops": {
+    "description": "A modern variation of wall-loops. The bicycle is supported by an additional frame. Makes it possible to lock the frame and a wheel to it.",
+    "url": "https://wiki.openstreetmap.org/wiki/Tag:bicycle_parking=safe_loops",
+    "taginfo": "1.57%"
+  },
+  "wave": {
+    "description": "A single metal tube bent into multiple loops, to which multiple bikes can be locked at a single point, perpendicular to the stand.",
+    "url": "https://wiki.openstreetmap.org/wiki/Key:bicycle_parking",
+    "taginfo": "1.08%"
+  },
+  "lockers": {
+    "description": "Parking takes the form of lockers which enclose bicycles fully and individually, typically secured with some form of key or combination system.",
+    "url": "https://wiki.openstreetmap.org/wiki/Tag:bicycle_parking=lockers",
+    "taginfo": "1.08%"
+  },
+  "building": {
+    "description": "Like shed, but with a proper building, which means that bicycles are protected from the elements.",
+    "url": "https://wiki.openstreetmap.org/wiki/Tag:bicycle_parking=building",
+    "taginfo": "1.06%"
+  },
+  "wide_stands": {
+    "description": "A type of stand with a wide bent piece of metal against which you can lean your entire bicycle. Wider than a regular stand: one can park bicycles on each side without handlebars standing in the way.",
+    "url": "https://wiki.openstreetmap.org/wiki/Tag:bicycle_parking=wide_stands",
+    "taginfo": "1.05%"
+  },
+  "floor": {
+    "description": "An area designated for the parking of bicycles, but without any kind of racks or stands. No security.",
+    "url": "https://wiki.openstreetmap.org/wiki/Tag:bicycle_parking=floor",
+    "taginfo": "0.79%"
+  },
+  "anchors": {
+    "description": "An anchor: a relatively small loop, through which a lock is threaded to park one's bicycle, hammered into a wall, the ground, or boulders, or mounted on a post.",
+    "url": "https://wiki.openstreetmap.org/wiki/Key:bicycle_parking",
+    "taginfo": "0.51%"
+  },
+  "handlebar_holder": {
+    "description": "A metal structure with holders where the handlebar of a bicycle may be mounted in order to park the bicycle. The bicycle often has one or both wheels off the ground.",
+    "url": "https://wiki.openstreetmap.org/wiki/Key:bicycle_parking",
+    "taginfo": "0.25%"
+  },
+  "ground_slots": {
+    "description": "Slots in the ground for a wheel. No security.",
+    "url": "https://wiki.openstreetmap.org/wiki/Key:bicycle_parking",
+    "taginfo": "0.25%"
+  },
+  "two-tier": {
+    "description": "A two-tier rack, where two bicycles can be stored above each other.",
+    "url": "https://wiki.openstreetmap.org/wiki/Tag:bicycle_parking=two-tier",
+    "taginfo": "0.22%"
+  },
+  "informal": {
+    "description": "Notably large or well-used railings, fences, or other street furniture which nobody objects to having bikes chained to for short periods of time.",
+    "url": "https://wiki.openstreetmap.org/wiki/Key:bicycle_parking",
+    "taginfo": "0.16%"
+  },
+  "no": {
+    "description": "Indicates bicycle parking is explicitly disallowed. Not a parking type.",
+    "url": "https://wiki.openstreetmap.org/wiki/Key:bicycle_parking",
+    "taginfo": "0.13%"
+  },
+  "lean_and_stick": {
+    "description": "A lean-to bracket with possibility to use a lock through eyelet. The seat tube can be held by the stand.",
+    "url": "https://wiki.openstreetmap.org/wiki/Key:bicycle_parking",
+    "taginfo": "0.08%"
+  },
+  "streetpod": {
+    "description": "A combination of container and stand in which many bikes can be stored, the front wheel being encased to prevent removal.",
+    "url": "https://wiki.openstreetmap.org/wiki/Key:bicycle_parking",
+    "taginfo": "0.04%"
+  },
+  "upright_stands": {
+    "description": "Bicycle is parked or hanged in vertical position.",
+    "url": "https://wiki.openstreetmap.org/wiki/Key:bicycle_parking",
+    "taginfo": "0.02%"
+  },
+  "saddle_holder": {
+    "description": "A bar where you place the tip of your saddle, lifting the rear wheel off the ground.",
+    "url": "https://wiki.openstreetmap.org/wiki/Key:bicycle_parking",
+    "taginfo": "0.02%"
+  },
+  "crossbar": {
+    "description": "A bar attached to a wall and designed as a bike parking. As a rule, separate places for bikes are not marked.",
+    "url": "https://wiki.openstreetmap.org/wiki/Key:bicycle_parking",
+    "taginfo": "0.02%"
+  },
+  "tree": {
+    "description": "A bicycle tree.",
+    "url": "https://wiki.openstreetmap.org/wiki/Key:bicycle_parking",
+    "taginfo": "0.01%"
+  },
+  "arcadia": {
+    "description": "A stand which features two chains and the ability to lock the bike from the frame.",
+    "url": "https://wiki.openstreetmap.org/wiki/Key:bicycle_parking",
+    "taginfo": "0.01%"
+  },
+  "smart_dock": {
+    "description": "A stand featuring a turning bar, with which the bicycle is locked. Having two lock points, it makes possible to attach both the frame and wheel. The lock is activated using NFC or an app.",
+    "url": "https://wiki.openstreetmap.org/wiki/Key:bicycle_parking",
+    "taginfo": "0.01%"
+  },
+  "log_with_slots": {
+    "description": "A log with slots used as an improvised, antique-style parking lot. It does not protect bicycles from theft.",
+    "url": "https://wiki.openstreetmap.org/wiki/Key:bicycle_parking",
+    "taginfo": "<0.01%"
+  },
+  "rope": {
+    "description": "Tense rope. Makes it possible to lock the frame and a wheel to it.",
+    "url": "https://wiki.openstreetmap.org/wiki/Key:bicycle_parking",
+    "taginfo": "<0.01%"
+  },
+  "helix": {
+    "description": "A single metal helix, made usually from a steel tube. The slots are not vertical.",
+    "url": "https://wiki.openstreetmap.org/wiki/Key:bicycle_parking",
+    "taginfo": "<0.01%"
+  }
+}

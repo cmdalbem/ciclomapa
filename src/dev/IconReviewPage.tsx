@@ -21,17 +21,44 @@ import * as TbIcons from 'react-icons/tb';
 import * as LuIcons from 'react-icons/lu';
 import * as MdIcons from 'react-icons/md';
 import { PLACE_TYPE_ICON_RULES } from '../GooglePlacesGeocoder.js';
-import { POPUP_BOOLEAN_TAG_KEYS, TAG_KEY_ICONS } from '../popupTagIcons.js';
+import { BICYCLE_PARKING_TYPES } from '../bicycleParkingTypes.js';
+import { BikePumpIcon, POPUP_BOOLEAN_TAG_KEYS, TAG_KEY_ICONS } from '../popupTagIcons.js';
 import { osmi18n } from '../osmi18n';
+import '../MapPopups.css';
 import { getPlaceTypeDescription } from './placeTypeIconDescriptions.js';
 import { getAntdTheme } from '../config/antdTheme.js';
 import tagUsage from './tagUsageSnapshot.json';
 import osmTagDescriptionsJson from './osmTagDescriptions.json';
+import bicycleParkingOsmJson from './bicycleParkingOsmDescriptions.json';
+import BikeParkingCard, { type BikeParkingCardNote } from '../components/BikeParkingCard';
 
 const osmTagDescriptions = osmTagDescriptionsJson as Record<
   string,
   { title: string; description: string } | undefined
 >;
+// Wiki text per bicycle_parking=* value. Keys look like "bicycle_parking=stands" in the table.
+const bicycleParkingOsm = bicycleParkingOsmJson as Record<
+  string,
+  { description: string; url: string | null; taginfo: string | null } | undefined
+>;
+
+function osmDocFor(key: string): { description: string; href: string } | undefined {
+  if (key.startsWith('bicycle_parking=')) {
+    const doc = bicycleParkingOsm[key.slice('bicycle_parking='.length)];
+    if (!doc) return undefined;
+    const share = doc.taginfo ? ` Worldwide on Taginfo: ${doc.taginfo} of tagged parkings.` : '';
+    return {
+      description: `${doc.description}${share}`,
+      href: doc.url ?? 'https://wiki.openstreetmap.org/wiki/Key:bicycle_parking',
+    };
+  }
+  const doc = osmTagDescriptions[key];
+  if (!doc) return undefined;
+  return {
+    description: doc.description,
+    href: `https://wiki.openstreetmap.org/wiki/${doc.title}`,
+  };
+}
 const InfoIcon = HiIcons.HiOutlineInformationCircle as unknown as React.FC<
   React.SVGProps<SVGElement>
 >;
@@ -79,12 +106,27 @@ const ICON_SETS = [
 ] as unknown as Array<Record<string, IconType | undefined>>;
 
 const TAG_ICONS = TAG_KEY_ICONS as unknown as Record<string, IconType | undefined>;
+const CUSTOM_TAG_ICONS: Record<string, IconType> = {
+  Airpump: BikePumpIcon as unknown as IconType,
+};
 const PLACE_TYPE_ROWS = PLACE_TYPE_ICON_RULES as unknown as Array<[string, IconType]>;
 
 function iconDisplayName(Icon: IconType | null | undefined): string {
   const named = Icon as { displayName?: string; name?: string } | null | undefined;
   if (!named) return '—';
   return named.displayName || named.name || 'Component';
+}
+
+function svgMaskIcon(url: string, name: string): IconType {
+  const Icon = ({ style }: { style?: React.CSSProperties }) => (
+    <span
+      aria-hidden="true"
+      className="popup-tag-svg-icon"
+      style={{ ...style, '--tag-svg-icon': `url('${url}')` } as React.CSSProperties}
+    />
+  );
+  Icon.displayName = name;
+  return Icon;
 }
 
 /** Preview-only alternatives for popup tag icons. The first name is the one in use. */
@@ -174,7 +216,7 @@ const TAG_KEY_ICON_CANDIDATES: Record<string, string[]> = {
     'HiOutlineSquares2X2',
   ],
   'service:bicycle:retail': ['PiBicycle', 'PiStorefront', 'PiShoppingBag', 'PiShoppingCart'],
-  'service:bicycle:pump': ['MdOutlineTireRepair', 'PiGasPump', 'GiWindpump', 'GiFlatTire'],
+  'service:bicycle:pump': ['Airpump', 'MdOutlineTireRepair', 'PiGasPump', 'GiWindpump'],
   'service:bicycle:second_hand': [
     'PiBicycle',
     'PiRecycle',
@@ -196,6 +238,8 @@ const TABLE_MAX_WIDTH = 1500;
 const usageByKey: Record<string, { count: number; pct: number } | undefined> = Object.fromEntries(
   tagUsage.rows.map((row) => [row.key, row])
 );
+const parkingUsageByValue: Record<string, { count: number; pct: number } | undefined> =
+  Object.fromEntries(tagUsage.bicycleParkingValues.map((row) => [row.value, row]));
 
 // Every key that has a usage count, an icon in use, or preview options.
 const TAG_KEYS: string[] = [
@@ -225,13 +269,28 @@ const TAG_ROWS: TagRow[] = TAG_KEYS.map((key): TagRow => {
     options: [
       ...names.map((name): IconOption => ({
         name,
-        Icon: ICON_SETS.map((set) => set[name]).find(Boolean) ?? null,
+        Icon: CUSTOM_TAG_ICONS[name] ?? ICON_SETS.map((set) => set[name]).find(Boolean) ?? null,
       })),
       { name: 'none', Icon: null },
       { name: 'other', Icon: null },
     ],
   };
 }).sort((a, b) => (b.count ?? 0) - (a.count ?? 0));
+
+const PARKING_TYPES = BICYCLE_PARKING_TYPES as Record<
+  string,
+  { label?: string | null; icon?: IconType | string | null }
+>;
+
+// Component icons are used as-is. Icons still given as a file path are drawn as a mask.
+const PARKING_SVG_ICONS: Record<string, IconType> = Object.fromEntries(
+  Object.entries(PARKING_TYPES).flatMap(([value, note]) => {
+    if (!note.icon) return [];
+    const Icon =
+      typeof note.icon === 'string' ? svgMaskIcon(note.icon, value) : (note.icon as IconType);
+    return [[value, Icon]];
+  })
+);
 
 const MAX_TAG_COUNT = Math.max(1, ...TAG_ROWS.map((row) => row.count ?? 0));
 
@@ -315,7 +374,7 @@ export default function IconReviewPage() {
       dataIndex: 'key',
       width: 240,
       render: (t: string) => {
-        const doc = osmTagDescriptions[t];
+        const doc = osmDocFor(t);
         return (
           <Space size={4} wrap={false} style={{ whiteSpace: 'nowrap' }}>
             <Typography.Text code style={{ whiteSpace: 'nowrap' }}>
@@ -326,11 +385,7 @@ export default function IconReviewPage() {
                 title={
                   <>
                     {doc.description}{' '}
-                    <a
-                      href={`https://wiki.openstreetmap.org/wiki/${doc.title}`}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
+                    <a href={doc.href} target="_blank" rel="noreferrer">
                       OSM wiki
                     </a>
                   </>
@@ -552,6 +607,52 @@ export default function IconReviewPage() {
     </>
   );
 
+  const parkingTab = (
+    <>
+      <Typography.Paragraph>
+        The same card the popup shows when a bike parking type is opened, one per type, most used
+        first. Usage comes from the Brazil extract ({tagUsage.totalFeatures.toLocaleString('pt-BR')}{' '}
+        features). Verdicts come from the UCB guide.
+      </Typography.Paragraph>
+      <div
+        className="popup-big"
+        style={
+          {
+            '--popup-text-color': '#111',
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
+            gap: 16,
+          } as React.CSSProperties
+        }
+      >
+        {Object.entries(PARKING_TYPES)
+          .sort(
+            ([a], [b]) =>
+              (parkingUsageByValue[b]?.count ?? 0) - (parkingUsageByValue[a]?.count ?? 0)
+          )
+          .map(([value, note]) => {
+            const GlyphIcon = PARKING_SVG_ICONS[value];
+            const usage = parkingUsageByValue[value];
+            return (
+              <div key={value}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2 }}>
+                  {GlyphIcon ? <GlyphIcon style={{ fontSize: 16 }} /> : null}
+                  <Typography.Text strong>{note.label || value}</Typography.Text>
+                  <Typography.Text code>{value}</Typography.Text>
+                </div>
+                <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 6 }}>
+                  {usage
+                    ? `${usage.count.toLocaleString('pt-BR')} features, ${usage.pct.toFixed(2)}% of the Brazil extract`
+                    : 'Not in the Brazil extract'}
+                </Typography.Text>
+                <BikeParkingCard note={note as unknown as BikeParkingCardNote} />
+              </div>
+            );
+          })}
+      </div>
+    </>
+  );
+
   return (
     <ConfigProvider theme={getAntdTheme(false)}>
       <div
@@ -578,6 +679,7 @@ export default function IconReviewPage() {
           items={[
             { key: 'tags', label: 'Popup tags', children: tagsTab },
             { key: 'places', label: 'Search result types', children: placesTab },
+            { key: 'parking', label: 'Bike parking types', children: parkingTab },
           ]}
         />
       </div>
