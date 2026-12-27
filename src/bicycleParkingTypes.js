@@ -177,13 +177,13 @@ function Behind({ id, front, children }) {
   );
 }
 
-function ParkedBike({ x, y, rotate = 0, scale = 1, knockout = false }) {
+function ParkedBike({ x, y, rotate = 0, scale = 1 }) {
   return (
     <g
       transform={`translate(${x} ${y}) rotate(${rotate}) scale(${scale})`}
-      opacity={knockout ? undefined : '.3'}
+      opacity=".3"
       // The bike stays neutral so the structure's color stands out from it.
-      style={knockout ? undefined : { stroke: 'var(--popup-text-color, currentColor)' }}
+      style={{ stroke: 'var(--popup-text-color, currentColor)' }}
     >
       <circle cx="-12" cy="0" r="9" />
       <circle cx="12" cy="0" r="9" />
@@ -208,21 +208,21 @@ const BikeParkingWallLoopsArt = (props) => (
       id="wall-loops"
       front={
         <>
-          <path d="M8 45V37a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4V45" />
-          <path d="M16 45V37a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4V45" />
-          <path d="M24 45V37a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4V45" />
+          <path d="M10 45V39a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3V45" />
+          <path d="M17 45V39a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3V45" />
+          <path d="M24 45V39a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3V45" />
         </>
       }
     >
       <ParkedBike x={40} y={35} />
     </Behind>
-    <Behind id="wall-loops-a" front={<path d="M16 45V37a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4V45" />}>
-      <path d="M8 45V37a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4V45" />
+    <Behind id="wall-loops-a" front={<path d="M17 45V39a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3V45" />}>
+      <path d="M10 45V39a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3V45" />
     </Behind>
-    <Behind id="wall-loops-b" front={<path d="M24 45V37a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4V45" />}>
-      <path d="M16 45V37a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4V45" />
+    <Behind id="wall-loops-b" front={<path d="M24 45V39a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3V45" />}>
+      <path d="M17 45V39a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3V45" />
     </Behind>
-    <path d="M24 45V37a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4V45" />
+    <path d="M24 45V39a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3V45" />
     <path d="M2 45h60" />
   </ParkingArt>
 );
@@ -241,33 +241,31 @@ const BikeParkingRackArt = (props) => (
       id="rack"
       front={
         <>
-          <path d="M8 40V34a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4V40" />
-          <path d="M17 40V34a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4V40" />
-          <path d="M26 40V34a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4V40" />
-          <path d="M4 40h40v5H4z" />
+          <path d="M10 41V38a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3V41" />
+          <path d="M17 41V38a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3V41" />
+          <path d="M24 41V38a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3V41" />
+          <path d="M7 41h30v4H7z" />
         </>
       }
     >
       <ParkedBike x={38} y={35} />
     </Behind>
-    <Behind id="rack-a" front={<path d="M17 40V34a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4V40" />}>
-      <path d="M8 40V34a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4V40" />
+    <Behind id="rack-a" front={<path d="M17 41V38a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3V41" />}>
+      <path d="M10 41V38a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3V41" />
     </Behind>
-    <Behind id="rack-b" front={<path d="M26 40V34a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4V40" />}>
-      <path d="M17 40V34a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4V40" />
+    <Behind id="rack-b" front={<path d="M24 41V38a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3V41" />}>
+      <path d="M17 41V38a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3V41" />
     </Behind>
-    <path d="M26 40V34a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4V40" />
-    <path d="M4 40h40v5H4z" />
+    <path d="M24 41V38a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3V41" />
+    <path d="M7 41h30v4H7z" />
     <path d="M2 45h60" />
   </ParkingArt>
 );
 
 const BikeParkingGroundSlotsArt = (props) => (
   <ParkingArt {...props}>
-    <Behind id="ground-slots" front={<path d="M2 45h12v3h12v-3h38" />}>
-      <ParkedBike x={32} y={38} />
-    </Behind>
-    <path d="M2 45h12v3h12v-3h38" />
+    <ParkedBike x={31.9} y={37.5} rotate={7.2} />
+    <path d="M2 45h35v3h14v-3h11" />
   </ParkingArt>
 );
 
@@ -285,17 +283,15 @@ const BikeParkingBollardArt = (props) => (
       id="bollard"
       front={
         <>
-          <path d="M17 45V18a3 3 0 0 1 6 0v27" />
-          <circle cx="27" cy="26" r="4" />
-          <circle cx="13" cy="26" r="4" />
+          <circle cx="32" cy="30" r="6" />
+          <path d="M32 45V20" />
         </>
       }
     >
-      <ParkedBike x={42} y={35} />
+      <ParkedBike x={32} y={35} />
     </Behind>
-    <path d="M17 45V18a3 3 0 0 1 6 0v27" />
-    <circle cx="27" cy="26" r="4" />
-    <circle cx="13" cy="26" r="4" />
+    <circle cx="32" cy="30" r="6" />
+    <path d="M32 45V20" />
     <path d="M2 45h60" />
   </ParkingArt>
 );
@@ -323,10 +319,10 @@ const BikeParkingAnchorsArt = (props) => (
 
 const BikeParkingHandlebarHolderArt = (props) => (
   <ParkingArt {...props}>
-    <Behind id="handlebar" front={<path d="M10 45V8h22v6M29 14h6" />}>
-      <ParkedBike x={40} y={25} rotate={-55} scale={0.8} />
+    <Behind id="handlebar" front={<path d="M56 45V19C55 12 44 11 43 17v2.5a2 2 0 0 1-4 0" />}>
+      <ParkedBike x={32} y={35} />
     </Behind>
-    <path d="M10 45V8h22v6M29 14h6" />
+    <path d="M56 45V19C55 12 44 11 43 17v2.5a2 2 0 0 1-4 0" />
     <path d="M2 45h60" />
   </ParkingArt>
 );
@@ -361,21 +357,10 @@ const BikeParkingTreeArt = (props) => (
 
 const BikeParkingWideStandsArt = (props) => (
   <ParkingArt {...props}>
-    <Behind
-      id="wide-stands-back"
-      front={
-        <>
-          <path d="M8 45V24a4 4 0 0 1 4-4h40a4 4 0 0 1 4 4V45" />
-          <ParkedBike x={35} y={36} scale={0.85} knockout />
-        </>
-      }
-    >
-      <ParkedBike x={30} y={32} scale={0.85} />
+    <Behind id="wide-stands" front={<path d="M8 45V24a4 4 0 0 1 4-4h40a4 4 0 0 1 4 4V45" />}>
+      <ParkedBike x={32} y={35} />
     </Behind>
-    <Behind id="wide-stands" front={<ParkedBike x={35} y={36} scale={0.85} knockout />}>
-      <path d="M8 45V24a4 4 0 0 1 4-4h40a4 4 0 0 1 4 4V45" />
-    </Behind>
-    <ParkedBike x={35} y={36} scale={0.85} />
+    <path d="M8 45V24a4 4 0 0 1 4-4h40a4 4 0 0 1 4 4V45" />
     <path d="M2 45h60" />
   </ParkingArt>
 );
@@ -409,7 +394,7 @@ const BikeParkingLockersArt = (props) => (
 const BikeParkingSaddleHolderArt = (props) => (
   <ParkingArt {...props}>
     <path d="M8 45V15h24" />
-    <ParkedBike x={36} y={31} />
+    <ParkedBike x={32.6} y={31.3} rotate={18} />
     <path d="M2 45h60" />
   </ParkingArt>
 );
@@ -419,31 +404,22 @@ const BikeParkingWaveArt = (props) => (
     <Behind
       id="wave"
       front={
-        <path d="M10 45V28a5 5 0 0 1 10 0v8a5 5 0 0 0 10 0v-8a5 5 0 0 1 10 0v8a5 5 0 0 0 10 0v-8" />
+        <path d="M7 45V28a5 5 0 0 1 10 0v8a5 5 0 0 0 10 0v-8a5 5 0 0 1 10 0v8a5 5 0 0 0 10 0v-8a5 5 0 0 1 10 0v17" />
       }
     >
       <ParkedBike x={32} y={35} />
     </Behind>
-    <path d="M10 45V28a5 5 0 0 1 10 0v8a5 5 0 0 0 10 0v-8a5 5 0 0 1 10 0v8a5 5 0 0 0 10 0v-8" />
+    <path d="M7 45V28a5 5 0 0 1 10 0v8a5 5 0 0 0 10 0v-8a5 5 0 0 1 10 0v8a5 5 0 0 0 10 0v-8a5 5 0 0 1 10 0v17" />
     <path d="M2 45h60" />
   </ParkingArt>
 );
 
 const BikeParkingFloorArt = (props) => (
   <ParkingArt {...props}>
-    <Behind
-      id="floor"
-      front={
-        <>
-          <path d="M10 41L4 48h56l-6-7" />
-          <path d="M28 8h4a4 4 0 0 1 0 8h-4zM28 8v14" />
-        </>
-      }
-    >
+    <Behind id="floor" front={<path d="M10 41L4 48h56l-6-7" />}>
       <ParkedBike x={32} y={35} />
     </Behind>
     <path d="M10 41L4 48h56l-6-7" />
-    <path d="M28 8h4a4 4 0 0 1 0 8h-4zM28 8v14" />
   </ParkingArt>
 );
 
