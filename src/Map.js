@@ -13,6 +13,7 @@ import {
   INTERACTIVE_LAYERS_ZOOM_THRESHOLD,
   ENABLE_COMMENTS,
   ENABLE_BOUNDARY_LAYER,
+  EXCLUDED_WAY_FILTERS,
   IS_MOBILE,
   DEFAULT_LINE_WIDTH_MULTIPLIER,
   COMMENTS_ZOOM_THRESHOLD,
@@ -223,18 +224,27 @@ class Map extends Component {
   }
 
   convertFilterToMapboxFilter(l, geometryFilter = null) {
-    const anyMatch = [
-      'any',
-      ...l.filters.map((f) =>
-        typeof f[0] === 'string'
-          ? ['==', ['get', f[0]], f[1]]
-          : ['all', ...f.map((f2) => ['==', ['get', f2[0]], f2[1]])]
-      ),
-    ];
+    const matchExpression = (filter) =>
+      typeof filter[0] === 'string'
+        ? ['==', ['get', filter[0]], filter[1]]
+        : ['all', ...filter.map(matchExpression)];
+    const anyMatch = ['any', ...l.filters.map(matchExpression)];
     const attributeFilter = l.except?.length
-      ? ['all', anyMatch, ...l.except.map((pair) => ['!=', ['get', pair[0]], pair[1]])]
+      ? [
+          'all',
+          anyMatch,
+          ...l.except.map((filter) =>
+            typeof filter[0] === 'string'
+              ? ['!=', ['get', filter[0]], filter[1]]
+              : ['!', matchExpression(filter)]
+          ),
+        ]
       : anyMatch;
-    return geometryFilter ? ['all', attributeFilter, geometryFilter] : attributeFilter;
+    const wayFilter =
+      l.type === 'way' && !l.onlyDebug && l.name !== 'Proibido'
+        ? ['all', attributeFilter, ['!', ['any', ...EXCLUDED_WAY_FILTERS.map(matchExpression)]]]
+        : attributeFilter;
+    return geometryFilter ? ['all', wayFilter, geometryFilter] : wayFilter;
   }
 
   getLayerUnderneathName(map) {

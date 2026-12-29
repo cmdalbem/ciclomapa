@@ -1,3 +1,5 @@
+import layersDefinitions from './layers.json';
+
 /*
  * OSM & Overpass
  */
@@ -14,7 +16,18 @@ export const OSM_DATA_MAX_AGE_DAYS = 30;
  * Saved city data (cache and Firestore) is stored with this number. Anything saved under
  * another number has its `type` values cleared and is classified again on load.
  */
-export const CLASSIFICATION_RULES_VERSION = 2;
+export const CLASSIFICATION_RULES_VERSION = 3;
+
+// A restriction excluded from Proibido must not fall through to positive way layers.
+// Derive the complete conjunctions from the same tags used by that layer.
+const prohibitedLayer = layersDefinitions.find((layer) => layer.name === 'Proibido');
+const filterParts = (filter) => (typeof filter[0] === 'string' ? [filter] : filter);
+export const EXCLUDED_WAY_FILTERS = (prohibitedLayer?.filters || []).flatMap((restriction) =>
+  (prohibitedLayer.except || []).map((exception) => [
+    ...filterParts(restriction),
+    ...filterParts(exception),
+  ])
+);
 
 export const LENGTH_CALCULATE_STRATEGIES = [
   'random', // Consider a random side each time
