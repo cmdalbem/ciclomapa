@@ -126,7 +126,14 @@ it.each(['no', 'dismount'])(
     const app = mountApp().current;
     const features = ['sidewalk', 'crossing'].map((footway, index) => ({
       type: 'Feature',
-      properties: { id: `way/${index}`, highway: 'footway', footway, bicycle, type: 'Proibido' },
+      properties: {
+        id: `way/${index}`,
+        highway: 'footway',
+        footway,
+        bicycle,
+        segregated: 'yes',
+        type: 'Proibido',
+      },
       geometry: {
         type: 'LineString',
         coordinates: [
@@ -135,6 +142,15 @@ it.each(['no', 'dismount'])(
         ],
       },
     }));
+    features.push({
+      ...features[0],
+      properties: {
+        ...features[0].properties,
+        id: 'way/allowed',
+        bicycle: 'designated',
+        type: 'Ciclovia',
+      },
+    });
     jest.spyOn(app.getStorage(), 'load').mockResolvedValue({
       geoJson: { type: 'FeatureCollection', features },
       lengths: { ciclovia: 12.5 },
@@ -151,6 +167,7 @@ it.each(['no', 'dismount'])(
       expect(app.state.geoJson?.features).toBe(features);
       expect(features[0].properties.type).toBeUndefined();
       expect(features[1].properties.type).toBe('Proibido');
+      expect(features[2].properties.type).toBe('Ciclovia');
       expect(app.state.lengths.ciclovia).toBe(12.5);
     });
   }

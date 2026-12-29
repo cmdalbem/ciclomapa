@@ -225,6 +225,51 @@ describe('Map helpers', () => {
     ]);
   });
 
+  it.each(['no', 'dismount'])(
+    'hides restricted sidewalks from all way layers with bicycle=%s',
+    (bicycle) => {
+      const map = mountMap();
+      const properties = {
+        highway: 'footway',
+        footway: 'sidewalk',
+        bicycle,
+        segregated: 'yes',
+        cycleway: 'lane',
+      };
+      layersDefinitions
+        .filter((l) => !l.onlyDebug && l.type !== 'poi')
+        .forEach((layer) => {
+          const { filter } = featureFilter(
+            map.convertFilterToMapboxFilter({ ...layer, type: 'way' })
+          );
+          expect(filter({ zoom: 16 }, { type: 2, properties })).toBe(false);
+        });
+      const cycleway = { ...layersDefinitions.find((l) => l.name === 'Ciclovia'), type: 'way' };
+      const { filter } = featureFilter(map.convertFilterToMapboxFilter(cycleway));
+      for (const bicycle of ['designated', 'yes']) {
+        expect(filter({ zoom: 16 }, { type: 2, properties: { ...properties, bicycle } })).toBe(
+          true
+        );
+      }
+    }
+  );
+
+  it.each([{ type: 'poi' }, { type: 'way', onlyDebug: true }])(
+    'preserves restricted sidewalk matches for %j layers',
+    (layer) => {
+      const map = mountMap();
+      const { filter } = featureFilter(
+        map.convertFilterToMapboxFilter({ filters: [['bicycle', 'no']], ...layer })
+      );
+      expect(
+        filter(
+          { zoom: 16 },
+          { type: 2, properties: { highway: 'footway', footway: 'sidewalk', bicycle: 'no' } }
+        )
+      ).toBe(true);
+    }
+  );
+
   it('getLayerUnderneathName prefers road-label-small', () => {
     const map = mountMap();
     expect(map.getLayerUnderneathName({ getLayer: () => false })).toBe('');

@@ -3,7 +3,7 @@ import pako from 'pako';
 
 import turfLength from '@turf/length';
 import turfLineOverlap from '@turf/line-overlap';
-import { IS_MOBILE, LENGTH_COUNTED_LAYER_IDS } from '../config/constants.js';
+import { EXCLUDED_WAY_FILTERS, IS_MOBILE, LENGTH_COUNTED_LAYER_IDS } from '../config/constants.js';
 import {
   DEFAULT_PARALLEL_DEDUPE_ENGINE,
   getParallelDedupeEngine,
@@ -48,9 +48,9 @@ export function cleanUpInternalTags(data) {
   });
 }
 
-function layerHitsExcept(properties, except) {
-  if (!except || except.length === 0) return false;
-  return except.some((filter) =>
+function matchesAnyOsmFilter(properties, filters) {
+  if (!filters || filters.length === 0) return false;
+  return filters.some((filter) =>
     typeof filter[0] === 'string'
       ? properties[filter[0]] === filter[1]
       : filter.every(([key, value]) => properties[key] === value)
@@ -71,12 +71,13 @@ export function computeTypologies(data, layers) {
     }
 
     if (!feature.properties.type) {
+      const excludedWay = matchesAnyOsmFilter(feature.properties, EXCLUDED_WAY_FILTERS);
       // Reverse layers orders so the most important ones override less important ones.
       //   Slice is used here to don't destructively reverse the original array.
       layers
         .slice()
         .reverse()
-        .filter((l) => !!l.filters)
+        .filter((l) => !!l.filters && (!excludedWay || l.type === 'poi' || l.onlyDebug))
         .forEach((layer) => {
           let match = false;
           layer.filters.forEach((filter) => {
@@ -118,7 +119,7 @@ export function computeTypologies(data, layers) {
             // console.debug(`.  .  ${filter} ${match ? '✓' : ''}`);
           });
 
-          if (match && layerHitsExcept(feature.properties, layer.except)) {
+          if (match && matchesAnyOsmFilter(feature.properties, layer.except)) {
             match = false;
           }
 
