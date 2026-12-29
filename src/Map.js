@@ -232,7 +232,15 @@ class Map extends Component {
       ),
     ];
     const attributeFilter = l.except?.length
-      ? ['all', anyMatch, ...l.except.map((pair) => ['!=', ['get', pair[0]], pair[1]])]
+      ? [
+          'all',
+          anyMatch,
+          ...l.except.map((filter) =>
+            typeof filter[0] === 'string'
+              ? ['!=', ['get', filter[0]], filter[1]]
+              : ['!', ['all', ...filter.map(([key, value]) => ['==', ['get', key], value])]]
+          ),
+        ]
       : anyMatch;
     return geometryFilter ? ['all', attributeFilter, geometryFilter] : attributeFilter;
   }

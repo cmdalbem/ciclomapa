@@ -1,8 +1,10 @@
 import React from 'react';
 import { render } from '@testing-library/react';
+import { featureFilter } from 'mapbox-gl/dist/style-spec/index.cjs';
 import { DirectionsProvider } from './contexts/DirectionsContext';
 import MapWrapper, { flyMapToCityFocus } from './Map.js';
 import { DEFAULT_ZOOM, PMTILES_SOURCE_ID } from './config/constants.js';
+import layersDefinitions from './config/layers.json';
 
 const mockFlyMapTo = jest.fn();
 jest.mock('./features/map/mapCamera.js', () => ({
@@ -161,6 +163,65 @@ describe('Map helpers', () => {
       'any',
       ['==', ['get', 'highway'], 'cycleway'],
       ['all', ['==', ['get', 'highway'], 'track'], ['==', ['get', 'bicycle'], 'yes']],
+    ]);
+  });
+
+  it.each(['no', 'dismount'])(
+    'filters prohibited sidewalks with bicycle=%s in Mapbox',
+    (bicycle) => {
+      const map = mountMap();
+      const prohibited = layersDefinitions.find((layer) => layer.name === 'Proibido');
+
+      expect(map.convertFilterToMapboxFilter(prohibited)).toEqual([
+        'all',
+        ['any', ['==', ['get', 'bicycle'], 'no'], ['==', ['get', 'bicycle'], 'dismount']],
+        [
+          '!',
+          ['all', ['==', ['get', 'highway'], 'footway'], ['==', ['get', 'footway'], 'sidewalk']],
+        ],
+      ]);
+
+      const { filter } = featureFilter(map.convertFilterToMapboxFilter(prohibited));
+      const matches = (properties) => filter({ zoom: 16 }, { type: 2, properties });
+      expect(matches({ bicycle, highway: 'footway', footway: 'sidewalk' })).toBe(false);
+      expect(matches({ bicycle, highway: 'footway' })).toBe(true);
+      expect(matches({ bicycle, footway: 'sidewalk' })).toBe(true);
+      expect(matches({ bicycle, highway: 'footway', footway: 'crossing' })).toBe(true);
+      expect(matches({ bicycle, highway: 'pedestrian', footway: 'sidewalk' })).toBe(true);
+      expect(matches({ bicycle, highway: 'residential' })).toBe(true);
+      expect(matches({ bicycle: 'yes', highway: 'residential' })).toBe(false);
+    }
+  );
+
+  it('combines simple and compound exceptions with an optional geometry filter', () => {
+    const map = mountMap();
+    const geometryFilter = ['==', ['geometry-type'], 'LineString'];
+    expect(
+      map.convertFilterToMapboxFilter(
+        {
+          filters: [['bicycle', 'no']],
+          except: [
+            ['access', 'private'],
+            [
+              ['highway', 'footway'],
+              ['footway', 'sidewalk'],
+            ],
+          ],
+        },
+        geometryFilter
+      )
+    ).toEqual([
+      'all',
+      [
+        'all',
+        ['any', ['==', ['get', 'bicycle'], 'no']],
+        ['!=', ['get', 'access'], 'private'],
+        [
+          '!',
+          ['all', ['==', ['get', 'highway'], 'footway'], ['==', ['get', 'footway'], 'sidewalk']],
+        ],
+      ],
+      geometryFilter,
     ]);
   });
 

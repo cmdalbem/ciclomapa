@@ -298,6 +298,12 @@
       ["bicycle", "no"],
       ["bicycle", "dismount"]
     ],
+    "except": [
+      [
+        ["highway", "footway"],
+        ["footway", "sidewalk"]
+      ]
+    ],
     "style": {
       "lineColor": "#B61815",
       "textColor": "#FFFFFF",

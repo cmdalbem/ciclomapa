@@ -119,3 +119,39 @@ it('keeps saved way lengths on mobile when a rules bump cannot be recalculated',
     expect(app.state.lengths.ciclofaixa).toBe(4);
   });
 });
+
+it.each(['no', 'dismount'])(
+  'reclassifies cached prohibited sidewalks with bicycle=%s',
+  async (bicycle) => {
+    const app = mountApp().current;
+    const features = ['sidewalk', 'crossing'].map((footway, index) => ({
+      type: 'Feature',
+      properties: { id: `way/${index}`, highway: 'footway', footway, bicycle, type: 'Proibido' },
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [-47, -15],
+          [-47.1, -15.1],
+        ],
+      },
+    }));
+    jest.spyOn(app.getStorage(), 'load').mockResolvedValue({
+      geoJson: { type: 'FeatureCollection', features },
+      lengths: { ciclovia: 12.5 },
+      updatedAt: new Date(),
+      classificationVersion: 2, // Before the sidewalk exception.
+    });
+    jest.spyOn(app, 'getDataFromOSM').mockImplementation(() => {});
+
+    await act(async () => {
+      app.updateData();
+    });
+
+    await waitFor(() => {
+      expect(app.state.geoJson?.features).toBe(features);
+      expect(features[0].properties.type).toBeUndefined();
+      expect(features[1].properties.type).toBe('Proibido');
+      expect(app.state.lengths.ciclovia).toBe(12.5);
+    });
+  }
+);

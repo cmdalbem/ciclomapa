@@ -50,7 +50,11 @@ export function cleanUpInternalTags(data) {
 
 function layerHitsExcept(properties, except) {
   if (!except || except.length === 0) return false;
-  return except.some((pair) => properties[pair[0]] === pair[1]);
+  return except.some((filter) =>
+    typeof filter[0] === 'string'
+      ? properties[filter[0]] === filter[1]
+      : filter.every(([key, value]) => properties[key] === value)
+  );
 }
 
 export function computeTypologies(data, layers) {
