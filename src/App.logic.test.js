@@ -663,6 +663,191 @@ describe('App updateData Overpass backfill', () => {
     });
     expect(osm).toHaveBeenCalledTimes(1);
   });
+
+  describe('cancelling a city data load', () => {
+    function deferred() {
+      let resolve;
+      const promise = new Promise((r) => {
+        resolve = r;
+      });
+      return { promise, resolve };
+    }
+
+    it('ignores cached data that resolves after the user cancels', async () => {
+      const app = mountApp().current;
+      const area = app.state.area;
+      const pending = deferred();
+      jest.spyOn(app.getStorage(), 'load').mockReturnValue(pending.promise);
+      const osm = jest.spyOn(app, 'getDataFromOSM').mockImplementation(() => {});
+      app._geoJsonLoadingArea = area;
+
+      act(() => {
+        app.updateData();
+      });
+      expect(app.state.loading).toBe(true);
+
+      act(() => {
+        app.cancelDataLoad();
+        app.cancelDataLoad();
+      });
+      expect(app.state.loading).toBe(false);
+      expect(app._geoJsonLoadingArea).toBeNull();
+
+      await act(async () => {
+        pending.resolve({
+          geoJson: JSON.parse(JSON.stringify(wayOnlyGeoJson)),
+          lengths: { ciclovia: 10 },
+          updatedAt: new Date(),
+        });
+        await pending.promise;
+      });
+
+      expect(app.state.geoJson).toBeNull();
+      expect(app.state.lengths).toEqual({});
+      expect(app.state.loading).toBe(false);
+      expect(osm).not.toHaveBeenCalled();
+    });
+
+    it('aborts an in-flight Overpass request and ignores its late response', async () => {
+      const app = mountApp().current;
+      const area = app.state.area;
+      const pending = deferred();
+      pending.promise.abort = jest.fn();
+      jest.spyOn(OSMController, 'getData').mockReturnValue(pending.promise);
+      const save = jest.spyOn(app.getStorage(), 'save').mockResolvedValue();
+      appNotification.error.mockClear();
+      app._geoJsonLoadingArea = area;
+
+      act(() => {
+        app.getDataFromOSM({ areaName: area });
+      });
+      expect(app.state.loading).toBe(true);
+
+      act(() => {
+        app.cancelDataLoad();
+        app.cancelDataLoad();
+      });
+      expect(pending.promise.abort).toHaveBeenCalledTimes(1);
+      expect(app.state.loading).toBe(false);
+      expect(app._geoJsonLoadingArea).toBeNull();
+
+      await act(async () => {
+        pending.resolve({ geoJson: JSON.parse(JSON.stringify(wayOnlyGeoJson)) });
+        await pending.promise;
+      });
+
+      expect(app.state.geoJson).toBeNull();
+      expect(app.state.lengths).toEqual({});
+      expect(app.state.loading).toBe(false);
+      expect(save).not.toHaveBeenCalled();
+      expect(appNotification.error).not.toHaveBeenCalled();
+    });
+
+    it('does not report an error when the cancelled request rejects as aborted', async () => {
+      const app = mountApp().current;
+      const area = app.state.area;
+      let rejectRequest;
+      const request = new Promise((_, reject) => {
+        rejectRequest = reject;
+      });
+      request.abort = jest.fn(() => rejectRequest(new Error('Request aborted')));
+      jest.spyOn(OSMController, 'getData').mockReturnValue(request);
+      appNotification.error.mockClear();
+
+      act(() => {
+        app.getDataFromOSM({ areaName: area });
+      });
+      expect(app.state.loading).toBe(true);
+
+      act(() => {
+        app.cancelDataLoad();
+      });
+      await act(async () => {
+        await request.catch(() => {});
+      });
+
+      expect(request.abort).toHaveBeenCalledTimes(1);
+      expect(app.state.loading).toBe(false);
+      expect(appNotification.error).not.toHaveBeenCalled();
+    });
+
+    it('keeps previously loaded data when a refresh is cancelled', async () => {
+      const app = mountApp().current;
+      const existing = JSON.parse(JSON.stringify(withBoundaryGeoJson));
+      act(() => {
+        app.setState({ geoJson: existing, lengths: { ciclovia: 10 }, loading: false });
+      });
+      const pending = deferred();
+      pending.promise.abort = jest.fn();
+      jest.spyOn(OSMController, 'getData').mockReturnValue(pending.promise);
+
+      act(() => {
+        app.getDataFromOSM({ areaName: app.state.area, forceUpdate: true });
+      });
+      act(() => {
+        app.cancelDataLoad();
+      });
+      await act(async () => {
+        pending.resolve({ geoJson: JSON.parse(JSON.stringify(wayOnlyGeoJson)) });
+        await pending.promise;
+      });
+
+      expect(app.state.geoJson).toEqual(existing);
+      expect(app.state.lengths).toEqual({ ciclovia: 10 });
+      expect(app.state.loading).toBe(false);
+    });
+
+    it('applies a retry started after cancel and ignores the cancelled load', async () => {
+      const app = mountApp().current;
+      const area = app.state.area;
+      const first = deferred();
+      const second = deferred();
+      jest
+        .spyOn(app.getStorage(), 'load')
+        .mockImplementationOnce(() => first.promise)
+        .mockImplementationOnce(() => second.promise);
+      const osm = jest.spyOn(app, 'getDataFromOSM').mockImplementation(() => {});
+      app._geoJsonLoadingArea = area;
+
+      act(() => {
+        app.updateData();
+      });
+      act(() => {
+        app.cancelDataLoad();
+      });
+      act(() => {
+        app.updateData();
+      });
+      expect(app.state.loading).toBe(true);
+
+      await act(async () => {
+        second.resolve({
+          geoJson: JSON.parse(JSON.stringify(withBoundaryGeoJson)),
+          lengths: { ciclovia: 10 },
+          updatedAt: new Date(),
+        });
+        await second.promise;
+      });
+      expect(app.state.geoJson?.features?.length).toBe(2);
+      expect(app.state.loading).toBe(false);
+      expect(osm).not.toHaveBeenCalled();
+      const lengthsAfterRetry = app.state.lengths;
+
+      await act(async () => {
+        first.resolve({
+          geoJson: JSON.parse(JSON.stringify(wayOnlyGeoJson)),
+          lengths: { ciclovia: 99 },
+          updatedAt: new Date(),
+        });
+        await first.promise;
+      });
+
+      expect(app.state.geoJson?.features?.length).toBe(2);
+      expect(app.state.lengths).toEqual(lengthsAfterRetry);
+      expect(app.state.lengths.ciclovia).not.toBe(99);
+      expect(app.state.loading).toBe(false);
+    });
+  });
 });
 
 describe('App layers and PMTiles metadata', () => {
