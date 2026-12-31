@@ -66,3 +66,55 @@ describe('computeTypologies regular layers', () => {
     ).toBe('Calçada compartilhada');
   });
 });
+
+describe('computeTypologies low speed streets', () => {
+  const typeOf = (properties) => classify(properties, layersDefinitions);
+
+  it.each([
+    ['residential', '30'],
+    ['residential', '20'],
+    ['living_street', '30'],
+    ['living_street', '20'],
+    ['service', '30'],
+    ['service', '20'],
+    ['unclassified', '30'],
+    ['unclassified', '20'],
+  ])('keeps highway=%s with maxspeed=%s in Baixa velocidade', (highway, maxspeed) => {
+    expect(typeOf({ highway, maxspeed })).toBe('Baixa velocidade');
+  });
+
+  it('keeps bicycle-friendly living streets without a maxspeed tag', () => {
+    expect(typeOf({ highway: 'living_street', bicycle: 'yes' })).toBe('Baixa velocidade');
+  });
+
+  it.each([
+    { railway: 'rail', maxspeed: '30' },
+    { railway: 'rail', maxspeed: '20' },
+    { highway: 'motorway', maxspeed: '30' },
+    { highway: 'trunk', maxspeed: '30' },
+    { highway: 'primary', maxspeed: '30' },
+    { highway: 'secondary', maxspeed: '20' },
+    { highway: 'tertiary', maxspeed: '30' },
+    { highway: 'track', maxspeed: '30' },
+    { highway: 'path', maxspeed: '20' },
+    { highway: 'footway', maxspeed: '20' },
+  ])('does not treat %o as a low-speed street', (properties) => {
+    expect(typeOf(properties)).toBeUndefined();
+  });
+
+  it('keeps cycleways in Ciclovia even with a low maxspeed', () => {
+    expect(typeOf({ highway: 'cycleway', maxspeed: '30' })).toBe('Ciclovia');
+  });
+
+  it('keeps on-street cycle lanes ahead of the low-speed layer', () => {
+    expect(typeOf({ highway: 'residential', maxspeed: '30', cycleway: 'lane' })).toBe('Ciclofaixa');
+  });
+
+  it('keeps bicycle-friendly tracks in Trilha', () => {
+    expect(typeOf({ highway: 'track', bicycle: 'yes', maxspeed: '30' })).toBe('Trilha');
+  });
+
+  it('keeps Proibido ahead of the low-speed layer', () => {
+    expect(typeOf({ highway: 'residential', maxspeed: '30', bicycle: 'no' })).toBe('Proibido');
+  });
+});

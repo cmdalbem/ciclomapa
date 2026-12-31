@@ -14,7 +14,7 @@ export const OSM_DATA_MAX_AGE_DAYS = 30;
  * Saved city data (cache and Firestore) is stored with this number. Anything saved under
  * another number has its `type` values cleared and is classified again on load.
  */
-export const CLASSIFICATION_RULES_VERSION = 2;
+export const CLASSIFICATION_RULES_VERSION = 3;
 
 export const LENGTH_CALCULATE_STRATEGIES = [
   'random', // Consider a random side each time

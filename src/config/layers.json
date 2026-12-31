@@ -244,8 +244,38 @@
     "description": "Vias locais com limite de velocidade regulamentado de até 30km/h.",
     "isActive": false,
     "filters": [
-      ["maxspeed", "30"],
-      ["maxspeed", "20"],
+      [
+        ["highway", "residential"],
+        ["maxspeed", "30"]
+      ],
+      [
+        ["highway", "residential"],
+        ["maxspeed", "20"]
+      ],
+      [
+        ["highway", "living_street"],
+        ["maxspeed", "30"]
+      ],
+      [
+        ["highway", "living_street"],
+        ["maxspeed", "20"]
+      ],
+      [
+        ["highway", "service"],
+        ["maxspeed", "30"]
+      ],
+      [
+        ["highway", "service"],
+        ["maxspeed", "20"]
+      ],
+      [
+        ["highway", "unclassified"],
+        ["maxspeed", "30"]
+      ],
+      [
+        ["highway", "unclassified"],
+        ["maxspeed", "20"]
+      ],
       [
         ["highway", "living_street"],
         ["bicycle", "yes"]
