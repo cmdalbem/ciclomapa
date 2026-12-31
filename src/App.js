@@ -132,6 +132,12 @@ export class App extends Component {
   // can avoid redundant Firestore/Overpass hits when data is deferred (see updateData()).
   _geoJsonLoadedArea = null;
   _geoJsonLoadingArea = null;
+  // Monotonic id for city-data loading. Every start and every cancel bumps it, so
+  // callbacks from a superseded or cancelled load can tell they no longer own the state.
+  _dataLoadGeneration = 0;
+  // Token of the Storage.load (IndexedDB) request currently being waited on, if any.
+  // Unlike Overpass, that promise cannot be aborted, so cancel marks it as finished here.
+  _geoJsonCacheLoadToken = null;
   // Areas we already re-fetched from OSM once this session because the cached GeoJSON
   // had no usable city outline (see updateData()).
   _boundaryRefetchAttemptedAreas = new Set();
@@ -1356,8 +1362,30 @@ export class App extends Component {
     this.currentOSMRequest = null;
   }
 
-  cancelDataLoad() {
+  // Starts a new city-data load generation: aborts the in-flight Overpass request,
+  // invalidates pending cache/OSM callbacks and closes the cache entry in the debug
+  // tracker. The caller receives the generation its async callbacks must compare to.
+  beginCityDataLoad() {
+    this._dataLoadGeneration += 1;
     this.abortCurrentOSMRequest();
+    if (this._geoJsonCacheLoadToken != null) {
+      finishDataLoad('geojson-cache', {
+        token: this._geoJsonCacheLoadToken,
+        status: 'aborted',
+        meta: { area: this.state.area },
+      });
+      this._geoJsonCacheLoadToken = null;
+    }
+    return this._dataLoadGeneration;
+  }
+
+  cancelDataLoad() {
+    // A cache read cannot be aborted. Bumping the generation makes its completion a
+    // no-op (no map update, no chained Overpass request, no save) instead.
+    this.beginCityDataLoad();
+    // Let a later retry start cleanly: ensureCityDataLoaded() skips areas still marked
+    // as loading, and the user is no longer loading anything after this click.
+    this._geoJsonLoadingArea = null;
     this.setState({ loading: false });
     appNotification.destroy();
   }
@@ -1440,16 +1468,8 @@ export class App extends Component {
   getDataFromOSM(options = {}) {
     const { areaName = this.state.area, forceUpdate, backgroundUpdate, boundaryOnly } = options;
 
-    // Cancel any existing OSM request
-    if (this.currentOSMRequest) {
-      console.debug('Cancelling previous OSM request');
-      // notification.warning({
-      //     message: 'OSM Request Cancelled',
-      //     description: 'Previous OSM request was cancelled to start a new one.',
-      //     duration: 2
-      // });
-      this.abortCurrentOSMRequest();
-    }
+    // A new load supersedes the previous one (including a pending cache read).
+    const loadGeneration = this.beginCityDataLoad();
 
     if (!boundaryOnly) {
       this.setState({ loading: true });
@@ -1484,6 +1504,20 @@ export class App extends Component {
     this.currentOSMRequest = request;
     return request
       .then((newData) => {
+        // A newer load or an explicit cancel superseded this request. Even if abort()
+        // lost the race against a response, its data must not land on the map or cache.
+        if (loadGeneration !== this._dataLoadGeneration) {
+          if (this.currentOSMRequest === request) {
+            this.currentOSMRequest = null;
+          }
+          finishDataLoad('geojson-osm', {
+            token: osmLoadToken,
+            status: 'aborted',
+            meta: { area: areaName },
+          });
+          return;
+        }
+
         // User already switched city while this was in flight (we abort on city change,
         // but be defensive): don't let the old city's data land on the new one.
         if (areaName !== this.state.area) {
@@ -1541,6 +1575,7 @@ export class App extends Component {
             storage
               .getStoredUpdatedAt(storageKey)
               .then((storedAt) => {
+                if (loadGeneration !== this._dataLoadGeneration) return;
                 if (storedAt && loadedAt && storedAt.getTime() !== loadedAt.getTime()) {
                   console.debug('Skipping boundary save: stored roads changed since load');
                   return;
@@ -1656,6 +1691,16 @@ export class App extends Component {
         }
       })
       .catch((e) => {
+        // Stale requests (cancelled or superseded) never own loading/error UI.
+        if (loadGeneration !== this._dataLoadGeneration) {
+          finishDataLoad('geojson-osm', {
+            token: osmLoadToken,
+            status: 'aborted',
+            meta: { area: areaName },
+          });
+          return;
+        }
+
         if (e.message !== 'Request aborted') {
           console.error(e);
         }
@@ -1710,39 +1755,45 @@ export class App extends Component {
     }
 
     // Try to retrieve this area's geojson data from the database. This can't be
-    // aborted, so every completion below first checks the user hasn't moved to
-    // another city in the meantime.
+    // aborted, so every completion below first checks this load is still the current
+    // one (not cancelled and the user hasn't moved to another city in the meantime).
     const area = this.state.area;
     const storageKey = this.getStorageKeyForArea(area);
+    const loadGeneration = this.beginCityDataLoad();
     const cacheLoadToken = startDataLoad('geojson-cache', 'GeoJSON (cache)', { area });
+    this._geoJsonCacheLoadToken = cacheLoadToken;
+    const finishCacheLoad = (options = {}) => {
+      if (this._geoJsonCacheLoadToken === cacheLoadToken) {
+        this._geoJsonCacheLoadToken = null;
+      }
+      finishDataLoad('geojson-cache', { token: cacheLoadToken, ...options });
+    };
     this.setState({ loading: true });
     this.getStorage()
       .load(area, { storageKey })
       .then((data) => {
+        if (loadGeneration !== this._dataLoadGeneration) {
+          // Cancelled or superseded while Storage.load was pending: ignore the result,
+          // don't write it, and don't chain an Overpass request.
+          finishCacheLoad({ status: 'aborted', meta: { area } });
+          return;
+        }
+
         if (area !== this.state.area) {
           console.debug(`Ignoring cached data for ${area}, current area is ${this.state.area}`);
-          finishDataLoad('geojson-cache', {
-            token: cacheLoadToken,
-            status: 'aborted',
-            meta: { area },
-          });
+          finishCacheLoad({ status: 'aborted', meta: { area } });
           return;
         }
 
         if (!data) {
           console.debug(`Couldn't find previously saved data for area ${area}, hitting OSM...`);
-          finishDataLoad('geojson-cache', {
-            token: cacheLoadToken,
-            status: 'empty',
-            meta: { area, features: 0 },
-          });
+          finishCacheLoad({ status: 'empty', meta: { area, features: 0 } });
           this.setState({ geoJson: null, lengths: {} });
           this.getDataFromOSM({ areaName: area });
           return;
         }
 
-        finishDataLoad('geojson-cache', {
-          token: cacheLoadToken,
+        finishCacheLoad({
           meta: { area, features: data.geoJson?.features?.length ?? 0 },
         });
 
@@ -1819,6 +1870,7 @@ export class App extends Component {
           storage
             .getStoredUpdatedAt(storageKey)
             .then((storedAt) => {
+              if (loadGeneration !== this._dataLoadGeneration) return;
               if (storedAt && storedAt.getTime() !== loadedAt.getTime()) return;
               return storage.save(area, data.geoJson, fullLengths, {
                 storageKey,
@@ -1856,8 +1908,13 @@ export class App extends Component {
         }
       })
       .catch((e) => {
+        if (loadGeneration !== this._dataLoadGeneration) {
+          finishCacheLoad({ status: 'aborted', meta: { area } });
+          return;
+        }
+
         console.error(e);
-        finishDataLoad('geojson-cache', { token: cacheLoadToken, error: e, meta: { area } });
+        finishCacheLoad({ error: e, meta: { area } });
 
         if (this._geoJsonLoadingArea === area) {
           this._geoJsonLoadingArea = null;
