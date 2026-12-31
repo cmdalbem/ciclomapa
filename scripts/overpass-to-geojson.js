@@ -805,4 +805,10 @@ if (require.main === module) {
   main();
 }
 
-module.exports = { main, executeOverpassQuery, executeOverpassQueryWithFallback, convertToGeoJSON };
+module.exports = {
+  main,
+  executeOverpassQuery,
+  executeOverpassQueryWithFallback,
+  convertToGeoJSON,
+  generateQueryFromLayers,
+};

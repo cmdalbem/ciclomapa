@@ -3,6 +3,7 @@ import { render } from '@testing-library/react';
 import { DirectionsProvider } from './contexts/DirectionsContext';
 import MapWrapper, { flyMapToCityFocus } from './Map.js';
 import { DEFAULT_ZOOM, PMTILES_SOURCE_ID } from './config/constants.js';
+import layersDefinitions from './config/layers.json';
 
 const mockFlyMapTo = jest.fn();
 jest.mock('./features/map/mapCamera.js', () => ({
@@ -162,6 +163,31 @@ describe('Map helpers', () => {
       ['==', ['get', 'highway'], 'cycleway'],
       ['all', ['==', ['get', 'highway'], 'track'], ['==', ['get', 'bicycle'], 'yes']],
     ]);
+  });
+
+  it('PMTiles low-speed filter only renders local street highways with low maxspeed', () => {
+    const map = mountMap();
+    const lowSpeed = layersDefinitions.find((l) => l.name === 'Baixa velocidade');
+    const filter = map.convertFilterToMapboxFilter(lowSpeed);
+    const matches = (properties, expression) => {
+      const [operator, ...args] = expression;
+      if (operator === 'any') return args.some((arg) => matches(properties, arg));
+      if (operator === 'all') return args.every((arg) => matches(properties, arg));
+      if (operator === '==') return properties[args[0][1]] === args[1];
+      throw new Error(`Unsupported filter operator: ${operator}`);
+    };
+
+    expect(matches({ railway: 'rail', maxspeed: '30' }, filter)).toBe(false);
+    expect(matches({ highway: 'motorway', maxspeed: '30' }, filter)).toBe(false);
+    expect(matches({ highway: 'primary', maxspeed: '30' }, filter)).toBe(false);
+    expect(matches({ highway: 'track', maxspeed: '30' }, filter)).toBe(false);
+    expect(matches({ highway: 'residential', maxspeed: '30' }, filter)).toBe(true);
+    expect(matches({ highway: 'residential', maxspeed: '20' }, filter)).toBe(true);
+    expect(matches({ highway: 'living_street', maxspeed: '30' }, filter)).toBe(true);
+    expect(matches({ highway: 'service', maxspeed: '20' }, filter)).toBe(true);
+    expect(matches({ highway: 'unclassified', maxspeed: '30' }, filter)).toBe(true);
+    expect(matches({ highway: 'living_street', bicycle: 'yes' }, filter)).toBe(true);
+    expect(matches({ highway: 'cycleway', maxspeed: '30' }, filter)).toBe(false);
   });
 
   it('getLayerUnderneathName prefers road-label-small', () => {

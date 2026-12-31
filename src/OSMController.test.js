@@ -1,5 +1,7 @@
 import OSMController from './OSMController';
 import { OVERPASS_SERVERS, AREA_ID_OVERRIDES } from './config/constants.js';
+import layersDefinitions from './config/layers.json';
+import { generateQueryFromLayers } from '../scripts/overpass-to-geojson.js';
 
 jest.mock('./antdNotification', () => ({
   appNotification: { error: jest.fn(), success: jest.fn(), warning: jest.fn(), info: jest.fn() },
@@ -130,6 +132,49 @@ describe('OSMController.getQuery', () => {
     expect(q).toContain('out geom;');
     expect(q).not.toContain('way["highway"="cycleway"]');
     expect(q).not.toContain('bicycle_parking');
+  });
+});
+
+describe('low-speed layer filters and Overpass query', () => {
+  const lowSpeed = layersDefinitions.find((l) => l.name === 'Baixa velocidade');
+
+  it('composes every maxspeed rule with a local street highway', () => {
+    const maxspeedRules = lowSpeed.filters.filter(
+      (f) => Array.isArray(f[0]) && f.some((pair) => pair[0] === 'maxspeed')
+    );
+    expect(maxspeedRules).toHaveLength(8);
+    maxspeedRules.forEach((rule) => {
+      expect(rule).toHaveLength(2);
+      expect(rule[0][0]).toBe('highway');
+      expect(['residential', 'living_street', 'service', 'unclassified']).toContain(rule[0][1]);
+      expect(rule[1][0]).toBe('maxspeed');
+      expect(['30', '20']).toContain(rule[1][1]);
+    });
+    expect(lowSpeed.filters.some((f) => f[0] === 'maxspeed')).toBe(false);
+  });
+
+  it('emits only composed selectors when the layer is explicitly included', () => {
+    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      const { query, layers } = generateQueryFromLayers(
+        3600000001,
+        null,
+        ['Baixa velocidade'],
+        null,
+        false
+      );
+      expect(layers).toEqual(['Baixa velocidade']);
+      expect(query).toContain('way["highway"="residential"]["maxspeed"="30"](area.a);');
+      expect(query).toContain('way["highway"="living_street"]["maxspeed"="20"](area.a);');
+      expect(query).toContain('way["highway"="service"]["maxspeed"="20"](area.a);');
+      expect(query).toContain('way["highway"="unclassified"]["maxspeed"="30"](area.a);');
+      expect(query).toContain('way["highway"="living_street"]["bicycle"="yes"](area.a);');
+      expect(query).not.toMatch(/way\["maxspeed"/);
+      expect(query).not.toContain('"railway"');
+      expect(query).not.toContain('"highway"="primary"');
+    } finally {
+      log.mockRestore();
+    }
   });
 });
 
